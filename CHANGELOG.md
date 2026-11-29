@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - System spell checking can be controlled globally and overridden per note or notepad, with settings kept on the device.
 - A Node renderer turns .um page data into the same standalone site HTML the plugin writes, without an Obsidian installation — the piece the insum CLI will run.
+- The renderer ships as a reproducible kit: one command builds, verifies it in a clean environment and packs it with pinned dependency versions, checksums and a documented contract for CI.
 
 ### Fixed
 
