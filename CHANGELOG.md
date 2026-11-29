@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Notepads return to the last reading position after reopening, without focusing the last page during loading.
+
 ### Changed
 
 - Note, notepad and single-page website exports now use the shared HTML export core, including offline Mermaid rendering.

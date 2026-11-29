@@ -1,3 +1,4 @@
+import { readNotepadScroll, writeNotepadScroll } from "./storage/notepadScroll";
 import { addSpellcheckMenu, applySpellcheck, readSpellcheckOverride } from "./storage/spellcheck";
 import {
   FileView,
@@ -332,6 +333,47 @@ export class NotepadView extends FileView {
   private pendingCollapses = new Set<string>();
 
   private scrollerEl: HTMLElement | null = null;
+  private scrollRestoreGeneration = 0;
+  private scrollRestorePending = false;
+  private scrollPath: string | null = null;
+  private lastScrollTop = 0;
+  private scrollSaveTimer: number | null = null;
+
+  private cancelScrollRestore(): void {
+    this.scrollRestoreGeneration++;
+    this.scrollRestorePending = false;
+  }
+
+  private saveScroll(path = this.scrollPath): void {
+    if (this.scrollSaveTimer != null) window.clearTimeout(this.scrollSaveTimer);
+    this.scrollSaveTimer = null;
+    if (path && this.scrollerEl && !this.scrollRestorePending) {
+      const top = this.scrollerEl.isConnected ? this.scrollerEl.scrollTop : this.lastScrollTop;
+      writeNotepadScroll(this.app, path, top);
+    }
+  }
+
+  private async restoreScroll(path: string, top: number, generation: number): Promise<void> {
+    await this.waitForSectionToggles();
+    const scroller = this.scrollerEl;
+    const valid = () => generation === this.scrollRestoreGeneration && this.file?.path === path && scroller?.isConnected === true;
+    if (!valid() || !scroller) return;
+    const restore = () => { if (valid()) scroller.scrollTop = top; };
+    // Images and fonts can change page height after editors mount. Retry on
+    // layout changes, bounded in time and cancelled by user intent.
+    const observer = new ResizeObserver(restore);
+    if (this.sectionsEl) observer.observe(this.sectionsEl);
+    restore();
+    window.requestAnimationFrame(restore);
+    window.requestAnimationFrame(() => window.requestAnimationFrame(restore));
+    window.setTimeout(() => {
+      observer.disconnect();
+      if (!valid()) return;
+      restore();
+      this.lastScrollTop = scroller.scrollTop;
+      this.scrollRestorePending = false;
+    }, 1500);
+  }
   private sectionsEl: HTMLElement | null = null;
   private toolbarHost: HTMLElement | null = null;
   private toolbarEl: ToolbarElement | null = null;
@@ -647,6 +689,18 @@ export class NotepadView extends FileView {
 
     this.scrollerEl = this.contentEl.createDiv("notepad-scroller");
     this.sectionsEl = this.scrollerEl.createDiv("notepad-sections");
+    this.scrollerEl.addEventListener("scroll", () => {
+      if (this.scrollRestorePending) return;
+      this.lastScrollTop = this.scrollerEl?.scrollTop ?? this.lastScrollTop;
+      if (this.scrollSaveTimer != null) window.clearTimeout(this.scrollSaveTimer);
+      this.scrollSaveTimer = window.setTimeout(() => this.saveScroll(), 150);
+    });
+    for (const event of ["wheel", "touchstart", "pointerdown", "keydown"] as const) {
+      this.scrollerEl.addEventListener(event, () => {
+        if (this.scrollRestorePending) this.cancelScrollRestore();
+      }, { passive: true });
+    }
+
 
     // Overlay case (the column does not fit beside the drawer, and mobile):
     // a click on the content dismisses the open drawer — there the drawer
@@ -744,6 +798,11 @@ export class NotepadView extends FileView {
   }
 
   async onLoadFile(file: TFile): Promise<void> {
+    const generation = ++this.scrollRestoreGeneration;
+    this.scrollPath = file.path;
+    this.scrollRestorePending = true;
+    const scrollTop = readNotepadScroll(this.app, file.path) ?? 0;
+    this.lastScrollTop = scrollTop;
     this.destroyAllSections();
     // The leaf is switching files: the panel, the thread cache and any
     // pending composer belong to the previous file — a stale cache would
@@ -753,6 +812,7 @@ export class NotepadView extends FileView {
     this.threadsCache = null;
     const notepad = await this.readNotepadWithRetries(file);
     if (notepad == null) {
+      this.cancelScrollRestore();
       this.renderUnreadableFileState(file);
       return;
     }
@@ -761,9 +821,13 @@ export class NotepadView extends FileView {
     // Expansion state comes from the manifest (`expanded` per note); notes
     // without the flag start collapsed (spec section 14).
     this.render();
+    void this.restoreScroll(file.path, scrollTop, generation);
   }
 
   async onUnloadFile(_file: TFile): Promise<void> {
+    this.saveScroll(_file.path);
+    this.scrollPath = null;
+    this.cancelScrollRestore();
     // BEFORE the flush: a pending composer owns an anchor mark with no
     // thread — discarding it here lifts the mark from the still-active
     // notepad, so the removal rides this file's own save. Canceling after
@@ -776,6 +840,9 @@ export class NotepadView extends FileView {
   }
 
   async onClose(): Promise<void> {
+    this.saveScroll();
+    this.scrollPath = null;
+    this.cancelScrollRestore();
     // Before the final flush: a pending composer's anchor removal must ride
     // the last save, not a scheduled autosave that can no longer fire.
     this.closeCommentsPanel();
@@ -880,7 +947,7 @@ export class NotepadView extends FileView {
         // Restoring persisted state on load: no morph — the sections are
         // not painted yet, and the view's scroll restore must see the
         // final layout, not a morph in flight.
-        void this.expandSection(descriptor.id, { focus: false, morph: false });
+        void this.expandSection(descriptor.id, { focus: false, autofocus: false, morph: false });
       }
     }
     this.rebuildNavList();
@@ -2221,6 +2288,7 @@ export class NotepadView extends FileView {
 
   /** Open (if needed) a page and scroll its frame to the top of the view. */
   private jumpToPage(id: string): void {
+    this.cancelScrollRestore();
     const handle = this.sections.get(id);
     if (!handle || !this.notepad) return;
     if (handle.editor == null) {
@@ -2717,6 +2785,7 @@ export class NotepadView extends FileView {
   }
 
   private jumpToCurrentMatch(): void {
+    this.cancelScrollRestore();
     const match = this.searchMatches[this.searchIndex];
     if (!match) return;
     const handle = this.sections.get(match.noteId);
@@ -3092,6 +3161,7 @@ export class NotepadView extends FileView {
   /** Panel card / anchor click: open the panel, expand the page if needed,
    *  scroll the anchor into view and highlight the card. */
   private jumpToThread(threadId: string): void {
+    this.cancelScrollRestore();
     const thread = this.allThreads().find((t) => t.id === threadId);
     if (!thread) return;
     this.commentsActiveThreadId = threadId;
