@@ -32,6 +32,7 @@ import {
   IMAGE_EXTENSIONS,
   type ExportNameAllocator,
 } from "../siteFiles";
+import { scrubStyleCss } from "../styleScrub";
 
 /** The heavy serialization pipeline (Texto extensions, ProseMirror, the
  *  export core). Imported lazily AFTER the jsdom globals are installed:
@@ -69,9 +70,10 @@ export interface NodeRendererInputImage {
   id: string;
   /** File bytes, base64. */
   data: string;
-  /** Optional MIME override; otherwise derived from the extension. */
-  mime?: string;
 }
+
+/** Served MIME types derive from the file extension only: the payload is
+ *  untrusted input, so an input-provided MIME can never widen it. */
 
 export interface NodeRendererInputPage {
   document: JSONContent | null;
@@ -123,6 +125,10 @@ export interface NodeRendererOutput {
     skippedPages: number;
     imageFiles: number;
     missingImages: number;
+    /** Attachment blocks removed from the pages (by design: attachments are
+     *  vault binaries a published page cannot reference). Surfaced so the
+     *  removal is a reported fact, not a silent loss. */
+    removedAttachments: number;
   };
 }
 
@@ -158,7 +164,8 @@ const MIME_BY_EXTENSION: Record<string, string> = {
 };
 
 function extensionOf(vaultPath: string): string {
-  const base = vaultPath.slice(Math.max(vaultPath.lastIndexOf("/"), 0) + 1);
+  const slash = vaultPath.lastIndexOf("/");
+  const base = slash >= 0 ? vaultPath.slice(slash + 1) : vaultPath;
   const dot = base.lastIndexOf(".");
   return dot > 0 ? base.slice(dot + 1).toLowerCase() : "";
 }
@@ -200,12 +207,14 @@ function assertDocumentSupported(
 }
 
 /**
- * Hygiene pass mirroring the export runner's attribute handling: the SVG
- * profile of DOMPurify removes active content, then references that leave
- * the document (href/xlink:href not starting with `#`) and presentation
+ * Hygiene pass mirroring the export runner's handling of a rendered SVG:
+ * the DOMPurify SVG profile removes active content, then references that
+ * leave the document (href/xlink:href not starting with `#`), presentation
  * attributes carrying url()/@/backslash values (except internal
- * `url(#anchor)` marker references) are stripped, so a sanitized file makes
- * no external requests even when referenced directly. Returns null when the
+ * `url(#anchor)` marker references) and style-element text go through the
+ * shared style scrub (scrubStyleCss, also embedded into the browser runner),
+ * so a sanitized file makes no external requests even when referenced
+ * directly. The root svg element is part of the pass. Returns null when the
  * payload is not an SVG document at all.
  */
 function sanitizeUserSvg(svgText: string, purify: ReturnType<typeof createDOMPurify>): string | null {
@@ -227,7 +236,7 @@ function sanitizeUserSvg(svgText: string, purify: ReturnType<typeof createDOMPur
   }
   const svg = dom.window.document.querySelector("svg");
   if (svg == null) return null;
-  for (const el of Array.from(svg.querySelectorAll("*"))) {
+  for (const el of [svg, ...Array.from(svg.querySelectorAll("*"))]) {
     for (const attr of Array.from(el.attributes as ArrayLike<Attr>)) {
       if ((attr.name === "href" || attr.name === "xlink:href") && !attr.value.startsWith("#")) {
         el.removeAttribute(attr.name);
@@ -241,6 +250,10 @@ function sanitizeUserSvg(svgText: string, purify: ReturnType<typeof createDOMPur
         el.removeAttribute(attr.name);
       }
     }
+  }
+  for (const style of svg.querySelectorAll("style")) {
+    const css = scrubStyleCss(style.textContent ?? "");
+    if (css.trim()) style.textContent = css; else style.remove();
   }
   return new dom.window.XMLSerializer().serializeToString(svg);
 }
@@ -326,6 +339,10 @@ function installBrowserGlobals(window: JSDOM["window"]): () => void {
 /**
  * Renders the input into the site artifact set. Throws (without producing
  * output) on a wrong contract, an unsupported node, or an empty page set.
+ *
+ * SERIAL ONLY: the render binds the jsdom globals for its duration, so
+ * concurrent calls would race on them. The CLI kit runs one export at a
+ * time; do not call this from parallel workers without serializing them.
  */
 export async function renderNodeExport(input: NodeRendererInput): Promise<NodeRendererOutput> {
   if (input?.contract !== NODE_RENDERER_INPUT_CONTRACT) {
@@ -375,7 +392,7 @@ export async function renderNodeExport(input: NodeRendererInput): Promise<NodeRe
     for (const image of input.images ?? []) {
       if (filesById.has(image.id)) continue;
       const ext = extensionOf(image.id);
-      const mime = image.mime ?? MIME_BY_EXTENSION[ext];
+      const mime = MIME_BY_EXTENSION[ext];
       if (!IMAGE_EXTENSIONS.has(ext) || mime == null) continue;
       let file: NodeRendererOutputFile;
       if (ext === "svg") {
@@ -457,6 +474,7 @@ export async function renderNodeExport(input: NodeRendererInput): Promise<NodeRe
         skippedPages: result.skippedPages,
         imageFiles: filesById.size,
         missingImages: result.missingImages.length,
+        removedAttachments: result.removedAttachments,
       },
     };
   } finally {

@@ -1,31 +1,10 @@
 import purify from "dompurify/dist/purify.min.js?raw";
+import { scrubStyleCss } from "./styleScrub";
 
 const runner = `
 (function () {
   if (typeof mermaid === 'undefined') return;
   mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'default', htmlLabels: false });
-  // Style-element sanitizer. Mermaid 12 renders SVG without fill attributes —
-  // the diagram's colors live in one <style> element that legitimately holds
-  // selectors and @keyframes, so removing the element wholesale (the old rule)
-  // painted every diagram default-black. The scrub keeps that CSS but strips
-  // everything a style element could use to fetch or leak: url( references,
-  // @import rules, backslash escape sequences and script schemes. Removals
-  // never cross ; { } boundaries, so the CSS stays structurally balanced, and
-  // the do-while re-runs until stable because deleting a backslash can
-  // re-assemble a token (ur\\l( → url().
-  function scrubStyleCss(text) {
-    var prev;
-    do {
-      prev = text;
-      text = text
-        .replace(/\\/\\*[\\s\\S]*?\\*\\//g, '')
-        .replace(/\\\\/g, '')
-        .replace(/@import\\b[^;{}]*;?/gi, '')
-        .replace(/[^;{}]*url\\s*\\([^;{}]*/gi, '')
-        .replace(/(?:javascript|vbscript)\\s*:/gi, '');
-    } while (text !== prev);
-    return text;
-  }
   (async function () {
     const sources = document.querySelectorAll('pre.mermaid-source');
     for (let i = 0; i < sources.length; i++) {
@@ -64,7 +43,9 @@ const runner = `
   })();
 })();`;
 
-// Fixed CDN bytes and local sanitizer/runner are trusted, never document content.
+// The scrub lives in a real module (shared with the Node renderer) and is
+// embedded into the browser script via its compiled source; the Fixed CDN
+// bytes and local sanitizer/runner are trusted, never document content.
 export const MERMAID_CDN_URL = "https://cdn.jsdelivr.net/npm/mermaid@12.4.0/dist/mermaid.min.js";
 export const MERMAID_CDN_INTEGRITY = "sha384-n1jHfucCtiftsu9hl/KCcarRUTI3jLj33rYUj5vXdu3PkUfNVZh6p9TcXnwiHLv/";
-export const MERMAID_EXPORT_SCRIPT = `${purify}\n${runner}`;
+export const MERMAID_EXPORT_SCRIPT = `${purify}\nvar scrubStyleCss = ${scrubStyleCss.toString()};\n${runner}`;

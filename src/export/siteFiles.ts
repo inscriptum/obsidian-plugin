@@ -39,9 +39,11 @@ export const IMAGE_EXTENSIONS = new Set([
 const INVALID_IMAGE_NAME_CHARS = /[/\\:*?"<>|]/g;
 
 /** Source-derived base file name for an exported image (`notes/pic.png` →
- *  `pic.png`, unsafe characters replaced). */
+ *  `pic.png`, unsafe characters replaced). A path without a slash is used
+ *  whole — the naive `Math.max(indexOf, 0) + 1` would eat its first letter. */
 export function imageBaseName(vaultPath: string): string {
-  const base = vaultPath.slice(Math.max(vaultPath.lastIndexOf("/"), 0) + 1);
+  const slash = vaultPath.lastIndexOf("/");
+  const base = slash >= 0 ? vaultPath.slice(slash + 1) : vaultPath;
   const dot = base.lastIndexOf(".");
   const stem = dot > 0 ? base.slice(0, dot) : base;
   const ext = dot > 0 ? base.slice(dot) : "";

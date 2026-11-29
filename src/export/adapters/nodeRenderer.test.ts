@@ -49,7 +49,7 @@ describe("node renderer contract", () => {
   it("produces the versioned output contract with html, stylesheet and stats", async () => {
     const result = await render();
     expect(result.contract).toBe(NODE_RENDERER_OUTPUT_CONTRACT);
-    expect(result.stats).toEqual({ pages: 1, skippedPages: 0, imageFiles: 0, missingImages: 0 });
+    expect(result.stats).toEqual({ pages: 1, skippedPages: 0, imageFiles: 0, missingImages: 0, removedAttachments: 0 });
     const html = fileByName(result, "index.html");
     const css = fileByName(result, "note.css");
     expect(html?.mime).toContain("text/html");
@@ -247,6 +247,51 @@ describe("node renderer sanitization", () => {
     expect(svg).not.toContain("<script");
     expect(svg).not.toContain("evil.example");
     expect(result.warnings.some((warning) => warning.code === "svg-unsafe")).toBe(false);
+  });
+
+  it("scrubs style-element text and root svg attributes of user SVG", async () => {
+    const dirty = Buffer.from(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" style="background:url(https://evil.example/bg)" filter="url(https://evil.example/f)"><style>@import url(https://evil.example/x.css);rect{fill:url(https://evil.example/g)}rect{fill:#0f0}</style><rect width="10" height="10"/></svg>`,
+      "utf8",
+    ).toString("base64");
+    const result = await render({
+      images: [{ id: "media/styled.svg", data: dirty }],
+      pages: [{
+        order: 0,
+        title: "Svg",
+        document: { type: "noteDoc", content: [
+          { type: "noteTitle", content: [{ type: "text", text: "Svg" }] },
+          { type: "image", attrs: { data: { id: "media/styled.svg", filename: "styled" } } },
+        ] },
+      }],
+    });
+    const file = fileByName(result, "images/styled.svg");
+    const svg = atob(file!.data);
+    expect(svg).not.toContain("evil.example");
+    expect(svg).not.toContain("@import");
+    expect(svg).not.toContain("url(");
+    // the harmless declaration survives the scrub
+    expect(svg).toContain("#0f0");
+  });
+
+  it("reports removed attachments in the stats instead of dropping them silently", async () => {
+    const result = await render({
+      pages: [{
+        order: 0,
+        title: "Files",
+        document: { type: "noteDoc", content: [
+          { type: "noteTitle", content: [{ type: "text", text: "Files" }] },
+          { type: "attachment", attrs: { data: { id: "docs/report.pdf", size: 10 } } },
+        ] },
+      }],
+    });
+    expect(result.stats.removedAttachments).toBe(1);
+    expect(result.html).not.toContain("docs/report.pdf");
+  });
+
+  it("derives the served mime from the extension only", async () => {
+    const result = await render({ images: [{ id: "media/pic.png", data: PNG_1PX }] });
+    expect(result.files.find((file) => file.name === "images/pic.png")?.mime).toBe("image/png");
   });
 
   it("drops a non-SVG payload instead of publishing it as a safe image", async () => {
