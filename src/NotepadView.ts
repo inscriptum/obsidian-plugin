@@ -1,3 +1,4 @@
+import { addSpellcheckMenu, applySpellcheck, readSpellcheckOverride } from "./storage/spellcheck";
 import {
   FileView,
   Menu,
@@ -307,6 +308,9 @@ export class NotepadView extends FileView {
    *  at editor-creation time (see TaskItemOptions). */
   static readDependentSubtasks: (() => boolean) | null = null;
 
+  static readSpellcheck: (() => boolean) | null = null;
+  static refreshSpellcheck: (() => void) | null = null;
+
   /** Called by the "Export as website" pane-menu item; the plugin host
    *  installs the actual export action (see main.ts). */
   static onExportRequested: ((view: NotepadView) => void) | null = null;
@@ -475,6 +479,7 @@ export class NotepadView extends FileView {
 
   onPaneMenu(menu: Menu, source: string): void {
     super.onPaneMenu(menu, source);
+    if (this.file) addSpellcheckMenu(menu, this.app, this.file.path, NotepadView.readSpellcheck?.() ?? true, () => NotepadView.refreshSpellcheck?.());
     // Undo/redo for the section editor currently bound to the bottom toolbar
     // (owner decision in the mobile-editor-menu-dock design, IMPLEMENTATION.md
     // :20 — moved here from the mobile toolbar row). The menu is built at
@@ -520,6 +525,12 @@ export class NotepadView extends FileView {
         .setIcon("plus")
         .onClick(() => this.addNote()),
     );
+  }
+
+  public updateSpellcheck(): void {
+    if (!this.file) return;
+    const enabled = readSpellcheckOverride(this.app, this.file.path) ?? (NotepadView.readSpellcheck?.() ?? true);
+    for (const section of this.sections.values()) if (section.editor?.view) applySpellcheck(section.editor, enabled);
   }
 
   /** The notepad for export features: live page editors are flushed into
@@ -1669,6 +1680,7 @@ export class NotepadView extends FileView {
       console.error("Notepad editor init failed for note", handle.id);
       return null;
     }
+    if (this.file) applySpellcheck(editor, readSpellcheckOverride(this.app, this.file.path) ?? (NotepadView.readSpellcheck?.() ?? true));
     editorRef.current = editor;
     // NoteElement's cleanup destroys props.editor when the host element is
     // removed (collapse, page removal, view close) — without this the

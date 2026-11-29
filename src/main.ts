@@ -1,3 +1,4 @@
+import { moveSpellcheckOverride } from "./storage/spellcheck";
 import "./styles/editor.css";
 import {
   addIcon,
@@ -56,6 +57,7 @@ interface InscriptumSettings {
   /** EXPERIMENTAL: checking a task checks its sub-tasks; unchecking any
    *  task unchecks its parent chain. Off — every item toggles alone. */
   dependentSubtasks: boolean;
+  spellcheck: boolean;
 }
 
 const DEFAULT_SETTINGS: InscriptumSettings = {
@@ -63,6 +65,7 @@ const DEFAULT_SETTINGS: InscriptumSettings = {
   exportFolder: "export",
   commentAuthor: "You",
   dependentSubtasks: false,
+  spellcheck: true,
 };
 
 /** Runtime shape of the command registry. Obsidian's public typings omit
@@ -97,6 +100,21 @@ export default class NotesPlugin extends Plugin {
     void this.regenerateSchemaArtifact();
 
     installIconSprite();
+    NoteView.readSpellcheck = NotepadView.readSpellcheck = () => this.settings.spellcheck;
+    NoteView.refreshSpellcheck = NotepadView.refreshSpellcheck = () => this.refreshSpellcheck();
+    this.register(() => {
+      NoteView.readSpellcheck = NotepadView.readSpellcheck = null;
+      NoteView.refreshSpellcheck = NotepadView.refreshSpellcheck = null;
+    });
+    this.registerEvent(this.app.vault.on("rename", (file, oldPath) => {
+      if (file instanceof TFolder) {
+        for (const child of this.app.vault.getFiles()) {
+          if (child.path.startsWith(file.path + "/")) moveSpellcheckOverride(this.app, oldPath + child.path.slice(file.path.length), child.path);
+        }
+      } else moveSpellcheckOverride(this.app, oldPath, file.path);
+      this.refreshSpellcheck();
+    }));
+
     // The quick "New um" icon is owner-approved artwork (issues/.quick-new-um),
     // registered under a plugin-scoped public addIcon id.
     addIcon(NEW_UM_ICON_NAME, NEW_UM_ICON_SVG);
@@ -524,6 +542,11 @@ export default class NotesPlugin extends Plugin {
 
   /** "Export as website": serialize the note into a self-contained static
    *  page (index.html + note.css + images) inside the vault. */
+  refreshSpellcheck(): void {
+    for (const leaf of this.app.workspace.getLeavesOfType(NOTE_VIEW_TYPE)) if (leaf.view instanceof NoteView) leaf.view.updateSpellcheck();
+    for (const leaf of this.app.workspace.getLeavesOfType(NOTEPAD_VIEW_TYPE)) if (leaf.view instanceof NotepadView) leaf.view.updateSpellcheck();
+  }
+
   private async exportNoteAsWebsite(view: NoteView): Promise<void> {
     const file = view.file;
     if (!file) return;
@@ -788,6 +811,11 @@ class InscriptumSettingTab extends PluginSettingTab {
         desc: "The name signed into new comments in notepads (.um). It is stored with each comment and shown in the comments panel. Keep the default or set your own display name.",
       },
       {
+        control: { type: "toggle", key: "spellcheck", defaultValue: DEFAULT_SETTINGS.spellcheck },
+        name: "Spell check",
+        desc: "Use the system spell checker in notes and notepads. Individual files can override this setting in their more options menu.",
+      },
+      {
         control: {
           type: "toggle",
           key: "dependentSubtasks",
@@ -831,6 +859,9 @@ class InscriptumSettingTab extends PluginSettingTab {
       this.plugin.settings.commentAuthor = value.trim();
     } else if (key === "writeLog" && typeof value === "boolean") {
       this.plugin.settings.writeLog = value;
+    } else if (key === "spellcheck" && typeof value === "boolean") {
+      this.plugin.settings.spellcheck = value;
+      this.plugin.refreshSpellcheck();
     } else if (key === "dependentSubtasks" && typeof value === "boolean") {
       this.plugin.settings.dependentSubtasks = value;
     }
@@ -870,6 +901,15 @@ class InscriptumSettingTab extends PluginSettingTab {
             await this.plugin.saveSettings();
           }),
       );
+
+    new Setting(containerEl)
+      .setName("Spell check")
+      .setDesc("Use the system spell checker in notes and notepads. Individual files can override this setting in their more options menu.")
+      .addToggle(toggle => toggle.setValue(this.plugin.settings.spellcheck).onChange(async value => {
+        this.plugin.settings.spellcheck = value;
+        this.plugin.refreshSpellcheck();
+        await this.plugin.saveSettings();
+      }));
 
     new Setting(containerEl)
       .setName("Dependent sub-tasks (experimental)")

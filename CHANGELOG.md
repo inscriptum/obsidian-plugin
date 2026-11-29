@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- System spell checking can be controlled globally and overridden per note or notepad, with settings kept on the device.
 - Standalone HTML export can render Mermaid diagrams offline and retains source text when scripts are unavailable or rendering fails.
 - Shared HTML export core for browser and Node hosts, with portable resource adapters and notebook page diagnostics.
 
