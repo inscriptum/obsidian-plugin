@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { TFile, Notice } from "../../src/__mocks__/obsidian";
-import { formatPageDate } from "../../src/notepad/pageMetadata";
+import { countPageWords, formatPageDate, formatPageWordCount } from "../../src/notepad/pageMetadata";
+import { exportDocument } from "../../src/export/core";
 import { UmNotepad } from "../../src/storage/um/umNotepad";
 import type { UmNoteDescriptor } from "../../src/storage/um/umTypes";
 import type { JSONContent } from "../../src/texto/core/@types";
@@ -148,6 +149,37 @@ describe("createAssetNameResolver", () => {
 });
 
 describe("exportNotepadAsWebsite", () => {
+  it("matches a single-page export and a skipped first page", async () => {
+    const { notepad, title, page } = makeNotepad();
+    const file = makeFile();
+    const { app, writes } = makeApp();
+    const single = await exportNotepadAsWebsite(app as never, file, notepad, "export", { pageId: page.id });
+    const doc = notepad.noteContent(page.id)!;
+    const singleCore = await exportDocument({ title: page.title!, created: new Date(file.stat.ctime).toISOString(), modified: new Date(page.modifiedAt!).toISOString(), pages: [{ document: doc, order: page.order, title: page.title! }], includeSectionIds: true }, { resolveImage: () => null, renderDiagram });
+    expect(singleCore.html).toBe(writes.get(`${single.folder}/index.html`));
+
+    vi.spyOn(notepad, "isNoteOpenable").mockImplementation((id) => id !== title.id);
+    const skipped = await exportNotepadAsWebsite(app as never, file, notepad, "export", {});
+    const stamp = page.modifiedAt!;
+    const result = await exportDocument({ title: title.title!, created: new Date(file.stat.ctime).toISOString(), modified: new Date(stamp).toISOString(), pages: [{ document: notepad.noteContent(title.id)!, openable: false, order: title.order, title: title.title! }, { document: doc, order: page.order, title: page.title!, foldMetadata: { date: formatPageDate(stamp, "L LT"), timestamp: formatPageDate(stamp, "YYYY-MM-DD HH:mm:ss"), words: formatPageWordCount(countPageWords(doc)) } }], foldPages: true, showContents: true }, { resolveImage: () => null, renderDiagram });
+    expect(result.skippedPages).toBe(1);
+    expect(result.html).toBe(writes.get(`${skipped.folder}/index.html`));
+  });
+  it("matches the portable renderer for a multi-page notebook", async () => {
+    const { notepad } = makeNotepad();
+    const { app, writes } = makeApp();
+    const file = makeFile();
+    const existing = await exportNotepadAsWebsite(app as never, file, notepad, "export", {});
+    const pages = notepad.notes().map((page) => {
+      const document = notepad.noteContent(page.id)!;
+      const stamp = page.modifiedAt ?? file.stat.mtime;
+      return { document, order: page.order, title: page.title ?? "", foldMetadata: {
+        date: formatPageDate(stamp, "L LT"), timestamp: formatPageDate(stamp, "YYYY-MM-DD HH:mm:ss"), words: formatPageWordCount(countPageWords(document)),
+      } };
+    });
+    const result = await exportDocument({ title: "Мой блокнот", created: new Date(file.stat.ctime).toISOString(), modified: new Date(1790000000000).toISOString(), pages, foldPages: true, showContents: true }, { resolveImage: () => null, renderDiagram });
+    expect(result.html).toBe(writes.get(`${existing.folder}/index.html`));
+  });
   it("writes one index.html with both pages, title-page meta, assets and diagrams", async () => {
     const { notepad } = makeNotepad();
     const asset = notepad.addAsset(
@@ -179,7 +211,7 @@ describe("exportNotepadAsWebsite", () => {
       makeFile(),
       notepad,
       "export",
-      { renderDiagram },
+      {},
     );
 
     expect(result.folder).toBe("export/Moj-bloknot");
@@ -196,14 +228,10 @@ describe("exportNotepadAsWebsite", () => {
     // pages flow in order: title page intro before the plain page body
     expect(index.indexOf("Intro")).toBeLessThan(index.indexOf("Body"));
     expect(index.match(/<section[ >]/g)?.length).toBe(2);
-    // mermaid → <img> pointing at the shared SVG file, align preserved
-    expect(index).toContain('src="images/diagram-1.svg"');
-    expect(index).toContain(
-      'figure class="mermaid-figure" data-align="center"',
-    );
-    // no mermaid host on the page; inline SVGs are navigation and fold icons
-    expect(index).not.toContain("texto-extension-mermaid");
-    expect(index.match(/<svg/g)?.length).toBe(5);
+    expect(index).toContain('class="mermaid-source" data-align="center"');
+    expect(index).toContain("graph TD");
+    expect(index).toContain("@license DOMPurify");
+    expect(index).not.toContain('src="images/diagram-1.svg"');
     // created from the .um file's ctime; modified from the manifest's
     // latest modifiedAt (1790000000000 → 2026-09-21), not the file mtime
     expect(index).toContain('content="2023-11-14T22:13:20.000Z"');
@@ -216,9 +244,7 @@ describe("exportNotepadAsWebsite", () => {
     expect(Array.from(new Uint8Array(png as ArrayBuffer))).toEqual(
       Array.from(TEXT_ENCODER.encode("png-bytes")),
     );
-    expect(writes.get("export/Moj-bloknot/images/diagram-1.svg")).toContain(
-      "<svg",
-    );
+    expect(writes.has("export/Moj-bloknot/images/diagram-1.svg")).toBe(false);
   });
 
   it("counts unresolvable images and attachments in the result and the Notice", async () => {
@@ -239,7 +265,7 @@ describe("exportNotepadAsWebsite", () => {
       makeFile(),
       notepad,
       "export",
-      { renderDiagram },
+      {},
     );
 
     expect(result.missingImages).toEqual(["attachments/outer.png"]);
@@ -267,7 +293,7 @@ describe("exportNotepadAsWebsite", () => {
       makeFile(),
       notepad,
       "export",
-      { renderDiagram },
+      {},
     );
 
     expect(result.skippedPages).toBe(1);
@@ -307,7 +333,7 @@ describe("exportNotepadAsWebsite", () => {
       makeFile(),
       notepad,
       "export",
-      { renderDiagram },
+      {},
     );
 
     expect(result.skippedPages).toBe(1);
@@ -325,7 +351,7 @@ describe("exportNotepadAsWebsite", () => {
     delete page.modifiedAt;
     const file = makeFile();
     const { app, writes } = makeApp();
-    await exportNotepadAsWebsite(app as never, file, notepad, "export", { renderDiagram });
+    await exportNotepadAsWebsite(app as never, file, notepad, "export", {});
     const html = writes.get("export/Moj-bloknot/index.html") as string;
     const doc = new DOMParser().parseFromString(html, "text/html");
     const summary = doc.querySelector("#page-2 summary")!;
@@ -342,7 +368,7 @@ describe("exportNotepadAsWebsite", () => {
       makeFile(),
       notepad,
       "export",
-      { renderDiagram },
+      {},
     );
 
     const html = writes.get("export/Moj-bloknot/index.html") as string;
@@ -376,7 +402,7 @@ describe("exportNotepadAsWebsite", () => {
       makeFile(),
       notepad,
       "export",
-      { renderDiagram },
+      {},
     );
 
     const html = writes.get("export/Moj-bloknot/index.html") as string;
@@ -404,7 +430,7 @@ describe("exportNotepadAsWebsite", () => {
       makeFile(),
       notepad,
       "export",
-      { renderDiagram },
+      {},
     );
 
     const html = writes.get("export/Moj-bloknot/index.html") as string;
@@ -436,7 +462,7 @@ describe("exportNotepadAsWebsite", () => {
       makeFile("Notes/Single page.um"),
       notepad,
       "export",
-      { renderDiagram },
+      {},
     );
 
     const html = writes.get("export/Single-page/index.html") as string;
@@ -468,7 +494,7 @@ describe("exportNotepadAsWebsite", () => {
       makeFile("Notes/x.um"),
       notepad,
       "export",
-      { renderDiagram },
+      {},
     );
 
     const html = writes.get(
@@ -500,22 +526,10 @@ describe("exportNotepadAsWebsite", () => {
       ],
     });
 
-    // an edit+save racing the export (e.g. the page's deletion) GCs the
-    // asset while the diagram render is in flight — the bytes were
-    // snapshotted before the first await and must still be written
-    const racingRender = async () => {
-      notepad.data.assets.delete(asset.id);
-      return SVG;
-    };
-
     const { app, writes } = makeApp();
-    await exportNotepadAsWebsite(
-      app as never,
-      makeFile(),
-      notepad,
-      "export",
-      { renderDiagram: racingRender },
-    );
+    const pending = exportNotepadAsWebsite(app as never, makeFile(), notepad, "export");
+    notepad.data.assets.delete(asset.id);
+    await pending;
 
     const png = writes.get("export/Moj-bloknot/images/image-1.png");
     expect(Array.from(new Uint8Array(png as ArrayBuffer))).toEqual(
@@ -545,7 +559,7 @@ describe("exportNotepadAsWebsite", () => {
       makeFile(),
       notepad,
       "export",
-      { renderDiagram },
+      {},
     );
 
     expect(result.skippedPages).toBe(1);
@@ -575,7 +589,7 @@ describe("exportNotepadAsWebsite", () => {
       makeFile(),
       notepad,
       "export",
-      { renderDiagram },
+      {},
     );
 
     const html = writes.get("export/Moj-bloknot/index.html") as string;
@@ -591,7 +605,7 @@ describe("exportNotepadAsWebsite", () => {
         makeFile(),
         UmNotepad.empty(),
         "export",
-        { renderDiagram },
+        {},
       ),
     ).rejects.toThrow("no pages");
   });
@@ -752,12 +766,9 @@ describe("selected page website export", () => {
       "export",
       {
         pageId: page.id,
-        renderDiagram: async () => {
-          notepad.removeNote(page.id);
-          return SVG;
-        },
       },
     );
+    notepad.removeNote(page.id);
     doc.content[0] = paragraph("MUTATED");
     page.title = "MUTATED";
     notepad.data.assets.get(asset.id)!.fill(0);
@@ -791,7 +802,6 @@ describe("selected page website export", () => {
     const run = () =>
       exportNotepadAsWebsite(app as never, makeFile(), notepad, "export", {
         pageId: page.id,
-        renderDiagram,
       });
     const first = await run();
     writes.set(`${first.folder}/images/user.png`, "keep");
@@ -935,7 +945,7 @@ describe("notepad exports with linked vault images", () => {
     expect(new TextDecoder().decode(writes.get(`${result.folder}/images/image-8.png`) as ArrayBuffer)).toBe(linked[0].path);
   });
 
-  it("deduplicates linked images and snapshots them before diagrams", async () => {
+  it("deduplicates linked images and snapshots them before writing", async () => {
     const { notepad, title, page } = makeNotepad();
     const linked = new TFile("article/image.png");
     const privateFile = new TFile("article/private.png");
@@ -946,12 +956,14 @@ describe("notepad exports with linked vault images", () => {
     const source = TEXT_ENCODER.encode("snapshot");
     vault.getAbstractFileByPath.mockImplementation((path: string) => path === linked.path ? linked : privateFile);
     vault.readBinary.mockResolvedValue(source.buffer);
-    const result = await exportNotepadAsWebsite(app as never, makeFile(), notepad, "export", { pageId: page.id, renderDiagram: async () => {
+    const adapter = (app as { vault: { adapter: { write: ReturnType<typeof vi.fn> } } }).vault.adapter;
+    adapter.write.mockImplementation(async (path: string, data: string) => {
       source.fill(0);
       linked.path = "renamed.png";
       notepad.removeNote(page.id);
-      return SVG;
-    } });
+      writes.set(path, data);
+    });
+    const result = await exportNotepadAsWebsite(app as never, makeFile(), notepad, "export", { pageId: page.id });
     expect(vault.readBinary).toHaveBeenCalledTimes(1);
     expect(new TextDecoder().decode(writes.get(`${result.folder}/images/image-1.png`) as ArrayBuffer)).toBe("snapshot");
     expect([...writes.keys()].some(path => path.includes("private"))).toBe(false);

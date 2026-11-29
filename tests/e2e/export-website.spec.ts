@@ -21,7 +21,7 @@ function decodeB64(b64: string): string {
 }
 
 test.describe("notepad website export", () => {
-  test("exports pages, packed assets and a mermaid SVG file", async ({
+  test("exports pages and packed assets with an interactive Mermaid SVG", async ({
     page,
   }) => {
     await openHarness(page);
@@ -71,13 +71,11 @@ test.describe("notepad website export", () => {
     expect(index).toContain("<title>E2E export</title>");
     expect(index).toContain("first page");
     expect(index).toContain('src="images/image-1.png"');
-    // the diagram compiled through the REAL mermaid engine in this browser
-    expect(index).toContain('src="images/diagram-1.svg"');
+    // Mermaid source is rendered by the pinned runtime into an inline SVG.
+    expect(index).toContain("mermaid@12.4.0/dist/mermaid.min.js");
+    expect(index).toContain("class=\"mermaid-source\"");
+    expect(index).toContain("function figureFrom(target)");
     expect(index).not.toContain("texto-extension-mermaid");
-    const diagram = decodeB64(
-      payload.files["export/E2E-export/images/diagram-1.svg"],
-    );
-    expect(diagram).toContain("<svg");
     // the packed asset was unpacked into images/ byte-for-byte
     expect(payload.files["export/E2E-export/images/image-1.png"]).toBe(
       btoa("png-bytes"),
@@ -116,6 +114,10 @@ test.describe("notepad website export", () => {
         contentType: path.endsWith(".svg") ? "image/svg+xml" : "image/png",
       });
     });
+    // Exercise the same pinned browser build without depending on CDN uptime.
+    await page.route("https://cdn.jsdelivr.net/npm/mermaid@12.4.0/dist/mermaid.min.js", (route) =>
+      route.fulfill({ path: "node_modules/mermaid/dist/mermaid.min.js", contentType: "text/javascript" }),
+    );
     await page.setContent(index, { waitUntil: "load" });
 
     // the drawer carries the navigator styles, not bare markup
@@ -123,14 +125,11 @@ test.describe("notepad website export", () => {
       "background-color",
       "rgb(242, 243, 245)",
     );
-    // the diagram displays for real: the <img> loaded its SVG file
+    // Mermaid renders to an inline SVG figure after the lightbox script has
+    // initialized; the viewer also decorates this asynchronously added figure.
     await expect
-      .poll(() =>
-        page
-          .locator("figure.mermaid-figure img")
-          .evaluate((el: HTMLImageElement) => el.naturalWidth),
-      )
-      .toBeGreaterThan(0);
+      .poll(() => page.locator("figure.mermaid-figure svg").count())
+      .toBe(1);
 
     // the drawer actually toggles: click ☰, expect the drawer open; a
     // link click closes it
@@ -158,13 +157,10 @@ test.describe("notepad website export", () => {
     const lightbox = page.locator(".site-lightbox");
     await expect(lightbox).toBeVisible();
     await expect(lightbox).toHaveCSS("cursor", "zoom-out");
-    await expect(lightbox.locator("img")).toHaveAttribute(
-      "src",
-      "images/diagram-1.svg",
-    );
+    await expect(lightbox.locator("svg")).toHaveCount(1);
     await expect(lightbox.locator(".site-lightbox__close")).toBeVisible();
     // a click on the object itself never closes — only the dark background
-    await lightbox.locator("img").click();
+    await lightbox.locator("svg").click();
     await expect(lightbox).toBeVisible();
     await lightbox.click({ position: { x: 5, y: 5 } });
     await expect(lightbox).toHaveCount(0);

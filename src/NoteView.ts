@@ -1,3 +1,4 @@
+import { addSpellcheckMenu, applySpellcheck, readSpellcheckOverride } from "./storage/spellcheck";
 import {
   FileView,
   WorkspaceLeaf,
@@ -134,6 +135,9 @@ export class NoteView extends FileView {
    *  applies to newly opened notes (see TaskItemOptions). */
   static readDependentSubtasks: (() => boolean) | null = null;
 
+  static readSpellcheck: (() => boolean) | null = null;
+  static refreshSpellcheck: (() => void) | null = null;
+
   /** Called by the "Export as website" pane-menu item; the plugin host
    *  installs the actual export action (see main.ts). */
   static onExportRequested: ((view: NoteView) => void) | null = null;
@@ -219,6 +223,7 @@ export class NoteView extends FileView {
       at open time, so canUndo/canRedo are always fresh. */
   onPaneMenu(menu: Menu, source: string): void {
     super.onPaneMenu(menu, source);
+    if (this.file) addSpellcheckMenu(menu, this.app, this.file.path, NoteView.readSpellcheck?.() ?? true, () => NoteView.refreshSpellcheck?.());
     const editor = this.editor;
     if (Platform.isPhone && editor && !editor.isDestroyed) {
       menu.addItem((item) =>
@@ -248,6 +253,10 @@ export class NoteView extends FileView {
         .setIcon("globe")
         .onClick(() => NoteView.onExportRequested?.(this)),
     );
+  }
+
+  public updateSpellcheck(): void {
+    if (this.editor?.view && this.file) applySpellcheck(this.editor, readSpellcheckOverride(this.app, this.file.path) ?? (NoteView.readSpellcheck?.() ?? true));
   }
 
   /** The document for export features: the live editor content when the
@@ -585,6 +594,7 @@ export class NoteView extends FileView {
             return;
           }
 
+          this.updateSpellcheck();
           editorRef.current = this.editor;
           this.editor.registerPlugin(createDocumentSearchPlugin());
           // Layout-transformed Ctrl/Cmd+letter events (non-Latin keyboard

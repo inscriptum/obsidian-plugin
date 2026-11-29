@@ -1,3 +1,6 @@
+import { moveNotepadScrollState, readNotepadCursor, readNotepadScroll, writeNotepadCursor, writeNotepadScroll, type NotepadCursor } from "./storage/notepadScroll";
+import { TextSelection } from "prosemirror-state";
+import { addSpellcheckMenu, applySpellcheck, readSpellcheckOverride } from "./storage/spellcheck";
 import {
   FileView,
   Menu,
@@ -307,6 +310,9 @@ export class NotepadView extends FileView {
    *  at editor-creation time (see TaskItemOptions). */
   static readDependentSubtasks: (() => boolean) | null = null;
 
+  static readSpellcheck: (() => boolean) | null = null;
+  static refreshSpellcheck: (() => void) | null = null;
+
   /** Called by the "Export as website" pane-menu item; the plugin host
    *  installs the actual export action (see main.ts). */
   static onExportRequested: ((view: NotepadView) => void) | null = null;
@@ -328,6 +334,78 @@ export class NotepadView extends FileView {
   private pendingCollapses = new Set<string>();
 
   private scrollerEl: HTMLElement | null = null;
+  private scrollRestoreGeneration = 0;
+  private scrollRestorePending = false;
+  private scrollPath: string | null = null;
+  private lastScrollTop = 0;
+  private scrollSaveTimer: number | null = null;
+  private savedCursor: NotepadCursor | null = null;
+  private restoringCursor = false;
+
+  private saveCursor(handle: SectionHandle, editor: Editor): void {
+    if (this.restoringCursor || !this.scrollPath || this.sections.get(handle.id) !== handle || !isTextSelection(editor.state.selection)) return;
+    const { anchor, head } = editor.state.selection;
+    this.savedCursor = { pageId: handle.id, anchor, head };
+    writeNotepadCursor(this.app, this.scrollPath, this.savedCursor);
+  }
+
+  private restoreCursor(handle: SectionHandle, editor: Editor): void {
+    const cursor = this.savedCursor;
+    if (!cursor || cursor.pageId !== handle.id) return;
+    const doc = editor.state.doc;
+    const anchor = Math.min(cursor.anchor, doc.content.size);
+    const head = Math.min(cursor.head, doc.content.size);
+    const selection = TextSelection.between(doc.resolve(anchor), doc.resolve(head));
+    editor.view.dispatch(editor.state.tr.setSelection(selection));
+  }
+
+  private cancelScrollRestore(): void {
+    this.scrollRestoreGeneration++;
+    this.scrollRestorePending = false;
+  }
+
+  private saveScroll(path = this.scrollPath): void {
+    if (this.scrollSaveTimer != null) window.clearTimeout(this.scrollSaveTimer);
+    this.scrollSaveTimer = null;
+    if (path && this.scrollerEl && !this.scrollRestorePending) {
+      const top = this.scrollerEl.isConnected ? this.scrollerEl.scrollTop : this.lastScrollTop;
+      writeNotepadScroll(this.app, path, top);
+    }
+  }
+
+  private async restoreScroll(path: string, top: number, generation: number): Promise<void> {
+    await this.waitForSectionToggles();
+    const scroller = this.scrollerEl;
+    const valid = () => generation === this.scrollRestoreGeneration && this.file?.path === path && scroller?.isConnected === true;
+    if (!valid() || !scroller) return;
+    const cursorHandle = this.savedCursor && this.sections.get(this.savedCursor.pageId);
+    if (cursorHandle?.editor) {
+      this.restoringCursor = true;
+      try {
+        if (!Platform.isMobile && this.app.workspace.getActiveViewOfType(NotepadView) === this) {
+          cursorHandle.editor.view.dom.focus({ preventScroll: true });
+        }
+        this.restoreCursor(cursorHandle, cursorHandle.editor);
+      } finally {
+        this.restoringCursor = false;
+      }
+    }
+    const restore = () => { if (valid()) scroller.scrollTop = top; };
+    // Images and fonts can change page height after editors mount. Retry on
+    // layout changes, bounded in time and cancelled by user intent.
+    const observer = new ResizeObserver(restore);
+    if (this.sectionsEl) observer.observe(this.sectionsEl);
+    restore();
+    window.requestAnimationFrame(restore);
+    window.requestAnimationFrame(() => window.requestAnimationFrame(restore));
+    window.setTimeout(() => {
+      observer.disconnect();
+      if (!valid()) return;
+      restore();
+      this.lastScrollTop = scroller.scrollTop;
+      this.scrollRestorePending = false;
+    }, 1500);
+  }
   private sectionsEl: HTMLElement | null = null;
   private toolbarHost: HTMLElement | null = null;
   private toolbarEl: ToolbarElement | null = null;
@@ -475,6 +553,7 @@ export class NotepadView extends FileView {
 
   onPaneMenu(menu: Menu, source: string): void {
     super.onPaneMenu(menu, source);
+    if (this.file) addSpellcheckMenu(menu, this.app, this.file.path, NotepadView.readSpellcheck?.() ?? true, () => NotepadView.refreshSpellcheck?.());
     // Undo/redo for the section editor currently bound to the bottom toolbar
     // (owner decision in the mobile-editor-menu-dock design, IMPLEMENTATION.md
     // :20 — moved here from the mobile toolbar row). The menu is built at
@@ -520,6 +599,12 @@ export class NotepadView extends FileView {
         .setIcon("plus")
         .onClick(() => this.addNote()),
     );
+  }
+
+  public updateSpellcheck(): void {
+    if (!this.file) return;
+    const enabled = readSpellcheckOverride(this.app, this.file.path) ?? (NotepadView.readSpellcheck?.() ?? true);
+    for (const section of this.sections.values()) if (section.editor?.view) applySpellcheck(section.editor, enabled);
   }
 
   /** The notepad for export features: live page editors are flushed into
@@ -636,6 +721,18 @@ export class NotepadView extends FileView {
 
     this.scrollerEl = this.contentEl.createDiv("notepad-scroller");
     this.sectionsEl = this.scrollerEl.createDiv("notepad-sections");
+    this.scrollerEl.addEventListener("scroll", () => {
+      if (this.scrollRestorePending) return;
+      this.lastScrollTop = this.scrollerEl?.scrollTop ?? this.lastScrollTop;
+      if (this.scrollSaveTimer != null) window.clearTimeout(this.scrollSaveTimer);
+      this.scrollSaveTimer = window.setTimeout(() => this.saveScroll(), 150);
+    });
+    for (const event of ["wheel", "touchstart", "pointerdown", "keydown"] as const) {
+      this.contentEl.addEventListener(event, () => {
+        if (this.scrollRestorePending) this.cancelScrollRestore();
+      }, { passive: true, capture: true });
+    }
+
 
     // Overlay case (the column does not fit beside the drawer, and mobile):
     // a click on the content dismisses the open drawer — there the drawer
@@ -720,8 +817,22 @@ export class NotepadView extends FileView {
     // A rename with unsaved changes must move the dirty lease to the new
     // name right away (the CLI writes the renamed path — PR #26 review).
     this.registerEvent(
-      this.app.vault.on("rename", (file) => {
-        if (file === this.file) void this.lease.sync();
+      this.app.vault.on("rename", (file, oldPath) => {
+        const current = this.file;
+        if (!current) return;
+        const isCurrentFile = file === current;
+        const oldCurrentPath = this.scrollPath;
+        const newCurrentPath = isCurrentFile ? file.path
+          : oldCurrentPath?.startsWith(oldPath + "/")
+            ? file.path + oldCurrentPath.slice(oldPath.length)
+            : null;
+        if (oldCurrentPath && newCurrentPath && oldCurrentPath !== newCurrentPath) {
+          moveNotepadScrollState(this.app, oldCurrentPath, newCurrentPath);
+          this.scrollPath = newCurrentPath;
+          if (this.savedCursor) writeNotepadCursor(this.app, this.scrollPath, this.savedCursor);
+          if (!this.scrollRestorePending) writeNotepadScroll(this.app, this.scrollPath, this.scrollerEl?.scrollTop ?? this.lastScrollTop);
+        }
+        if (isCurrentFile) void this.lease.sync();
       }),
     );
 
@@ -733,6 +844,12 @@ export class NotepadView extends FileView {
   }
 
   async onLoadFile(file: TFile): Promise<void> {
+    const generation = ++this.scrollRestoreGeneration;
+    this.scrollPath = file.path;
+    this.savedCursor = readNotepadCursor(this.app, file.path);
+    this.scrollRestorePending = true;
+    const scrollTop = readNotepadScroll(this.app, file.path) ?? 0;
+    this.lastScrollTop = scrollTop;
     this.destroyAllSections();
     // The leaf is switching files: the panel, the thread cache and any
     // pending composer belong to the previous file — a stale cache would
@@ -742,6 +859,7 @@ export class NotepadView extends FileView {
     this.threadsCache = null;
     const notepad = await this.readNotepadWithRetries(file);
     if (notepad == null) {
+      this.cancelScrollRestore();
       this.renderUnreadableFileState(file);
       return;
     }
@@ -750,9 +868,13 @@ export class NotepadView extends FileView {
     // Expansion state comes from the manifest (`expanded` per note); notes
     // without the flag start collapsed (spec section 14).
     this.render();
+    void this.restoreScroll(file.path, scrollTop, generation);
   }
 
   async onUnloadFile(_file: TFile): Promise<void> {
+    this.saveScroll(_file.path);
+    this.scrollPath = null;
+    this.cancelScrollRestore();
     // BEFORE the flush: a pending composer owns an anchor mark with no
     // thread — discarding it here lifts the mark from the still-active
     // notepad, so the removal rides this file's own save. Canceling after
@@ -765,6 +887,9 @@ export class NotepadView extends FileView {
   }
 
   async onClose(): Promise<void> {
+    this.saveScroll();
+    this.scrollPath = null;
+    this.cancelScrollRestore();
     // Before the final flush: a pending composer's anchor removal must ride
     // the last save, not a scheduled autosave that can no longer fire.
     this.closeCommentsPanel();
@@ -869,7 +994,7 @@ export class NotepadView extends FileView {
         // Restoring persisted state on load: no morph — the sections are
         // not painted yet, and the view's scroll restore must see the
         // final layout, not a morph in flight.
-        void this.expandSection(descriptor.id, { focus: false, morph: false });
+        void this.expandSection(descriptor.id, { focus: false, autofocus: false, morph: false });
       }
     }
     this.rebuildNavList();
@@ -1396,6 +1521,7 @@ export class NotepadView extends FileView {
         return;
       }
       handle.editor = editor;
+      if (opts?.focus) this.restoreCursor(handle, editor);
       // The row has dissolved — swap it out unseen, then unfold the page.
       handle.content
         .querySelector<HTMLElement>(":scope > .notepad-section-collapsed")
@@ -1641,6 +1767,7 @@ export class NotepadView extends FileView {
         this.scheduleSave();
       },
       onTransaction: () => {
+        if (handle.editor?.view.hasFocus()) this.saveCursor(handle, handle.editor);
         // In-document fold persistence (headings + task items). Fold toggles
         // carry no doc change, so this never dirties the container. Runs on
         // mobile too (the design's persist toggle); foldPersistence itself
@@ -1669,6 +1796,7 @@ export class NotepadView extends FileView {
       console.error("Notepad editor init failed for note", handle.id);
       return null;
     }
+    if (this.file) applySpellcheck(editor, readSpellcheckOverride(this.app, this.file.path) ?? (NotepadView.readSpellcheck?.() ?? true));
     editorRef.current = editor;
     // NoteElement's cleanup destroys props.editor when the host element is
     // removed (collapse, page removal, view close) — without this the
@@ -1679,11 +1807,13 @@ export class NotepadView extends FileView {
 
     editor.on("focus", () => {
       this.focusedEditorValue = editor;
+      this.saveCursor(handle, editor);
       // The toolbar follows the focused page on mobile too (phones show it
       // only while the keyboard is up — CSS hides the host otherwise).
       this.ensureToolbar(editor);
       this.updateNavActive();
     });
+    editor.on("blur", () => this.saveCursor(handle, editor));
 
     if (Platform.isPhone) {
       editor.view.dom.addEventListener(MERMAID_TOUCH_SELECT_EVENT, () => {
@@ -2209,6 +2339,7 @@ export class NotepadView extends FileView {
 
   /** Open (if needed) a page and scroll its frame to the top of the view. */
   private jumpToPage(id: string): void {
+    this.cancelScrollRestore();
     const handle = this.sections.get(id);
     if (!handle || !this.notepad) return;
     if (handle.editor == null) {
@@ -2705,6 +2836,7 @@ export class NotepadView extends FileView {
   }
 
   private jumpToCurrentMatch(): void {
+    this.cancelScrollRestore();
     const match = this.searchMatches[this.searchIndex];
     if (!match) return;
     const handle = this.sections.get(match.noteId);
@@ -3080,6 +3212,7 @@ export class NotepadView extends FileView {
   /** Panel card / anchor click: open the panel, expand the page if needed,
    *  scroll the anchor into view and highlight the card. */
   private jumpToThread(threadId: string): void {
+    this.cancelScrollRestore();
     const thread = this.allThreads().find((t) => t.id === threadId);
     if (!thread) return;
     this.commentsActiveThreadId = threadId;
@@ -3783,7 +3916,7 @@ export class NotepadView extends FileView {
     const added = notepad.addNote(lastId, "");
     // Open the new page for editing right away and remember it expanded.
     notepad.setExpanded(added.id, true);
-    this.render();
+    this.insertAddedNote(added.id);
     void this.flushSave("add-note");
   }
 
@@ -3793,8 +3926,28 @@ export class NotepadView extends FileView {
     if (!notepad || !notepad.note(id)) return;
     const added = notepad.addNote(id, "");
     notepad.setExpanded(added.id, true);
-    this.render();
+    this.insertAddedNote(added.id);
     void this.flushSave("add-note");
+  }
+
+  private insertAddedNote(id: string): void {
+    const notepad = this.notepad;
+    const sections = this.sectionsEl;
+    const descriptor = notepad?.note(id);
+    if (!notepad || !sections || !descriptor) return;
+    this.cancelScrollRestore();
+    const notes = notepad.notes();
+    const next = notes[notes.findIndex((note) => note.id === id) + 1];
+    const before = (next && this.sections.get(next.id)?.root) || sections.querySelector(":scope > .notepad-add-note");
+    sections.insertBefore(this.buildSection(id, descriptor.title ?? "", descriptor.order), before ?? null);
+    for (const note of notes) {
+      const section = this.sections.get(note.id)?.root;
+      if (!section) continue;
+      const order = section.querySelector<HTMLElement>(".notepad-section-order");
+      if (order) order.setText(note.order > 0 ? String(note.order) : "");
+    }
+    this.rebuildNavList();
+    void this.expandSection(id, { focus: true, autofocus: false, morph: false });
   }
 
   /** Deep-copy a page right after the original (image assets stay shared).

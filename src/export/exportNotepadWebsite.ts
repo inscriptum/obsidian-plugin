@@ -2,21 +2,12 @@ import { Notice, normalizePath, type App, type TFile } from "obsidian";
 
 import { countPageWords, formatPageDate, formatPageWordCount } from "../notepad/pageMetadata";
 import type { JSONContent } from "../texto/core/@types";
-import { generateHTML } from "../texto/core/helpers/generateHTML";
 import { extractNoteTitle } from "../storage/fileNaming";
 import type { UmNotepad } from "../storage/um/umNotepad";
 import type { UmNoteDescriptor } from "../storage/um/umTypes";
 import { readAssetDescriptors } from "../storage/um/umContainer";
-import { renderMermaid } from "../texto/extensions/mermaid/mermaidApi";
-import { getExportExtensions } from "./extensions";
-import {
-  postProcessForExport,
-  type ExportDiagramFile,
-  type RenderDiagram,
-} from "./postprocess";
-import { extractPreview, escapeDescription } from "./preview";
 import { titleToSlug } from "./slug";
-import { buildPageHtml, type ExportTocEntry } from "./template";
+import { exportDocument } from "./core";
 import { createExportNameAllocator, getExportImageFile } from "./exportWebsite";
 import { isUmId } from "../storage/um/umIds";
 import noteCss from "./assets/note.css?raw";
@@ -52,8 +43,6 @@ export function createAssetNameResolver(
 }
 
 export interface ExportNotepadWebsiteOptions {
-  /** Diagram compiler override (tests); defaults to the real engine. */
-  renderDiagram?: RenderDiagram;
   pageId?: string;
 }
 
@@ -81,16 +70,6 @@ export async function exportNotepadAsWebsite(
   exportFolder: string,
   options?: ExportNotepadWebsiteOptions,
 ): Promise<ExportNotepadWebsiteResult> {
-  const renderDiagram: RenderDiagram =
-    options?.renderDiagram ??
-    (async (code) => {
-      try {
-        return await renderMermaid(code);
-      } catch {
-        return null;
-      }
-    });
-
   const pageId = options?.pageId;
   const pages =
     pageId === undefined
@@ -198,122 +177,42 @@ export async function exportNotepadAsWebsite(
     allocator,
   );
 
-  const sections: string[] = [];
-  const sectionIds: string[] = [];
-  const sectionLabels: string[] = [];
-  const sectionOrders: number[] = [];
-  const foldMetadata: { date: string; timestamp: string; words: string; order: number; empty: boolean }[] = [];
-  const diagrams: ExportDiagramFile[] = [];
-  const missing = new Set<string>();
-  const usedAssets = new Set<string>();
-  let removedAttachments = 0;
-  let droppedDiagrams = 0;
-  let skippedPages = 0;
-  let diagramBase = 0;
-
-  for (const descriptor of snapshotPages) {
-    if (snapshotOpenable.get(descriptor.id) !== true) {
-      skippedPages += 1;
-      continue;
-    }
-    const doc = snapshotDocs.get(descriptor.id);
-    if (doc == null) {
-      skippedPages += 1;
-      continue;
-    }
-
-    const contentHtml = generateHTML(doc, getExportExtensions());
-    // Diagram numbering is notepad-wide: each page continues the shared
-    // counter so two pages can never write the same images/diagram-N.svg;
-    // the allocator keeps the names collision-free against images.
-    const mapped = await postProcessForExport(
-      contentHtml,
-      resolveTarget,
-      renderDiagram,
-      (seq) => allocator.allocate(`diagram-${diagramBase + seq}`, ".svg"),
-    );
-    diagramBase += mapped.diagrams.length;
-
-    // Anchors and gutter numbers follow the page's manifest order, not the
-    // position among exported sections — a skipped page must not renumber
-    // the ones after it (shared links would drift).
-    sections.push(mapped.html);
-    sectionIds.push(`page-${descriptor.order + 1}`);
-    sectionOrders.push(descriptor.order);
-    // The contents label is the page's display title (the manifest mirror
-    // of its first line); untitled pages fall back to their number.
-    sectionLabels.push((descriptor.title ?? "").trim());
-    const modifiedAt = descriptor.modifiedAt ?? fileModified;
-    foldMetadata.push({
-      date: escapeDescription(formatPageDate(modifiedAt, "L LT")),
-      timestamp: escapeDescription(formatPageDate(modifiedAt, "YYYY-MM-DD HH:mm:ss")),
-      words: formatPageWordCount(countPageWords(doc)),
-      order: descriptor.order,
-      empty: !(descriptor.title ?? "").trim(),
-    });
-    diagrams.push(...mapped.diagrams);
-    for (const id of mapped.images) usedAssets.add(id);
-    for (const id of mapped.missing) missing.add(id);
-    removedAttachments += mapped.removedAttachments;
-    droppedDiagrams += mapped.droppedDiagrams;
-  }
-
-  // CONTRACT: an unsupported first page contributes no preview or image references.
-  // In single-page mode the selected page supplies all metadata.
-  const titleOpenable = snapshotOpenable.get(titleDescriptor.id) === true;
-  const preview =
-    titleOpenable && titleDoc != null
-      ? extractPreview(snapshotDocs.get(titleDescriptor.id)!)
-      : null;
-  const previewName =
-    preview?.previewImageId != null
-      ? resolveTarget(preview.previewImageId)
-      : null;
-
-  // Page dates from the manifest's modifiedAt stamps; the .um file's
-  // mtime when no page carries one — never the export time.
   const modifiedStamp = snapshotPages.reduce(
     (latest, descriptor) => Math.max(latest, descriptor.modifiedAt ?? 0),
     0,
   );
-
-  // Contents navigation, mirroring the notepad's own pages drawer: stable
-  // `page-N` anchors on the sections, a number gutter (the cover carries
-  // none, like the editor) and labels from the page titles — "Untitled"
-  // in the muted-italic style when a page has no first-line title. A
-  // single-page export has nowhere to navigate — it stays clean.
-  const toc: ExportTocEntry[] | undefined =
-    sections.length >= 2 || (pageId === undefined && sectionOrders.some((order) => order > 0))
-      ? sections.map((_, index) => {
-          const pageTitle = sectionLabels[index];
-          const order = sectionOrders[index];
-          return {
-            href: `#${sectionIds[index]}`,
-            label: escapeDescription(pageTitle || "Untitled"),
-            num: order > 0 ? String(order) : "",
-            empty: pageTitle === "",
-          };
-        })
-      : undefined;
-
-  const pageHtml = buildPageHtml({
-    // the plain title stays in the slug; the page meta gets the escaped
-    // form — a "</title><script>…" title must not add markup
-    title: escapeDescription(title),
-    description: preview?.description ?? "",
-    previewImageSrc: previewName != null ? `images/${previewName}` : null,
-    created: new Date(fileCreated).toISOString(),
-    modified: new Date(
-      modifiedStamp > 0 ? modifiedStamp : fileModified,
-    ).toISOString(),
-    sections,
-    sectionIds,
-    toc,
-    foldMetadata: pageId === undefined ? foldMetadata : undefined,
-    foldLabels: pageId === undefined
-      ? sectionLabels.map((label) => escapeDescription(label || "Untitled"))
-      : undefined,
+  const exportPages = snapshotPages.map((descriptor) => {
+    const document = snapshotDocs.get(descriptor.id) ?? null;
+    const modifiedAt = descriptor.modifiedAt ?? fileModified;
+    return {
+      document,
+      openable: snapshotOpenable.get(descriptor.id) === true,
+      order: descriptor.order,
+      title: descriptor.title ?? "",
+      foldMetadata: document == null ? undefined : {
+        date: formatPageDate(modifiedAt, "L LT"),
+        timestamp: formatPageDate(modifiedAt, "YYYY-MM-DD HH:mm:ss"),
+        words: formatPageWordCount(countPageWords(document)),
+      },
+    };
   });
+  const availablePages = exportPages.filter((page) => page.openable && page.document != null);
+  const showContents = availablePages.length >= 2 ||
+    (pageId === undefined && availablePages.some((page) => page.order > 0));
+  const mapped = await exportDocument({
+    title,
+    created: new Date(fileCreated).toISOString(),
+    modified: new Date(modifiedStamp > 0 ? modifiedStamp : fileModified).toISOString(),
+    pages: exportPages,
+    foldPages: pageId === undefined,
+    showContents,
+    includeSectionIds: true,
+  }, { resolveImage: resolveTarget });
+  const pageHtml = mapped.html;
+  const usedAssets = new Set(mapped.images);
+  const diagrams = mapped.diagrams;
+  const missing = new Set(mapped.missingImages);
+  const { removedAttachments, droppedDiagrams, skippedPages } = mapped;
 
   const folder =
     pageId === undefined

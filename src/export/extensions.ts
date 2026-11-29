@@ -92,7 +92,7 @@ export function getExportExtensions(): Extensions {
       }: {
         node: import("prosemirror-model").Node;
       }): DOMOutputSpec {
-        if (node.childCount === 0) return createSpan();
+        if (node.childCount === 0) return document.createElementNS("http://www.w3.org/1999/xhtml", "span");
         const parent = this.parent as
           | ((props: {
               node: import("prosemirror-model").Node;

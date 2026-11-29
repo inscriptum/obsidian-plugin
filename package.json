@@ -25,7 +25,8 @@
     "lint:src": "eslint src --ignore-pattern '**/*.test.ts' --ignore-pattern 'src/browser-harness/**' --max-warnings 0",
     "lint:css": "stylelint \"src/**/*.css\" --max-warnings 0",
     "format": "biome format --write .",
-    "format:check": "biome format ."
+    "format:check": "biome format .",
+    "build:export-core": "vite build --config vite.export-core.config.mts"
   },
   "dependencies": {
     "@web-companions/gfc": "2.5.0",
@@ -35,7 +36,7 @@
     "highlight.js": "11.11.1",
     "linkifyjs": "4.3.3",
     "lit-html": "2.8.0",
-    "mermaid": "^12.2.0",
+    "mermaid": "12.4.0",
     "prosemirror-commands": "1.7.2",
     "prosemirror-dropcursor": "1.8.4",
     "prosemirror-gapcursor": "1.4.1",

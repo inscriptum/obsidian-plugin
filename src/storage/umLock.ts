@@ -1,7 +1,7 @@
 /**
  * The plugin half of the CLI ↔ plugin lock protocol (spec §9.2,
- * issues/um-lock-lease; protocol document — DEVELOPMENT/insum/lock-protocol.um,
- * CLI half — insum crates/insum-core/src/lock.rs, merged in PR #151).
+ * issue um-lock-lease; lock protocol specification and the CLI implementation
+ * in insum-core, merged in PR #151).
  *
  * Two hidden sidecar files next to a document protect it from concurrent
  * writers and from overwriting unsaved editor state:

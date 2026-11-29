@@ -9,7 +9,7 @@ export function getHTMLFromFragment(
 
   // Serialize into an unattached element — innerHTML works on detached nodes,
   // so this never touches the live DOM (no need for a detached document here).
-  const container = createDiv();
+  const container = document.createElementNS("http://www.w3.org/1999/xhtml", "div");
   container.appendChild(documentFragment);
 
   return container.innerHTML;
