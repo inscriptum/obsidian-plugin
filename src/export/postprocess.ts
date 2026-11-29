@@ -53,6 +53,7 @@ export interface PostProcessResult {
   /** SVG files produced from mermaid nodes — the caller writes them into
    *  `images/` under their names (see ExportDiagramFile). */
   diagrams: ExportDiagramFile[];
+  preservedDiagrams?: number;
 }
 
 const IMAGE_TAG = "texto-extension-image";
@@ -206,6 +207,7 @@ export async function postProcessForExport(
    *  thread a shared counter through it; the default names them
    *  diagram-1.svg, diagram-2.svg, … */
   nameDiagram: (seq: number) => string = (seq) => `diagram-${seq}.svg`,
+  preserveDiagramSource = false,
 ): Promise<PostProcessResult> {
   const parsed = new DOMParser().parseFromString(html, "text/html");
 
@@ -254,6 +256,7 @@ export async function postProcessForExport(
   }
 
   let droppedDiagrams = 0;
+  let preservedDiagrams = 0;
   let diagramSeq = 0;
   const diagrams: ExportDiagramFile[] = [];
   for (const el of Array.from(
@@ -267,8 +270,16 @@ export async function postProcessForExport(
             .catch(() => null)
         : null;
     if (svgRoot == null) {
-      el.remove();
-      droppedDiagrams += 1;
+      if (preserveDiagramSource) {
+        preservedDiagrams += 1;
+        const pre = createElIn(parsed, "pre");
+        pre.className = "mermaid-source";
+        pre.textContent = code;
+        el.replaceWith(pre);
+      } else {
+        el.remove();
+        droppedDiagrams += 1;
+      }
       continue;
     }
     // Mermaid renders width="100%" with only a max-width cap (its
@@ -330,6 +341,7 @@ export async function postProcessForExport(
     removedAttachments,
     droppedDiagrams,
     diagrams,
+    ...(preservedDiagrams > 0 ? { preservedDiagrams } : {}),
   };
 }
 

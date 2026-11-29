@@ -25,7 +25,8 @@
     "lint:src": "eslint src --ignore-pattern '**/*.test.ts' --ignore-pattern 'src/browser-harness/**' --max-warnings 0",
     "lint:css": "stylelint \"src/**/*.css\" --max-warnings 0",
     "format": "biome format --write .",
-    "format:check": "biome format ."
+    "format:check": "biome format .",
+    "build:export-core": "vite build --config vite.export-core.config.mts"
   },
   "dependencies": {
     "@web-companions/gfc": "2.5.0",

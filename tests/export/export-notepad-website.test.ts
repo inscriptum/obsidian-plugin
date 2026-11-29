@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { TFile, Notice } from "../../src/__mocks__/obsidian";
-import { formatPageDate } from "../../src/notepad/pageMetadata";
+import { countPageWords, formatPageDate, formatPageWordCount } from "../../src/notepad/pageMetadata";
+import { exportDocument } from "../../src/export/core";
 import { UmNotepad } from "../../src/storage/um/umNotepad";
 import type { UmNoteDescriptor } from "../../src/storage/um/umTypes";
 import type { JSONContent } from "../../src/texto/core/@types";
@@ -148,6 +149,37 @@ describe("createAssetNameResolver", () => {
 });
 
 describe("exportNotepadAsWebsite", () => {
+  it("matches a single-page export and a skipped first page", async () => {
+    const { notepad, title, page } = makeNotepad();
+    const file = makeFile();
+    const { app, writes } = makeApp();
+    const single = await exportNotepadAsWebsite(app as never, file, notepad, "export", { pageId: page.id, renderDiagram });
+    const doc = notepad.noteContent(page.id)!;
+    const singleCore = await exportDocument({ title: page.title!, created: new Date(file.stat.ctime).toISOString(), modified: new Date(page.modifiedAt!).toISOString(), pages: [{ document: doc, order: page.order, title: page.title! }], includeSectionIds: true }, { resolveImage: () => null, renderDiagram });
+    expect(singleCore.html).toBe(writes.get(`${single.folder}/index.html`));
+
+    vi.spyOn(notepad, "isNoteOpenable").mockImplementation((id) => id !== title.id);
+    const skipped = await exportNotepadAsWebsite(app as never, file, notepad, "export", { renderDiagram });
+    const stamp = page.modifiedAt!;
+    const result = await exportDocument({ title: title.title!, created: new Date(file.stat.ctime).toISOString(), modified: new Date(stamp).toISOString(), pages: [{ document: notepad.noteContent(title.id)!, openable: false, order: title.order, title: title.title! }, { document: doc, order: page.order, title: page.title!, foldMetadata: { date: formatPageDate(stamp, "L LT"), timestamp: formatPageDate(stamp, "YYYY-MM-DD HH:mm:ss"), words: formatPageWordCount(countPageWords(doc)) } }], foldPages: true, showContents: true }, { resolveImage: () => null, renderDiagram });
+    expect(result.skippedPages).toBe(1);
+    expect(result.html).toBe(writes.get(`${skipped.folder}/index.html`));
+  });
+  it("matches the portable renderer for a multi-page notebook", async () => {
+    const { notepad } = makeNotepad();
+    const { app, writes } = makeApp();
+    const file = makeFile();
+    const existing = await exportNotepadAsWebsite(app as never, file, notepad, "export", { renderDiagram });
+    const pages = notepad.notes().map((page) => {
+      const document = notepad.noteContent(page.id)!;
+      const stamp = page.modifiedAt ?? file.stat.mtime;
+      return { document, order: page.order, title: page.title ?? "", foldMetadata: {
+        date: formatPageDate(stamp, "L LT"), timestamp: formatPageDate(stamp, "YYYY-MM-DD HH:mm:ss"), words: formatPageWordCount(countPageWords(document)),
+      } };
+    });
+    const result = await exportDocument({ title: "Мой блокнот", created: new Date(file.stat.ctime).toISOString(), modified: new Date(1790000000000).toISOString(), pages, foldPages: true, showContents: true }, { resolveImage: () => null, renderDiagram });
+    expect(result.html).toBe(writes.get(`${existing.folder}/index.html`));
+  });
   it("writes one index.html with both pages, title-page meta, assets and diagrams", async () => {
     const { notepad } = makeNotepad();
     const asset = notepad.addAsset(
