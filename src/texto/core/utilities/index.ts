@@ -8,6 +8,7 @@ export * from "./isEmptyObject";
 export * from "./isFunction";
 export * from "./isiOS";
 export * from "./isMacOS";
+export * from "./isMobileApp";
 export * from "./isNumber";
 export * from "./isPlainObject";
 export * from "./isRegExp";
