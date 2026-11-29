@@ -11,6 +11,7 @@ local/
 .DS_Store
 .inscriptum-log.jsonl
 /.zcode
+/.zcodeignore
 /docs/superpowers/
 /export
 # Local registry
