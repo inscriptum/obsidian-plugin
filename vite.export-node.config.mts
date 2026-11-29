@@ -19,7 +19,20 @@ export default defineConfig({
     target: "node22",
     outDir: "dist/export-node",
     emptyOutDir: true,
-    lib: { entry: "src/export/adapters/nodeRenderer.ts", formats: ["es"], fileName: "renderer" },
-    rollupOptions: { external: [/^node:/, "jsdom", "dompurify"] },
+    lib: {
+      entry: {
+        renderer: "src/export/adapters/nodeRenderer.ts",
+        "schema-artifact": "src/export/adapters/schemaArtifactEntry.ts",
+      },
+      formats: ["es"],
+      fileName: (_format, entryName) => `${entryName}.mjs`,
+    },
+    // Node builtins and the pinned kit dependencies stay external. Mermaid
+    // is external too and must NEVER be bundled into the kit: rendering
+    // happens in the reader's browser from the pinned CDN (mermaidRuntime),
+    // and the lazy mermaid chunks would otherwise ship as dead weight. The
+    // dynamic import that reaches the library is unreachable in Node — the
+    // renderer never passes renderDiagram.
+    rollupOptions: { external: [/^node:/, "jsdom", "dompurify", "mermaid"] },
   },
 });

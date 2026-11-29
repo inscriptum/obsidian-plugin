@@ -27,7 +27,8 @@
     "format": "biome format --write .",
     "format:check": "biome format .",
     "build:export-core": "vite build --config vite.export-core.config.mts",
-    "build:export-node": "vite build --config vite.export-node.config.mts"
+    "build:export-node": "vite build --config vite.export-node.config.mts",
+    "build:export-node-kit": "node scripts/build-export-node-kit.mjs"
   },
   "dependencies": {
     "@web-companions/gfc": "2.5.0",
