@@ -33,6 +33,7 @@ import {
   type ExportNameAllocator,
 } from "../siteFiles";
 import { scrubStyleCss } from "../styleScrub";
+import { installBrowserGlobals } from "./browserGlobals";
 
 /** The heavy serialization pipeline (Texto extensions, ProseMirror, the
  *  export core). Imported lazily AFTER the jsdom globals are installed:
@@ -256,84 +257,6 @@ function sanitizeUserSvg(svgText: string, purify: ReturnType<typeof createDOMPur
     if (css.trim()) style.textContent = css; else style.remove();
   }
   return new dom.window.XMLSerializer().serializeToString(svg);
-}
-
-/**
- * Names the serialization stack reads off the ambient global object: at
- * import time (lit-html reads `window`, the lit element factories read
- * `HTMLElement`) and during rendering (ProseMirror renderHTML helpers, the
- * post-process DOMParser). Everything the jsdom window provides is copied
- * onto globalThis for the duration of a render and restored afterwards.
- */
-const BROWSER_GLOBAL_NAMES = [
-  "window",
-  "document",
-  "DOMParser",
-  "XMLSerializer",
-  "HTMLElement",
-  "HTMLInputElement",
-  "HTMLTextAreaElement",
-  "Element",
-  "SVGElement",
-  "Node",
-  "Text",
-  "Comment",
-  "DocumentFragment",
-  "Document",
-  "DocumentType",
-  "Attr",
-  "NamedNodeMap",
-  "NodeFilter",
-  "NodeList",
-  "HTMLCollection",
-  "HTMLTemplateElement",
-  "HTMLAnchorElement",
-  "HTMLImageElement",
-  "SVGGraphicsElement",
-  "CSSStyleSheet",
-  "Range",
-  "customElements",
-  "Event",
-  "CustomEvent",
-  "KeyboardEvent",
-  "MouseEvent",
-  "InputEvent",
-  "UIEvent",
-  "FocusEvent",
-  "Blob",
-  "File",
-  "CSSStyleDeclaration",
-  "MutationObserver",
-  "getComputedStyle",
-  "requestAnimationFrame",
-  "cancelAnimationFrame",
-  "navigator",
-];
-
-function installBrowserGlobals(window: JSDOM["window"]): () => void {
-  const previous = new Map<string, PropertyDescriptor | undefined>();
-  const setGlobal = (name: string, value: unknown): void => {
-    // Some globals (Node's `navigator`) are getter-only accessors: plain
-    // assignment throws, so every install goes through defineProperty and
-    // the restore puts the exact original descriptor back.
-    const descriptor = Object.getOwnPropertyDescriptor(globalThis, name);
-    previous.set(name, descriptor);
-    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
-  };
-  for (const name of BROWSER_GLOBAL_NAMES) {
-    const value = (window as unknown as Record<string, unknown>)[name];
-    if (value === undefined) continue;
-    setGlobal(name, value);
-  }
-  return () => {
-    for (const [name, descriptor] of previous) {
-      if (descriptor == null) {
-        delete (globalThis as unknown as Record<string, unknown>)[name];
-      } else {
-        Object.defineProperty(globalThis, name, descriptor);
-      }
-    }
-  };
 }
 
 /**

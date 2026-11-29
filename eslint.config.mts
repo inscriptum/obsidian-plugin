@@ -119,12 +119,13 @@ export default defineConfig(
     },
   },
   {
-    // The Node renderer runs only under Node (the insum CLI kit); the
-    // obsidianmd plugin-runtime rules (mobile safety, popout windows) do not
-    // apply to it, and its browser-global handling legitimately needs
-    // globalThis (Node has no window). It is never bundled into the plugin's
-    // main.js — the vite export-node build is its only artifact.
-    files: ["src/export/adapters/nodeRenderer.ts"],
+    // The Node renderer and the headless schema-artifact generator run only
+    // under Node (the insum CLI kit); the obsidianmd plugin-runtime rules
+    // (mobile safety, popout windows) do not apply to them, and their
+    // browser-global handling legitimately needs globalThis (Node has no
+    // window). They are never bundled into the plugin's main.js — the vite
+    // export-node build is their only artifact.
+    files: ["src/export/adapters/nodeRenderer.ts", "src/export/adapters/browserGlobals.ts", "src/export/adapters/schemaArtifactEntry.ts"],
     languageOptions: {
       globals: {
         ...globals.node,

@@ -19,7 +19,14 @@ export default defineConfig({
     target: "node22",
     outDir: "dist/export-node",
     emptyOutDir: true,
-    lib: { entry: "src/export/adapters/nodeRenderer.ts", formats: ["es"], fileName: "renderer" },
+    lib: {
+      entry: {
+        renderer: "src/export/adapters/nodeRenderer.ts",
+        "schema-artifact": "src/export/adapters/schemaArtifactEntry.ts",
+      },
+      formats: ["es"],
+      fileName: (_format, entryName) => `${entryName}.mjs`,
+    },
     // Node builtins and the pinned kit dependencies stay external. Mermaid
     // is external too and must NEVER be bundled into the kit: rendering
     // happens in the reader's browser from the pinned CDN (mermaidRuntime),
