@@ -1,14 +1,9 @@
 import { Notice, normalizePath, TFile, type App } from "obsidian";
 
 import type { JSONContent } from "../texto/core/@types";
-import { generateHTML } from "../texto/core/helpers/generateHTML";
 import { extractNoteTitle } from "../storage/fileNaming";
-import { getExportExtensions } from "./extensions";
-import { postProcessForExport } from "./postprocess";
-import { renderMermaid } from "../texto/extensions/mermaid/mermaidApi";
-import { escapeDescription, extractPreview } from "./preview";
 import { titleToSlug } from "./slug";
-import { buildPageHtml } from "./template";
+import { exportDocument } from "./core";
 import noteCss from "./assets/note.css?raw";
 
 /** The stylesheet written next to index.html (fonts embedded as data URIs). */
@@ -171,41 +166,15 @@ export async function exportNoteAsWebsite(
   // dashes only — fall back to a neutral name.
   const slug = titleToSlug(title).replace(/^-+$/g, "") || "note";
 
-  const contentHtml = generateHTML(doc, getExportExtensions());
-
   const allocator = createExportNameAllocator();
   const resolveTarget = createImageNameResolver(app, allocator);
-  const mapped = await postProcessForExport(
-    contentHtml,
-    resolveTarget,
-    // Diagrams compile at export time — the stored node keeps only the
-    // source. Their files allocate in the same namespace as images.
-    async (code) => {
-      try {
-        return await renderMermaid(code);
-      } catch {
-        return null;
-      }
-    },
-    (seq) => allocator.allocate(`diagram-${seq}`, ".svg"),
-  );
-
-  const preview = extractPreview(doc);
-  const previewName =
-    preview.previewImageId != null
-      ? resolveTarget(preview.previewImageId)
-      : null;
-
-  const pageHtml = buildPageHtml({
-    // the plain title stays in the slug; the page meta gets the escaped
-    // form — a "</title><script>…" title must not add markup
-    title: escapeDescription(title),
-    description: preview.description,
-    previewImageSrc: previewName != null ? `images/${previewName}` : null,
+  const mapped = await exportDocument({
+    title,
     created: new Date(file.stat.ctime).toISOString(),
     modified: new Date(file.stat.mtime).toISOString(),
-    sections: [mapped.html],
-  });
+    pages: [{ document: doc, order: 0, title }],
+  }, { resolveImage: resolveTarget });
+  const pageHtml = mapped.html;
 
   const folder = normalizePath(`${exportFolder}/${slug}`);
   await ensureFolder(app, folder);
@@ -230,14 +199,14 @@ export async function exportNoteAsWebsite(
   }
 
   if (
-    mapped.missing.length > 0 ||
+    mapped.missingImages.length > 0 ||
     mapped.removedAttachments > 0 ||
     mapped.droppedDiagrams > 0
   ) {
     const parts: string[] = [];
-    if (mapped.missing.length > 0) {
+    if (mapped.missingImages.length > 0) {
       parts.push(
-        `${mapped.missing.length} image${mapped.missing.length > 1 ? "s" : ""} missing from the vault`,
+        `${mapped.missingImages.length} image${mapped.missingImages.length > 1 ? "s" : ""} missing from the vault`,
       );
     }
     if (mapped.removedAttachments > 0) {
@@ -255,7 +224,7 @@ export async function exportNoteAsWebsite(
 
   return {
     folder,
-    missingImages: mapped.missing,
+    missingImages: mapped.missingImages,
     removedAttachments: mapped.removedAttachments,
     droppedDiagrams: mapped.droppedDiagrams,
   };

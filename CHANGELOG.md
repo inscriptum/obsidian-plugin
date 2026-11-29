@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Note, notepad and single-page website exports now use the shared HTML export core, including offline Mermaid rendering.
+
 ### Added
 
 - Standalone HTML export can render Mermaid diagrams offline and retains source text when scripts are unavailable or rendering fails.
