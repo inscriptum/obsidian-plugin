@@ -1,5 +1,6 @@
 import {
   isFunction,
+  isMobileApp,
   mergeAttributes,
   Node,
   wrappingInputRule,
@@ -176,6 +177,16 @@ export const TaskItem = Node.create<TaskItemOptions>({
           const { checked } = checkboxEl;
 
           if (editor.isEditable && isFunction(getPos)) {
+            // Mobile/WebView: the toggle can close the keyboard, and the
+            // viewport resize makes the browser scroll the last-focused
+            // editable — the caret, parked anywhere in the document — into
+            // view: the page jumps to the cursor (issue
+            // checkbox-tap-scroll-jump). Blurring before the flip leaves no
+            // caret anchor for that scroll; the checkbox itself stays in
+            // view. Desktop has no keyboard and keeps its focus behavior.
+            // Editable branch only: a readonly note has no keyboard to
+            // close and no caret to anchor.
+            if (isMobileApp()) editor.view.dom.blur();
             editor.commands.command(({ tr }) => {
               const position = getPos();
               const currentNode = tr.doc.nodeAt(position);
