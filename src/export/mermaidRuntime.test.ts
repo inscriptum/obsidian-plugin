@@ -72,6 +72,26 @@ describe("export runner style sanitization", () => {
     expect(css).toContain(".hidden");
   });
 
+  it("re-runs the scrub until stable when removals re-assemble a token", async () => {
+    // `javascript:` removal glues `ur` + `l(https://e)` back into `url(`, and
+    // removing the comment glues `ur` + `l(` — both need a second pass.
+    const hostile = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><style>.a{fill:ur/*x*/l(https://evil.example/)}.b{fill:urjavascript:l(https://evil.example/)}</style><rect width="10" height="10"/></svg>`;
+    const { figure } = await runExport(hostile);
+    const css = figure?.querySelector("svg style")?.textContent ?? "";
+    expect(css).not.toMatch(/url\s*\(|javascript|\/\*/i);
+    expect(figure?.querySelector("svg")?.outerHTML).not.toContain("evil.example");
+    // the selectors themselves survive
+    expect(css).toContain(".a");
+    expect(css).toContain(".b");
+  });
+
+  it("removes a style element the scrub empties completely", async () => {
+    const hostile = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><style>   @import url(https://evil.example/x.css);   </style><rect width="10" height="10"/></svg>`;
+    const { figure } = await runExport(hostile);
+    expect(figure?.querySelector("svg style")).toBeNull();
+    expect(figure?.querySelector("rect")).not.toBeNull();
+  });
+
   it("leaves only inert residue when every declaration is unsafe", async () => {
     const hostile = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><style>@import url(https://evil.example/x.css);a{background:url(https://evil.example/)}</style><rect width="10" height="10"/></svg>`;
     const { figure } = await runExport(hostile);
