@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- System spell checking can be controlled globally and overridden per note or notepad, with settings kept on the device.
+
 ### Fixed
 
 - Notepads return to the last reading position after reopening, without focusing the last page during loading.
@@ -14,10 +18,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Note, notepad and single-page website exports now use the shared HTML export core, including browser-rendered Mermaid diagrams.
-
-### Added
-
-- System spell checking can be controlled globally and overridden per note or notepad, with settings kept on the device.
 - HTML exports load Mermaid from a pinned CDN and retain source text when scripts or the network are unavailable or rendering fails.
 - Shared HTML export core for browser and Node hosts, with portable resource adapters and notebook page diagnostics.
 
