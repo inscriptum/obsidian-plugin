@@ -9,7 +9,7 @@ import {
   createAssetNameResolver,
   exportNotepadAsWebsite,
 } from "../../src/export/exportNotepadWebsite";
-import { createExportNameAllocator } from "../../src/export/exportWebsite";
+import { createExportNameAllocator } from "../../src/export/siteFiles";
 import { readAssetDescriptors } from "../../src/storage/um/umContainer";
 
 /** Asset descriptors snapshot, as the export builds it before awaiting. */
