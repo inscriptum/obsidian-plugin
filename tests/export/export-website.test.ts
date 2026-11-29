@@ -5,11 +5,8 @@ import { escapeDescription, extractPreview } from "../../src/export/preview";
 import { postProcessForExport } from "../../src/export/postprocess";
 import { buildPageHtml } from "../../src/export/template";
 import { getExportExtensions } from "../../src/export/extensions";
-import {
-  createExportNameAllocator,
-  createImageNameResolver,
-  exportNoteAsWebsite,
-} from "../../src/export/exportWebsite";
+import { createExportNameAllocator } from "../../src/export/siteFiles";
+import { createImageNameResolver, exportNoteAsWebsite } from "../../src/export/exportWebsite";
 import { TFile } from "../../src/__mocks__/obsidian";
 import { vi } from "vitest";
 import { generateHTML } from "../../src/texto/core/helpers/generateHTML";

@@ -41,6 +41,7 @@ export default defineConfig(
             "stylelint.config.mjs",
             "playwright.config.ts",
             "vite.export-core.config.mts",
+            "vite.export-node.config.mts",
           ],
         },
         tsconfigRootDir: import.meta.dirname,
@@ -115,6 +116,23 @@ export default defineConfig(
     files: ["eslint.config.mts", "src/__mocks__/**"],
     rules: {
       "obsidianmd/hardcoded-config-path": "off",
+    },
+  },
+  {
+    // The Node renderer runs only under Node (the insum CLI kit); the
+    // obsidianmd plugin-runtime rules (mobile safety, popout windows) do not
+    // apply to it, and its browser-global handling legitimately needs
+    // globalThis (Node has no window). It is never bundled into the plugin's
+    // main.js — the vite export-node build is its only artifact.
+    files: ["src/export/adapters/nodeRenderer.ts"],
+    languageOptions: {
+      globals: {
+        ...globals.node,
+      },
+    },
+    rules: {
+      "obsidianmd/no-nodejs-modules": "off",
+      "obsidianmd/no-global-this": "off",
     },
   },
   {

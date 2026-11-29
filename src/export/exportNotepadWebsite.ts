@@ -8,9 +8,10 @@ import type { UmNoteDescriptor } from "../storage/um/umTypes";
 import { readAssetDescriptors } from "../storage/um/umContainer";
 import { titleToSlug } from "./slug";
 import { exportDocument } from "./core";
-import { createExportNameAllocator, getExportImageFile } from "./exportWebsite";
+import { createExportNameAllocator } from "./siteFiles";
+import { getExportImageFile } from "./exportWebsite";
 import { isUmId } from "../storage/um/umIds";
-import noteCss from "./assets/note.css?raw";
+import { EXPORT_NOTE_CSS as noteCss } from "./siteFiles";
 
 // CONTRACT: packed and vault image snapshots share collision-free image-N names;
 // unresolved references produce no exported figure.

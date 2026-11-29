@@ -26,7 +26,8 @@
     "lint:css": "stylelint \"src/**/*.css\" --max-warnings 0",
     "format": "biome format --write .",
     "format:check": "biome format .",
-    "build:export-core": "vite build --config vite.export-core.config.mts"
+    "build:export-core": "vite build --config vite.export-core.config.mts",
+    "build:export-node": "vite build --config vite.export-node.config.mts"
   },
   "dependencies": {
     "@web-companions/gfc": "2.5.0",
@@ -53,7 +54,7 @@
     "type-fest": "5.8.0"
   },
   "overrides": {
-    "dompurify": "^3.4.17",
+    "dompurify": "$dompurify",
     "prosemirror-model": "$prosemirror-model",
     "prosemirror-state": "$prosemirror-state",
     "prosemirror-view": "$prosemirror-view",
@@ -67,8 +68,10 @@
     "@eslint/js": "9.39.5",
     "@eslint/json": "0.14.0",
     "@playwright/test": "1.63.0",
+    "@types/jsdom": "30.0.0",
     "@types/node": "26.1.2",
     "babel-plugin-transform-jsx-to-tt": "0.5.0",
+    "dompurify": "3.4.17",
     "eslint": "9.39.5",
     "eslint-plugin-obsidianmd": "0.4.2",
     "globals": "17.9.0",

@@ -4,77 +4,13 @@ import type { JSONContent } from "../texto/core/@types";
 import { extractNoteTitle } from "../storage/fileNaming";
 import { titleToSlug } from "./slug";
 import { exportDocument } from "./core";
-import noteCss from "./assets/note.css?raw";
-
-/** The stylesheet written next to index.html (fonts embedded as data URIs). */
-export { noteCss as EXPORT_NOTE_CSS };
-
-/** Characters not allowed in exported image file names. */
-const INVALID_IMAGE_NAME_CHARS = /[/\\:*?"<>|]/g;
-
-function imageBaseName(vaultPath: string): string {
-  const base = vaultPath.slice(Math.max(vaultPath.lastIndexOf("/"), 0) + 1);
-  const dot = base.lastIndexOf(".");
-  const stem = dot > 0 ? base.slice(0, dot) : base;
-  const ext = dot > 0 ? base.slice(dot) : "";
-  return `${stem.replace(INVALID_IMAGE_NAME_CHARS, "-")}${ext}`;
-}
-
-/**
- * Shared namespace for the files an export writes into `images/`: images
- * claim their source-derived names here and diagrams allocate in the same
- * space, so a vault image named `diagram-1.svg` can never overwrite a
- * diagram file (or another image).
- */
-export interface ExportNameAllocator {
-  /** Reserve an exact name; false when it is already taken. */
-  claim(name: string): boolean;
-  /** First free `stem[-n]ext` in the namespace. */
-  allocate(stem: string, ext: string): string;
-}
-
-export function createExportNameAllocator(): ExportNameAllocator {
-  const used = new Set<string>();
-  return {
-    claim(name: string): boolean {
-      if (used.has(name)) return false;
-      used.add(name);
-      return true;
-    },
-    allocate(stem: string, ext: string): string {
-      let name = `${stem}${ext}`;
-      let counter = 2;
-      while (used.has(name)) {
-        name = `${stem}-${counter}${ext}`;
-        counter += 1;
-      }
-      used.add(name);
-      return name;
-    },
-  };
-}
-
-/** File extensions the export is allowed to read from the vault and publish
- *  into the site's images/ folder. Everything else (notes, .um containers,
- *  dot-files) must never leave the vault through an image reference.
- *
- *  Trust model (review CR-21, owner decision — documented vault trust):
- *  vault media is published AS-IS; an svg carrying a <script> would only
- *  execute if the published FILE were opened directly — on the site itself
- *  figures embed it via <img>, which never executes scripts. The vault is
- *  trusted the same way Obsidian's own preview trusts it; sanitizing
- *  arbitrary svg is a separate feature if publishing ever opens to
- *  untrusted sources. */
-const IMAGE_EXTENSIONS = new Set([
-  "png",
-  "jpg",
-  "jpeg",
-  "gif",
-  "webp",
-  "svg",
-  "bmp",
-  "avif",
-]);
+import {
+  createExportNameAllocator,
+  EXPORT_NOTE_CSS,
+  imageBaseName,
+  IMAGE_EXTENSIONS,
+  type ExportNameAllocator,
+} from "./siteFiles";
 
 export function getExportImageFile(app: App, vaultPath: string): TFile | null {
   const file = app.vault.getAbstractFileByPath(vaultPath);
@@ -179,7 +115,7 @@ export async function exportNoteAsWebsite(
   const folder = normalizePath(`${exportFolder}/${slug}`);
   await ensureFolder(app, folder);
   await app.vault.adapter.write(`${folder}/index.html`, pageHtml);
-  await app.vault.adapter.write(`${folder}/note.css`, noteCss);
+  await app.vault.adapter.write(`${folder}/note.css`, EXPORT_NOTE_CSS);
 
   if (mapped.images.length > 0 || mapped.diagrams.length > 0) {
     const imagesFolder = `${folder}/images`;
