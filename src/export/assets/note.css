@@ -186,17 +186,32 @@ article figure[data-align="wrap-right"] {
   margin: 4px 0 8px 16px;
 }
 
-/* 5. Mermaid diagrams are exported as <img src="images/diagram-N.svg">
-      (not inline SVG). The figure keeps the diagram at its natural size —
-      the raster-figure 320px block and its width override below do not
-      apply — and data-align centers / right-aligns / full-bleeds it like
-      any image figure. */
+/* 5. Mermaid diagrams ship two ways: rendered inline in the reader's browser
+      by the runner script (figure.mermaid-figure > svg), or as a compiled
+      <img src="images/diagram-N.svg"> (adapter exports). Either way the
+      figure keeps the diagram at its natural size — the raster-figure 320px
+      block and its width override below do not apply — and data-align
+      centers / right-aligns / full-bleeds it like any image figure. The
+      full-bleed and the 50% wrap boxes match the image figures exactly
+      (and the editor's mermaid host); only the diagram itself never
+      stretches — the svg rules below pin it to its natural width. */
 
 article figure.mermaid-figure,
 article figure.mermaid-figure[data-align="center"],
 article figure.mermaid-figure[data-align="right"] {
   width: auto;
   max-width: 100%;
+}
+
+article figure.mermaid-figure[data-align="full"] {
+  width: calc(100% + 42px);
+  max-width: none;
+  margin-inline: -21px;
+}
+
+article figure.mermaid-figure[data-align="wrap-left"],
+article figure.mermaid-figure[data-align="wrap-right"] {
+  width: 50%;
 }
 
 article figure.mermaid-figure img {
