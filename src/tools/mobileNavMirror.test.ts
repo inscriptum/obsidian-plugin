@@ -31,6 +31,33 @@ describe("mobileNavMirrorAction", () => {
     expect(mobileNavMirrorAction(4470, 4671, 4471)).toBe("keep");
   });
 
+  it("documents the race compromise: a gesture coinciding with a shrink is kept once", () => {
+    // The clamp signature cannot distinguish a real gesture from a layout
+    // shrink arriving in the same inter-event window (keyboard closing,
+    // navbar raising). The compromise: swallow one frame; the next event
+    // restores gesture logic (see the test below). A clean gesture without
+    // a geometry change can never produce this signature.
+    expect(mobileNavMirrorAction(300, 500, 400)).toBe("keep");
+    expect(mobileNavMirrorAction(300, 500, 500)).toBe("show");
+  });
+
+  it("keeps the state when a clamp lands within the top zone", () => {
+    // A large shrink can trim the offset into the top zone (top <= 2). The
+    // position change is layout-driven, not a gesture, so the mirror keeps
+    // the current state instead of the legacy "top of note always shows".
+    expect(mobileNavMirrorAction(1, 400, 2)).toBe("keep");
+    expect(mobileNavMirrorAction(0, 400, 0)).toBe("keep");
+    // A real gesture at the top still shows (no shrink involved).
+    expect(mobileNavMirrorAction(1, 400, 1000)).toBe("show");
+  });
+
+  it("treats a 1px shrink as jitter and a 2px shrink as a clamp", () => {
+    // lastTop === maxScroll + 1 is indistinguishable from the ±1 jitter
+    // threshold (which keeps anyway); from +2 up the clamp guard applies.
+    expect(mobileNavMirrorAction(400, 401, 400)).toBe("keep");
+    expect(mobileNavMirrorAction(300, 402, 400)).toBe("keep");
+  });
+
   it("still shows the navigation when the user scrolls up away from the bottom", () => {
     // After the clamp settled (lastTop = 4470, max = 4470) a real upward
     // swipe moves top below the maximum by more than the jitter threshold.
