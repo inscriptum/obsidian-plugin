@@ -1,8 +1,8 @@
-import mermaid from "mermaid/dist/mermaid.min.js?raw";
 import purify from "dompurify/dist/purify.min.js?raw";
 
 const runner = `
 (function () {
+  if (typeof mermaid === 'undefined') return;
   mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'default', htmlLabels: false });
   (async function () {
     const sources = document.querySelectorAll('pre.mermaid-source');
@@ -41,5 +41,7 @@ const runner = `
   })();
 })();`;
 
-// CONTRACT: these are fixed local dependency artifacts, never document content.
-export const MERMAID_EXPORT_SCRIPT = `${purify}\n${mermaid}\n${runner}`;
+// Fixed CDN bytes and local sanitizer/runner are trusted, never document content.
+export const MERMAID_CDN_URL = "https://cdn.jsdelivr.net/npm/mermaid@12.4.0/dist/mermaid.min.js";
+export const MERMAID_CDN_INTEGRITY = "sha384-n1jHfucCtiftsu9hl/KCcarRUTI3jLj33rYUj5vXdu3PkUfNVZh6p9TcXnwiHLv/";
+export const MERMAID_EXPORT_SCRIPT = `${purify}\n${runner}`;

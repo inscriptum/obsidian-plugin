@@ -69,9 +69,13 @@ describe("built-in Mermaid runtime", () => {
   it("includes the fixed runtime only when a source diagram is present", async () => {
     const plain = await exportDocument(input, { resolveImage: () => null });
     expect(plain.html).not.toContain("@license DOMPurify");
+    expect(plain.html).not.toContain("cdn.jsdelivr.net/npm/mermaid");
     const doc = { type: "noteDoc", content: [{ type: "mermaid", attrs: { code: 'graph TD\n A["</pre><script>alert(1)</script>"]-->B', align: "center" } }] };
     const result = await exportDocument({ ...input, pages: [{ document: doc, order: 0, title: "" }] }, { resolveImage: () => null });
     expect(result.html).toContain('@license DOMPurify');
+    expect(result.html).toContain('<script src="https://cdn.jsdelivr.net/npm/mermaid@12.4.0/dist/mermaid.min.js" integrity="sha384-');
+    expect(result.html).toContain('crossorigin="anonymous"');
+    expect(result.html.length).toBeLessThan(150_000);
     expect(result.html).toContain('class="mermaid-source" data-align="center"');
     expect(result.html).toContain('&lt;/pre&gt;&lt;script&gt;');
     expect(result.html).not.toContain('<script>alert(1)</script>');
