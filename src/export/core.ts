@@ -4,6 +4,7 @@ import { getExportExtensions } from "./extensions";
 import { postProcessForExport, type ExportDiagramFile, type RenderDiagram, type ResolveImageTarget } from "./postprocess";
 import { escapeDescription, extractPreview } from "./preview";
 import { buildPageHtml, type ExportPageMeta, type ExportTocEntry } from "./template";
+import { MERMAID_EXPORT_SCRIPT } from "./mermaidRuntime";
 
 export interface ExportCorePage {
   document: JSONContent | null;
@@ -66,7 +67,7 @@ export async function exportDocument(
       adapters.resolveImage,
       adapters.renderDiagram,
       (sequence) => adapters.nameDiagram?.(offset + sequence) ?? `diagram-${offset + sequence}.svg`,
-      adapters.preserveDiagramSource,
+      adapters.preserveDiagramSource ?? adapters.renderDiagram == null,
     );
     sections.push(adapters.sanitizeSection?.(result.html) ?? result.html);
     result.images.forEach((image) => images.add(image));
@@ -107,11 +108,12 @@ export async function exportDocument(
     })) : undefined,
   };
   let html = buildPageHtml(meta);
-  if (adapters.trustedDiagramScript && preservedDiagrams > 0) {
-    if (/<\/script/i.test(adapters.trustedDiagramScript)) {
+  const diagramScript = adapters.trustedDiagramScript ?? MERMAID_EXPORT_SCRIPT;
+  if (preservedDiagrams > 0) {
+    if (/<\/script/i.test(diagramScript)) {
       throw new Error("Trusted diagram script contains an HTML closing script tag");
     }
-    html = html.replace("</body>", `<script>${adapters.trustedDiagramScript}</script></body>`);
+    html = html.replace("</body>", () => `<script>${diagramScript}</script></body>`);
   }
   return { html, images: [...images], diagrams, missingImages: [...missingImages], removedAttachments, droppedDiagrams, skippedPages };
 }

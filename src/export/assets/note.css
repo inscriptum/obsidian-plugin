@@ -213,6 +213,29 @@ article figure.mermaid-figure[data-align="right"] img {
   margin-left: auto;
 }
 
+article figure.mermaid-figure svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+article figure.mermaid-figure[data-align="center"] svg,
+article pre.mermaid-source[data-align="center"] {
+  margin-inline: auto;
+}
+
+article figure.mermaid-figure[data-align="right"] svg,
+article pre.mermaid-source[data-align="right"] {
+  margin-left: auto;
+}
+
+article pre.mermaid-source {
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 /* 6. Contents drawer — a port of the notepad's own pages navigator
       (src/styles/notepad.css .notepad-nav): a bare ☰ that morphs into ✕,
       a 300px drawer on the secondary background, page rows with a number

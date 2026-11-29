@@ -274,6 +274,8 @@ export async function postProcessForExport(
         preservedDiagrams += 1;
         const pre = createElIn(parsed, "pre");
         pre.className = "mermaid-source";
+        const align = el.dataset["align"];
+        if (align && align !== "left") pre.setAttribute("data-align", align);
         pre.textContent = code;
         el.replaceWith(pre);
       } else {

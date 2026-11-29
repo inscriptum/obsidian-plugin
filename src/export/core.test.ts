@@ -64,3 +64,16 @@ describe("portable diagram handling", () => {
     await expect(exportDocument({ ...input, pages: [{ document: doc, order: 0, title: "" }] }, { resolveImage: () => null, preserveDiagramSource: true, trustedDiagramScript: 'const x = "</script>";' })).rejects.toThrow("closing script tag");
   });
 });
+
+describe("built-in Mermaid runtime", () => {
+  it("includes the fixed runtime only when a source diagram is present", async () => {
+    const plain = await exportDocument(input, { resolveImage: () => null });
+    expect(plain.html).not.toContain("@license DOMPurify");
+    const doc = { type: "noteDoc", content: [{ type: "mermaid", attrs: { code: 'graph TD\n A["</pre><script>alert(1)</script>"]-->B', align: "center" } }] };
+    const result = await exportDocument({ ...input, pages: [{ document: doc, order: 0, title: "" }] }, { resolveImage: () => null });
+    expect(result.html).toContain('@license DOMPurify');
+    expect(result.html).toContain('class="mermaid-source" data-align="center"');
+    expect(result.html).toContain('&lt;/pre&gt;&lt;script&gt;');
+    expect(result.html).not.toContain('<script>alert(1)</script>');
+  });
+});
