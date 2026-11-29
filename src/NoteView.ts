@@ -55,6 +55,7 @@ import {
 } from "./tools/image";
 import { collectGalleryItems } from "./ui/imageLightbox";
 import { createNavbarClearanceTracking } from "./tools/navbarClearance";
+import { mobileNavMirrorAction } from "./tools/mobileNavMirror";
 import type { JSONContent } from "./texto/core/@types";
 import "./styles/bubble-menu.css";
 import "./components/note/note.element";
@@ -353,7 +354,11 @@ export class NoteView extends FileView {
   /** Mirror Obsidian's mobile navigation behavior for our inner scroll area.
       Obsidian listens to the Markdown scroller; our FileView has a separate
       `.texto-editor` scroller, so the shell would otherwise never receive the
-      hide/show navigation state. */
+      hide/show navigation state. Layout-driven clamps (the toolbar reserve
+      changing with the floating navbar while the scroller rests at its
+      bottom) are ignored — reacting to them re-layouts the toolbar and
+      re-clamps, the self-sustaining menu loop of mobile-bottom-menus-jump
+      (see mobileNavMirror.ts). */
   private setupMobileScrollBehavior(scrollEl: HTMLElement): void {
     this.mobileScrollCleanup?.();
     const body = document.body;
@@ -365,9 +370,10 @@ export class NoteView extends FileView {
       const top = scrollEl.scrollTop;
       this.contentEl.classList.toggle("is-scrolled", top > 2);
 
-      if (top <= 2 || top < lastTop - 1) {
+      const action = mobileNavMirrorAction(top, lastTop, scrollEl.scrollHeight - scrollEl.clientHeight);
+      if (action === "show") {
         body.classList.remove("is-hidden-nav");
-      } else if (top > lastTop + 1) {
+      } else if (action === "hide") {
         body.classList.add("is-hidden-nav");
       }
       lastTop = top;
