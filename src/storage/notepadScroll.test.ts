@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readNotepadCursor, readNotepadScroll, writeNotepadCursor, writeNotepadScroll } from "./notepadScroll";
+import { moveNotepadScrollState, readNotepadCursor, readNotepadScroll, writeNotepadCursor, writeNotepadScroll } from "./notepadScroll";
 
 describe("notepad scroll storage", () => {
   it("stores independent positions including zero and rejects malformed values", () => {
@@ -31,5 +31,22 @@ describe("notepad scroll storage", () => {
     expect(readNotepadCursor(app, "b.um")?.pageId).toBe("other");
     values.set("inscriptum-notepad-cursor-a.um", { pageId: "page", anchor: -1, head: 2 });
     expect(readNotepadCursor(app, "a.um")).toBeNull();
+  });
+
+  it("moves saved scroll and cursor to the renamed file and clears the old keys", () => {
+    const values = new Map<string, unknown>();
+    const app = { loadLocalStorage: (key: string) => values.get(key), saveLocalStorage: (key: string, value: unknown) => {
+      if (value == null) values.delete(key);
+      else values.set(key, value);
+    } };
+    writeNotepadScroll(app, "old/book.um", 640);
+    writeNotepadCursor(app, "old/book.um", { pageId: "page-1", anchor: 8, head: 11 });
+
+    moveNotepadScrollState(app, "old/book.um", "new/book.um");
+
+    expect(readNotepadScroll(app, "old/book.um")).toBeNull();
+    expect(readNotepadCursor(app, "old/book.um")).toBeNull();
+    expect(readNotepadScroll(app, "new/book.um")).toBe(640);
+    expect(readNotepadCursor(app, "new/book.um")).toEqual({ pageId: "page-1", anchor: 8, head: 11 });
   });
 });

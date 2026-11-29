@@ -77,7 +77,16 @@ describe("built-in Mermaid runtime", () => {
     expect(result.html).toContain('crossorigin="anonymous"');
     expect(result.html.length).toBeLessThan(150_000);
     expect(result.html).toContain('class="mermaid-source" data-align="center"');
+    expect(result.html).toContain('var svg = img ? null : fig.querySelector("svg")');
     expect(result.html).toContain('&lt;/pre&gt;&lt;script&gt;');
     expect(result.html).not.toContain('<script>alert(1)</script>');
+  });
+
+  it("ships the viewer on Mermaid-only pages before their source is rendered", async () => {
+    const doc = { type: "noteDoc", content: [{ type: "mermaid", attrs: { code: "graph TD; A-->B" } }] };
+    const result = await exportDocument({ ...input, pages: [{ document: doc, order: 0, title: "Diagram" }] }, { resolveImage: () => null, preserveDiagramSource: true });
+    expect(result.html).toContain("class=\"mermaid-source\"");
+    expect(result.html).toContain("function figureFrom(target)");
+    expect(result.html).toContain("fig.querySelector(\"img, svg\")");
   });
 });

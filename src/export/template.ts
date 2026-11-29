@@ -189,7 +189,7 @@ const TOC_SCRIPT = `(function () {
 
 /**
  * The figure lightbox for the published page (images and mermaid diagrams
- * share the same `<figure><img>` markup, see postprocess.ts): a delegated
+ * share the same figure markup, see postprocess.ts and mermaidRuntime.ts): a delegated
  * click opens a fullscreen overlay with the enlarged object; the closing
  * model mirrors the editor's lightbox — Esc, the corner ✕, or a click on the
  * dark background outside the object (the object itself never closes). The
@@ -212,7 +212,8 @@ const LIGHTBOX_SCRIPT = `(function () {
   }
   function open(fig) {
     var img = fig.querySelector("img");
-    if (!img) return;
+    var svg = img ? null : fig.querySelector("svg");
+    if (!img && !svg) return;
     close();
     opener = fig;
     overlay = document.createElement("div");
@@ -224,9 +225,14 @@ const LIGHTBOX_SCRIPT = `(function () {
     closeButton.textContent = "\\u00d7";
     closeButton.addEventListener("click", close);
     overlay.appendChild(closeButton);
-    var enlarged = document.createElement("img");
-    enlarged.src = img.getAttribute("src");
-    enlarged.alt = img.getAttribute("alt") || "";
+    var enlarged;
+    if (img) {
+      enlarged = document.createElement("img");
+      enlarged.src = img.getAttribute("src");
+      enlarged.alt = img.getAttribute("alt") || "";
+    } else {
+      enlarged = svg.cloneNode(true);
+    }
     overlay.appendChild(enlarged);
     overlay.addEventListener("click", function (event) {
       if (event.target === overlay) close();
@@ -242,17 +248,35 @@ const LIGHTBOX_SCRIPT = `(function () {
     closeButton.focus();
   }
   // figures become focusable openers (Tab + Enter/Space), like buttons
+  function prepareFigure(fig) {
+    if (!fig.querySelector("img, svg")) return;
+    fig.setAttribute("tabindex", "0");
+    fig.setAttribute("role", "button");
+    fig.setAttribute("aria-label", "Open in viewer");
+  }
   var figures = document.querySelectorAll("article figure");
-  for (var i = 0; i < figures.length; i += 1) {
-    if (!figures[i].querySelector("img")) continue;
-    figures[i].setAttribute("tabindex", "0");
-    figures[i].setAttribute("role", "button");
-    figures[i].setAttribute("aria-label", "Open picture in viewer");
+  for (var i = 0; i < figures.length; i += 1) prepareFigure(figures[i]);
+  // Mermaid source is replaced asynchronously after this script runs.
+  // Keep the generated inline-SVG figure keyboard-accessible too.
+  if (typeof MutationObserver !== "undefined") {
+    new MutationObserver(function (records) {
+      records.forEach(function (record) {
+        for (var j = 0; j < record.addedNodes.length; j += 1) {
+          var node = record.addedNodes[j];
+          if (node.nodeType !== 1) continue;
+          if (node.matches && node.matches("article figure")) prepareFigure(node);
+          if (node.querySelectorAll) {
+            var addedFigures = node.querySelectorAll("article figure");
+            for (var k = 0; k < addedFigures.length; k += 1) prepareFigure(addedFigures[k]);
+          }
+        }
+      });
+    }).observe(document.querySelector("article") || document.body, { childList: true, subtree: true });
   }
   function figureFrom(target) {
     if (!target || !target.closest) return null;
     var fig = target.closest("article figure");
-    return fig && fig.querySelector("img") ? fig : null;
+    return fig && fig.querySelector("img, svg") ? fig : null;
   }
   document.addEventListener("keydown", function (event) {
     if (event.key !== "Escape" || !overlay) return;
@@ -317,7 +341,7 @@ ${meta.toc
   // Pages without figures skip the lightbox script entirely. The check is a
   // heuristic on the serialized markup (postprocess always emits lowercase
   // "<figure>"; a false positive only ships a harmless no-op script).
-  const lightboxScript = meta.sections.some((html) => html.includes("<figure"))
+  const lightboxScript = meta.sections.some((html) => html.includes("<figure") || html.includes("mermaid-source"))
     ? `
     <script>${LIGHTBOX_SCRIPT}</script>`
     : "";

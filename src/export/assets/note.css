@@ -440,7 +440,8 @@ article figure:focus-visible {
   cursor: zoom-out;
 }
 
-.site-lightbox img {
+.site-lightbox img,
+.site-lightbox svg {
   max-width: 95vw;
   max-height: 92vh;
   object-fit: contain;
@@ -448,6 +449,11 @@ article figure:focus-visible {
   box-shadow: 0 8px 40px rgb(0 0 0 / 50%);
   user-select: none;
   cursor: default;
+}
+
+.site-lightbox svg {
+  width: auto;
+  height: auto;
 }
 
 .site-lightbox__close {

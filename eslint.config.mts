@@ -40,6 +40,7 @@ export default defineConfig(
             "eslint.config.mts",
             "stylelint.config.mjs",
             "playwright.config.ts",
+            "vite.export-core.config.mts",
           ],
         },
         tsconfigRootDir: import.meta.dirname,

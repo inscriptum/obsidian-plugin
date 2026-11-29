@@ -1,4 +1,4 @@
-import { readNotepadCursor, readNotepadScroll, writeNotepadCursor, writeNotepadScroll, type NotepadCursor } from "./storage/notepadScroll";
+import { moveNotepadScrollState, readNotepadCursor, readNotepadScroll, writeNotepadCursor, writeNotepadScroll, type NotepadCursor } from "./storage/notepadScroll";
 import { TextSelection } from "prosemirror-state";
 import { addSpellcheckMenu, applySpellcheck, readSpellcheckOverride } from "./storage/spellcheck";
 import {
@@ -817,8 +817,22 @@ export class NotepadView extends FileView {
     // A rename with unsaved changes must move the dirty lease to the new
     // name right away (the CLI writes the renamed path — PR #26 review).
     this.registerEvent(
-      this.app.vault.on("rename", (file) => {
-        if (file === this.file) void this.lease.sync();
+      this.app.vault.on("rename", (file, oldPath) => {
+        const current = this.file;
+        if (!current) return;
+        const isCurrentFile = file === current;
+        const oldCurrentPath = this.scrollPath;
+        const newCurrentPath = isCurrentFile ? file.path
+          : oldCurrentPath?.startsWith(oldPath + "/")
+            ? file.path + oldCurrentPath.slice(oldPath.length)
+            : null;
+        if (oldCurrentPath && newCurrentPath && oldCurrentPath !== newCurrentPath) {
+          moveNotepadScrollState(this.app, oldCurrentPath, newCurrentPath);
+          this.scrollPath = newCurrentPath;
+          if (this.savedCursor) writeNotepadCursor(this.app, this.scrollPath, this.savedCursor);
+          if (!this.scrollRestorePending) writeNotepadScroll(this.app, this.scrollPath, this.scrollerEl?.scrollTop ?? this.lastScrollTop);
+        }
+        if (isCurrentFile) void this.lease.sync();
       }),
     );
 
@@ -3926,6 +3940,12 @@ export class NotepadView extends FileView {
     const next = notes[notes.findIndex((note) => note.id === id) + 1];
     const before = (next && this.sections.get(next.id)?.root) || sections.querySelector(":scope > .notepad-add-note");
     sections.insertBefore(this.buildSection(id, descriptor.title ?? "", descriptor.order), before ?? null);
+    for (const note of notes) {
+      const section = this.sections.get(note.id)?.root;
+      if (!section) continue;
+      const order = section.querySelector<HTMLElement>(".notepad-section-order");
+      if (order) order.setText(note.order > 0 ? String(note.order) : "");
+    }
     this.rebuildNavList();
     void this.expandSection(id, { focus: true, autofocus: false, morph: false });
   }
