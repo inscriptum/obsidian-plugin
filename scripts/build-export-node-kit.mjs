@@ -59,10 +59,8 @@ for (const [name, version] of Object.entries(kitDeps)) {
   }
 }
 
-/** Minimum Node major the kit supports: the bundle is built with
- *  `target: "node22"` and verified on the current Node. Keep in sync with
- *  vite.export-node.config.mts and the kit entry's version check. */
-const MIN_NODE_MAJOR = 22;
+// CONTRACT: jsdom's supported Node versions, kept in sync with the entry check.
+const NODE_ENGINES = "^22.22.2 || ^24.15.0 || >=26.0.0";
 
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, {
@@ -101,7 +99,7 @@ let schemaSource;
 if (schemaOverride != null) {
   if (!existsSync(schemaOverride)) throw new Error(`--schema file not found: ${schemaOverride}`);
   schemaText = readFileSync(schemaOverride, "utf8");
-  schemaSource = schemaOverride;
+  schemaSource = "provided schema artifact";
 } else {
   console.log("[kit] Generating the schema artifact headlessly…");
   const bundleDirForSchema = join(repo, "dist", "export-node");
@@ -131,7 +129,7 @@ writeFileSync(
       private: true,
       version: repoPackage.version,
       type: "module",
-      engines: { node: `>=${MIN_NODE_MAJOR}` },
+      engines: { node: NODE_ENGINES },
       // Pinned exact versions, mirrored from the repo's own devDependencies:
       // the kit installs only these two packages and nothing else.
       dependencies: kitDeps,
@@ -164,11 +162,12 @@ const MANIFEST = JSON.parse(readFileSync(new URL("./MANIFEST.json", import.meta.
 
 // Runs at entry load, before the lazy renderer import below: on an
 // unsupported Node the diagnostic fires even with dependencies missing.
-const major = Number(process.versions.node.split(".")[0]);
-const required = Number(MANIFEST.nodeEngines.minMajor);
-if (!Number.isFinite(major) || major < required) {
+const [major, minor, patch] = process.versions.node.split(".").map(Number);
+const supported = (major === 22 && (minor > 22 || (minor === 22 && patch >= 2))) ||
+  (major === 24 && minor >= 15) || major >= 26;
+if (!supported) {
   throw new Error(
-    "inscriptum-export-node requires Node.js >= " + required +
+    "inscriptum-export-node requires Node.js " + MANIFEST.nodeEngines.range +
     ", found " + process.versions.node + ". Install a supported Node.js " +
     "version (see MANIFEST.json nodeEngines) and retry.",
   );
@@ -193,7 +192,7 @@ revision \`${"${MANIFEST.sourceRevision}"}\`.
 
 ## Requirements
 
-- Node.js >= ${"${MANIFEST.nodeEngines.minMajor}"} (checked by entry.mjs with a clear diagnostic).
+- Node.js ${"${MANIFEST.nodeEngines.range}"} (checked by entry.mjs with a clear diagnostic).
 - Network access for \`npm ci\` (installs exactly the lockfile tree —
   jsdom ${kitDeps.jsdom} and dompurify ${kitDeps.dompurify} with their
   pinned transitives, derived from the repository lockfile) and, at render
@@ -291,7 +290,7 @@ const manifest = {
   sourceRevision: run("git", ["rev-parse", "HEAD"], { capture: true }).stdout.trim(),
   inputContract: "inscriptum.node-renderer/input@1",
   outputContract: "inscriptum.node-renderer/output@1",
-  nodeEngines: { minMajor: MIN_NODE_MAJOR, verified: process.versions.node },
+  nodeEngines: { range: NODE_ENGINES },
   dependencies: {
     jsdom: { version: kitDeps.jsdom, license: "MIT" },
     dompurify: { version: kitDeps.dompurify, license: "MPL-2.0 OR Apache-2.0" },
