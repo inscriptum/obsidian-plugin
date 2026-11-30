@@ -32,7 +32,6 @@ import {
   IMAGE_EXTENSIONS,
   type ExportNameAllocator,
 } from "../siteFiles";
-import { scrubStyleCss } from "../styleScrub";
 import { installBrowserGlobals } from "./browserGlobals";
 
 /** The heavy serialization pipeline (Texto extensions, ProseMirror, the
@@ -212,12 +211,34 @@ function assertDocumentSupported(
  * the DOMPurify SVG profile removes active content, then references that
  * leave the document (href/xlink:href not starting with `#`), presentation
  * attributes carrying url()/@/backslash values (except internal
- * `url(#anchor)` marker references) and style-element text go through the
- * shared style scrub (scrubStyleCss, also embedded into the browser runner),
+ * `url(#anchor)` marker references), while CSS declarations are restricted
+ * to known presentation properties and inert values,
  * so a sanitized file makes no external requests even when referenced
  * directly. The root svg element is part of the pass. Returns null when the
  * payload is not an SVG document at all.
  */
+const SAFE_SVG_CSS_PROPERTIES = new Set([
+  "fill", "fill-opacity", "fill-rule", "stroke", "stroke-opacity", "stroke-width",
+  "stroke-linecap", "stroke-linejoin", "stroke-miterlimit", "stroke-dasharray", "stroke-dashoffset",
+  "opacity", "color", "font-family", "font-size", "font-style", "font-weight", "text-anchor",
+  "dominant-baseline", "visibility", "display", "paint-order", "clip-rule",
+  "stop-color", "stop-opacity", "flood-color", "flood-opacity", "marker-start", "marker-mid", "marker-end",
+  "clip-path", "mask", "filter",
+]);
+const SAFE_SVG_CSS_VALUE = /^(?:[a-z0-9#.,%+\s-]+|url\(\s*#[a-z0-9_-]+\s*\)|(?:rgb|rgba|hsl|hsla)\([\d\s.,%+-]+\))$/i;
+
+function safeSvgDeclarations(style: CSSStyleDeclaration): string {
+  const declarations: string[] = [];
+  for (let i = 0; i < style.length; i++) {
+    const name = style.item(i).toLowerCase();
+    const value = style.getPropertyValue(name).trim();
+    if (SAFE_SVG_CSS_PROPERTIES.has(name) && SAFE_SVG_CSS_VALUE.test(value)) {
+      declarations.push(`${name}:${value}${style.getPropertyPriority(name) ? " !important" : ""}`);
+    }
+  }
+  return declarations.join(";");
+}
+
 function sanitizeUserSvg(svgText: string, purify: ReturnType<typeof createDOMPurify>): string | null {
   let clean: string;
   try {
@@ -237,14 +258,22 @@ function sanitizeUserSvg(svgText: string, purify: ReturnType<typeof createDOMPur
   }
   const svg = dom.window.document.querySelector("svg");
   if (svg == null) return null;
+  const cssDocument = new JSDOM("").window.document;
   for (const el of [svg, ...Array.from(svg.querySelectorAll("*"))]) {
     for (const attr of Array.from(el.attributes as ArrayLike<Attr>)) {
+      if (attr.name.toLowerCase() === "style") {
+        const probe = cssDocument.createElementNS("http://www.w3.org/1999/xhtml", "div") as HTMLDivElement;
+        probe.setAttribute("style", attr.value);
+        const css = safeSvgDeclarations(probe.style);
+        if (css) el.setAttribute("style", css); else el.removeAttribute(attr.name);
+        continue;
+      }
       if ((attr.name === "href" || attr.name === "xlink:href") && !attr.value.startsWith("#")) {
         el.removeAttribute(attr.name);
         continue;
       }
       if (
-        /^(?:style|fill|stroke|filter|clip-path|mask|marker-start|marker-mid|marker-end)$/i.test(attr.name) &&
+        /^(?:fill|stroke|filter|clip-path|mask|marker-start|marker-mid|marker-end)$/i.test(attr.name) &&
         /url\s*\(|@|\\/i.test(attr.value) &&
         !/^url\(\s*#[a-z0-9_-]+\s*\)$/i.test(attr.value)
       ) {
@@ -253,8 +282,18 @@ function sanitizeUserSvg(svgText: string, purify: ReturnType<typeof createDOMPur
     }
   }
   for (const style of svg.querySelectorAll("style")) {
-    const css = scrubStyleCss(style.textContent ?? "");
-    if (css.trim()) style.textContent = css; else style.remove();
+    const sheetElement = cssDocument.createElementNS("http://www.w3.org/1999/xhtml", "style") as HTMLStyleElement;
+    sheetElement.textContent = style.textContent;
+    cssDocument.head.append(sheetElement);
+    const rules: string[] = [];
+    for (const rule of Array.from(sheetElement.sheet?.cssRules ?? [])) {
+      if (!("selectorText" in rule) || !("style" in rule)) continue;
+      const cssRule = rule as CSSStyleRule;
+      const declarations = safeSvgDeclarations(cssRule.style);
+      if (declarations) rules.push(`${cssRule.selectorText}{${declarations}}`);
+    }
+    sheetElement.remove();
+    if (rules.length) style.textContent = rules.join(""); else style.remove();
   }
   return new dom.window.XMLSerializer().serializeToString(svg);
 }
