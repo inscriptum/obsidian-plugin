@@ -98,6 +98,10 @@ Failure modes the CLI must handle:
   (`image-missing` / `svg-unsafe` with the resource id), the export
   completes without them.
 
+User SVG CSS is restricted to a safe subset of presentation properties and
+values. Unsupported styling, including at-rules and external image sources,
+is removed; some SVG artwork may consequently render differently.
+
 The render is SERIAL ONLY (it installs jsdom browser globals for its
 duration) — one export at a time per process.
 

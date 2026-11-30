@@ -251,7 +251,7 @@ describe("node renderer sanitization", () => {
 
   it("scrubs style-element text and root svg attributes of user SVG", async () => {
     const dirty = Buffer.from(
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" style="background:url(https://evil.example/bg)" filter="url(https://evil.example/f)"><style>@import url(https://evil.example/x.css);rect{fill:url(https://evil.example/g)}rect{fill:#0f0}</style><rect width="10" height="10"/></svg>`,
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" style="background-image:image-set('https://evil.example/bg' 1x);fill:#123" filter="url(https://evil.example/f)"><style>@import url(https://evil.example/x.css);rect{background-image:image-set('https://evil.example/g' 1x);fill:#0f0}</style><rect width="10" height="10"/></svg>`,
       "utf8",
     ).toString("base64");
     const result = await render({
@@ -271,7 +271,8 @@ describe("node renderer sanitization", () => {
     expect(svg).not.toContain("@import");
     expect(svg).not.toContain("url(");
     // the harmless declaration survives the scrub
-    expect(svg).toContain("#0f0");
+    expect(svg).toContain("rgb(0, 255, 0)");
+    expect(svg).toContain("rgb(17, 34, 51)");
   });
 
   it("reports removed attachments in the stats instead of dropping them silently", async () => {
