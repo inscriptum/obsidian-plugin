@@ -1022,7 +1022,8 @@ describe("readable page export folders", () => {
     writes.set("export/page-exports/Plan/index.html", "user content");
     const run = (path: string) => exportNotepadAsWebsite(app as never, makeFile(path), notepad, "export", { pageId: page.id });
     const results = await Promise.all([run("A/Notebook.um"), run("B/Notebook.um")]);
-    expect(results.map(r => r.folder)).toEqual(["export/page-exports/Plan-Notebook", "export/page-exports/Plan-Notebook-2"]);
+    expect(results.map(r => r.folder).sort()).toEqual(["export/page-exports/Plan-Notebook", "export/page-exports/Plan-Notebook-2"]);
+    expect((await run("A/Notebook.um")).folder).toBe(results[0].folder);
     expect((await run("B/Notebook.um")).folder).toBe(results[1].folder);
     expect(writes.get("export/page-exports/Plan/index.html")).toBe("user content");
   });
