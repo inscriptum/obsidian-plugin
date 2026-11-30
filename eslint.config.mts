@@ -137,6 +137,14 @@ export default defineConfig(
     },
   },
   {
+    // This test executes the generated browser script and constructs its input DOM.
+    files: ["src/export/mermaidRuntime.test.ts"],
+    rules: {
+      "no-eval": "off",
+      "@microsoft/sdl/no-inner-html": "off",
+    },
+  },
+  {
     // The Playwright config is a Node script (process.env.CI), not plugin code.
     files: ["playwright.config.ts"],
     languageOptions: {

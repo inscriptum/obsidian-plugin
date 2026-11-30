@@ -163,7 +163,7 @@ describe("node renderer fail-closed policy", () => {
         title: "Exotic",
         document: { type: "noteDoc", content: [{ type: "not-a-real-node" }] },
       }],
-    })).rejects.toThrow(/page 3 \(\"Exotic\"\)/);
+    })).rejects.toThrow(/page 3 \("Exotic"\)/);
   });
 
   it("reports a missing image as a warning and continues without silent loss", async () => {
