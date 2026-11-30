@@ -1,0 +1,41 @@
+/**
+ * Headless schema-artifact generation for the export-node kit
+ * (issue export-node-release): produces the same schema.json the running
+ * plugin writes, without Obsidian — so insum CI can build the kit on a
+ * clean machine.
+ *
+ * Same lazy pattern as nodeRenderer.ts: the editor extension graph runs
+ * browser-oriented module code (lit-html) at import time, so it loads only
+ * after the jsdom globals are installed. The artifact's sha256Hex reads
+ * window.crypto.subtle, which jsdom does not provide — Node's WebCrypto is
+ * exposed through the window for the generation.
+ */
+
+import { JSDOM } from "jsdom";
+import { webcrypto } from "node:crypto";
+import { installBrowserGlobals } from "./browserGlobals";
+
+export async function generateSchemaArtifact(pluginVersion: string): Promise<unknown> {
+  const dom = new JSDOM("<!doctype html><html><body></body></html>", {
+    url: "https://inscriptum.invalid/schema",
+  });
+  const restore = installBrowserGlobals(dom.window);
+  try {
+    // sha256Hex resolves window.crypto.subtle — jsdom ships no WebCrypto,
+    // so the window gets Node's implementation for the generation.
+    Object.defineProperty(dom.window, "crypto", {
+      configurable: true,
+      get: () => webcrypto,
+    });
+    const [{ getProfileSchema }, { buildSchemaArtifact }] = await Promise.all([
+      import("../../texto/editorSchemas"),
+      import("../../texto/schemaArtifact"),
+    ]);
+    // The "title" profile's node/mark inventory is the superset — the same
+    // profile the plugin's own regeneration uses.
+    const schema = getProfileSchema("title");
+    return await buildSchemaArtifact(schema, { pluginVersion });
+  } finally {
+    restore();
+  }
+}

@@ -17,6 +17,7 @@ export default defineConfig({
   test: {
     globals: true,
     environment: "jsdom",
+    css: true,
     setupFiles: ["vitest.setup.ts"],
     // Playwright specs in tests/e2e run through `npm run test:e2e`
     // (real Chromium), not under vitest.

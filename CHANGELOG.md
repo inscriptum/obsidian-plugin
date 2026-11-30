@@ -10,10 +10,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - System spell checking can be controlled globally and overridden per note or notepad, with settings kept on the device.
+- A Node renderer turns .um page data into the same standalone site HTML the plugin writes, without an Obsidian installation — the piece the insum CLI will run.
+- The renderer ships as a reproducible kit: one command builds, verifies it in a clean environment and packs it with pinned dependency versions, checksums and a documented contract for CI.
 
 ### Fixed
 
+- CI lint accepts the export runner's browser-script test harness.
+- The Node export kit reports its actual supported Node versions and excludes machine-specific build metadata from its archive.
+- Published user SVG styles are restricted to safe presentation values so external image sources cannot track readers.
 - Notepads return to the last reading position after reopening, without focusing the last page during loading.
+- Mermaid diagrams in website exports keep their colors instead of turning into black blocks, and clicking a diagram opens the fullscreen viewer just like images.
+- On Android, the bottom toolbar and Obsidian's floating navigation remain stable at the end of a long note, including when scroll anchoring follows a changing toolbar reserve.
+- Tapping a task checkbox no longer lets the keyboard closing drag the page to wherever your cursor was parked; the toggle happens right where you tapped.
 
 ### Changed
 

@@ -41,6 +41,7 @@ export default defineConfig(
             "stylelint.config.mjs",
             "playwright.config.ts",
             "vite.export-core.config.mts",
+            "vite.export-node.config.mts",
           ],
         },
         tsconfigRootDir: import.meta.dirname,
@@ -115,6 +116,32 @@ export default defineConfig(
     files: ["eslint.config.mts", "src/__mocks__/**"],
     rules: {
       "obsidianmd/hardcoded-config-path": "off",
+    },
+  },
+  {
+    // The Node renderer and the headless schema-artifact generator run only
+    // under Node (the insum CLI kit); the obsidianmd plugin-runtime rules
+    // (mobile safety, popout windows) do not apply to them, and their
+    // browser-global handling legitimately needs globalThis (Node has no
+    // window). They are never bundled into the plugin's main.js — the vite
+    // export-node build is their only artifact.
+    files: ["src/export/adapters/nodeRenderer.ts", "src/export/adapters/browserGlobals.ts", "src/export/adapters/schemaArtifactEntry.ts"],
+    languageOptions: {
+      globals: {
+        ...globals.node,
+      },
+    },
+    rules: {
+      "obsidianmd/no-nodejs-modules": "off",
+      "obsidianmd/no-global-this": "off",
+    },
+  },
+  {
+    // This test executes the generated browser script and constructs its input DOM.
+    files: ["src/export/mermaidRuntime.test.ts"],
+    rules: {
+      "no-eval": "off",
+      "@microsoft/sdl/no-inner-html": "off",
     },
   },
   {

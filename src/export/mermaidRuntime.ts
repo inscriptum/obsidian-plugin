@@ -1,4 +1,5 @@
 import purify from "dompurify/dist/purify.min.js?raw";
+import { scrubStyleCss } from "./styleScrub";
 
 const runner = `
 (function () {
@@ -23,7 +24,8 @@ const runner = `
           }
         }
         for (const style of svg.querySelectorAll('style')) {
-          if (/url\\s*\\(|@|\\\\/i.test(style.textContent || '')) style.remove();
+          const css = scrubStyleCss(style.textContent || '');
+          if (css.trim()) style.textContent = css; else style.remove();
         }
         const figure = document.createElement('figure');
         figure.className = 'mermaid-figure';
@@ -41,7 +43,9 @@ const runner = `
   })();
 })();`;
 
-// Fixed CDN bytes and local sanitizer/runner are trusted, never document content.
+// The scrub lives in a real module (shared with the Node renderer) and is
+// embedded into the browser script via its compiled source; the Fixed CDN
+// bytes and local sanitizer/runner are trusted, never document content.
 export const MERMAID_CDN_URL = "https://cdn.jsdelivr.net/npm/mermaid@12.4.0/dist/mermaid.min.js";
 export const MERMAID_CDN_INTEGRITY = "sha384-n1jHfucCtiftsu9hl/KCcarRUTI3jLj33rYUj5vXdu3PkUfNVZh6p9TcXnwiHLv/";
-export const MERMAID_EXPORT_SCRIPT = `${purify}\n${runner}`;
+export const MERMAID_EXPORT_SCRIPT = `${purify}\nvar scrubStyleCss = ${scrubStyleCss.toString()};\n${runner}`;
