@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import { mobileNavMirrorAction } from "./mobileNavMirror";
 
 describe("mobileNavMirrorAction", () => {
+  it("ignores bottom anchoring as the toolbar reserve grows", () => {
+    expect(mobileNavMirrorAction(2805, 2729, 2805, 2729)).toBe("keep");
+    expect(mobileNavMirrorAction(2729, 2805, 2729, 2805)).toBe("keep");
+    expect(mobileNavMirrorAction(2650, 2729, 2805, 2729)).toBe("show");
+  });
   it("hides the navigation on a downward user scroll", () => {
     expect(mobileNavMirrorAction(600, 500, 1000)).toBe("hide");
   });
