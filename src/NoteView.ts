@@ -365,18 +365,21 @@ export class NoteView extends FileView {
     const wasHidden = body.classList.contains("is-hidden-nav");
     this.mobileNavWasHidden = wasHidden;
     let lastTop = scrollEl.scrollTop;
+    let lastMaxScroll = scrollEl.scrollHeight - scrollEl.clientHeight;
 
     const onScroll = () => {
       const top = scrollEl.scrollTop;
       this.contentEl.classList.toggle("is-scrolled", top > 2);
 
-      const action = mobileNavMirrorAction(top, lastTop, scrollEl.scrollHeight - scrollEl.clientHeight);
+      const maxScroll = scrollEl.scrollHeight - scrollEl.clientHeight;
+      const action = mobileNavMirrorAction(top, lastTop, maxScroll, lastMaxScroll);
       if (action === "show") {
         body.classList.remove("is-hidden-nav");
       } else if (action === "hide") {
         body.classList.add("is-hidden-nav");
       }
       lastTop = top;
+      lastMaxScroll = maxScroll;
     };
 
     scrollEl.addEventListener("scroll", onScroll, { passive: true });
