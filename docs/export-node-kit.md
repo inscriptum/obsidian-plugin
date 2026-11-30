@@ -38,7 +38,8 @@ render `.um` documents to the site HTML without an Obsidian installation.
 
 ## Build (insum CI)
 
-From a fixed revision of this repository, on a build machine with Node ≥ 22
+From a fixed revision of this repository, on a build machine with Node
+`^22.22.2 || ^24.15.0 || >=26.0.0`
 and network access:
 
 ```bash

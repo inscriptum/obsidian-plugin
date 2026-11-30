@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - CI lint accepts the export runner's browser-script test harness.
+- The Node export kit reports its actual supported Node versions and excludes machine-specific build metadata from its archive.
 - Notepads return to the last reading position after reopening, without focusing the last page during loading.
 - Mermaid diagrams in website exports keep their colors instead of turning into black blocks, and clicking a diagram opens the fullscreen viewer just like images.
 - On Android, the bottom toolbar and Obsidian's floating navigation no longer fight each other at the end of a long note: layout adjustments no longer masquerade as your scrolling.
