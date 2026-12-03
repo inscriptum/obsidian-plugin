@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The Node export kit reports which versions of each notepad page schema it supports.
+
 ### Fixed
 
 - Task list text uses the available line width consistently across themes.
