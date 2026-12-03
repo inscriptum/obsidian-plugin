@@ -24,6 +24,10 @@ ul.chk,
     }
   }
 
+  & > .content > p {
+    text-wrap: wrap;
+  }
+
   & .visually-hidden {
     position: absolute;
     width: 1px;
