@@ -913,6 +913,9 @@ exports[`buildSchemaArtifact > matches the pinned snapshot 1`] = `
     "wikiLink": {
       "addressable": false,
       "attrs": {
+        "pageId": {
+          "default": null,
+        },
         "path": {
           "default": "",
         },
@@ -923,6 +926,7 @@ exports[`buildSchemaArtifact > matches the pinned snapshot 1`] = `
       "content": null,
       "example": {
         "attrs": {
+          "pageId": null,
           "path": "",
           "text": "",
         },
@@ -937,7 +941,7 @@ exports[`buildSchemaArtifact > matches the pinned snapshot 1`] = `
     },
   },
   "plugin_version": "0.0.0-test",
-  "schema_hash": "sha256:05ee561d1c02d6441863ba1e9bdcd42e456a6f963f7871aee3b1b72b08dbee96",
+  "schema_hash": "sha256:e5c86e46af8872c28ea8252e536f1a5e82cbfaa596ddd89e1bf9bbad0f067641",
   "schema_hash_scope": "sha256 of the RFC 8785 canonical JSON of this artifact, excluding the schema_hash and plugin_version fields (plugin_version changes every release and must not destabilize the schema fingerprint)",
   "schema_id": "inscriptum",
   "schema_version": 1,

@@ -67,6 +67,12 @@ export function scoreFile(file: WikiFile, query: string): number {
   const q = query.toLowerCase();
   const name = file.name.toLowerCase();
   const path = file.path.toLowerCase();
+  if (file.pageId) {
+    const filename = path.split("/").pop()?.replace(/\.um$/, "") ?? "";
+    for (const prefix of [path, filename]) {
+      if (q.startsWith(`${prefix} `) && name.includes(q.slice(prefix.length + 1))) return 90;
+    }
+  }
 
   if (name.startsWith(q)) return 100 + q.length / name.length;
   const nameIdx = name.indexOf(q);
@@ -131,6 +137,8 @@ interface WikiSuggestState {
   /** Esc-pressed for this query; resets when the query/display changes. */
   dismissed: boolean;
   selected: number;
+  originalPath?: string;
+  originalPageId?: string;
 }
 
 const initial: WikiSuggestState = {
@@ -188,11 +196,17 @@ function scan(state: WikiSuggestState, tr: Transaction): WikiSuggestState {
     closeEnd,
     dismissed: changedTarget ? false : state.dismissed,
     selected: changedTarget ? -1 : Math.min(state.selected, MAX_SUGGESTIONS - 1),
+    originalPath: state.originalPath,
+    originalPageId: state.originalPageId,
   };
 }
 
 function selectedIndex(state: WikiSuggestState, candidates: WikiFile[]): number {
   if (state.selected >= 0) return Math.min(state.selected, candidates.length - 1);
+  if (state.query === state.originalPath && state.originalPageId) {
+    const original = candidates.findIndex((file) => file.path === state.originalPath && file.pageId === state.originalPageId);
+    if (original >= 0) return original;
+  }
   const exact = candidates.findIndex((file) => file.path === state.query);
   return exact >= 0 ? exact : 0;
 }
@@ -208,6 +222,8 @@ function apply(
         dismissed?: boolean;
         close?: boolean;
         open?: boolean;
+        originalPath?: string;
+        originalPageId?: string;
       }
     | undefined;
   if (meta?.close) return initial;
@@ -219,7 +235,7 @@ function apply(
   // NOT reopen the suggest — the popup lingering over an edited link was
   // the owner's round-6 complaint. While open, the session continues until
   // the caret leaves the trigger, Escape or an accept/close.
-  if (meta?.open) return next.active ? next : initial;
+  if (meta?.open) return next.active ? { ...next, originalPath: meta.originalPath, originalPageId: meta.originalPageId } : initial;
   if (!state.active) return state;
 
   if (!next.active) return initial;
@@ -277,6 +293,7 @@ export function acceptWikiSuggestion(
     state.schema.nodes.wikiLink.create({
       path: file.path,
       text: finalLabel,
+      pageId: file.pageId ?? null,
     }),
   );
   // An atom node occupies exactly ONE position — the caret lands right
@@ -290,11 +307,39 @@ export function acceptWikiSuggestion(
 
 export function wikiSuggestPlugin(hooks: WikiHooks): Plugin<WikiSuggestState> {
   let popup: HTMLElement | null = null;
+  let pageStage: { query: string; from: number; files: WikiFile[]; selected: number } | null = null;
+  let pageRequest = 0;
   /** Absorbs the second bracket of a typed «]]» right after a skip-over. */
   let skipLatchUntil = 0;
   // The view is captured by the plugin view below; filterTransaction (which
   // has no view argument) needs it to dispatch the delayed accept.
   let viewRef: EditorView | null = null;
+
+  const choose = (view: EditorView, file: WikiFile, state: WikiSuggestState) => {
+    if (!pageStage && !file.pageId && file.path.toLowerCase().endsWith(".um") && hooks.listPages) {
+      const request = ++pageRequest;
+      void hooks.listPages(file.path).then((pages) => {
+        const current = wikiSuggestKey.getState(view.state);
+        if (view.isDestroyed || request !== pageRequest || !current?.active ||
+            current.from !== state.from || current.query !== state.query) return;
+        const files = [{ ...file, detail: `${file.path} · entire notebook` }, ...pages];
+        const original = state.originalPath === file.path
+          ? files.findIndex((item) => item.pageId === state.originalPageId) : -1;
+        pageStage = { query: state.query, from: state.from, files, selected: Math.max(0, original) };
+        view.dispatch(view.state.tr);
+      }).catch(() => {
+        if (request === pageRequest && !view.isDestroyed) {
+          pageStage = { query: state.query, from: state.from, files: [file], selected: 0 };
+          view.dispatch(view.state.tr);
+        }
+      });
+      return;
+    }
+    pageStage = null;
+    pageRequest++;
+    acceptWikiSuggestion(view.state, (tr) => view.dispatch(tr), file, state, view.state.selection.from);
+    view.focus();
+  };
 
   const destroyPopup = () => {
     popup?.remove();
@@ -332,32 +377,27 @@ export function wikiSuggestPlugin(hooks: WikiHooks): Plugin<WikiSuggestState> {
           view.focus();
           return true;
         }
-        const candidates = filterFiles(hooks.listFiles(), state.query);
+        if (pageStage && (pageStage.query !== state.query || pageStage.from !== state.from)) pageStage = null;
+        const candidates = pageStage?.files ?? filterFiles(hooks.listFiles(state.query), state.query);
         if (candidates.length === 0) return false;
 
         if (event.key === "ArrowDown" || event.key === "ArrowUp") {
           event.preventDefault();
           const step = event.key === "ArrowDown" ? 1 : -1;
-          const selected =
-            (selectedIndex(state, candidates) + step + candidates.length) % candidates.length;
-          view.dispatch(view.state.tr.setMeta(wikiSuggestKey, { selected }));
+          const selected = ((pageStage?.selected ?? selectedIndex(state, candidates)) + step + candidates.length) % candidates.length;
+          if (pageStage) { pageStage.selected = selected; view.dispatch(view.state.tr); }
+          else view.dispatch(view.state.tr.setMeta(wikiSuggestKey, { selected }));
           return true;
         }
         if (event.key === "Enter" || event.key === "Tab") {
           event.preventDefault();
-          const file = candidates[selectedIndex(state, candidates)];
-          acceptWikiSuggestion(
-            view.state,
-            (tr) => view.dispatch(tr),
-            file,
-            state,
-            view.state.selection.from,
-          );
-          view.focus();
+          const file = candidates[pageStage?.selected ?? selectedIndex(state, candidates)];
+          choose(view, file, state);
           return true;
         }
         if (event.key === "Escape") {
           event.preventDefault();
+          if (pageStage) { pageStage = null; pageRequest++; view.dispatch(view.state.tr); return true; }
           view.dispatch(view.state.tr.setMeta(wikiSuggestKey, { dismissed: true }));
           return true;
         }
@@ -374,22 +414,15 @@ export function wikiSuggestPlugin(hooks: WikiHooks): Plugin<WikiSuggestState> {
     filterTransaction(tr, state) {
       const suggest = wikiSuggestKey.getState(state);
       if (suggest?.active !== true || suggest.dismissed) return true;
-      const candidates = filterFiles(hooks.listFiles(), suggest.query);
+      const candidates = pageStage?.files ?? filterFiles(hooks.listFiles(suggest.query), suggest.query);
       if (candidates.length === 0) return true;
       if (!looksLikeEnter(tr)) return true;
       const view = viewRef;
       if (view == null || view.isDestroyed) return true;
-      const file = candidates[selectedIndex(suggest, candidates)];
+      const file = candidates[pageStage?.selected ?? selectedIndex(suggest, candidates)];
       window.setTimeout(() => {
         if (view.isDestroyed) return;
-        acceptWikiSuggestion(
-          view.state,
-          (ntr) => view.dispatch(ntr),
-          file,
-          suggest,
-          view.state.selection.from,
-        );
-        view.focus();
+        choose(view, file, suggest);
       }, 0);
       return false;
     },
@@ -452,10 +485,13 @@ export function wikiSuggestPlugin(hooks: WikiHooks): Plugin<WikiSuggestState> {
         update(view, _prevState) {
           const next = wikiSuggestKey.getState(view.state);
           if (next?.active !== true || next.dismissed || outsidePointer || !view.hasFocus()) {
+            pageStage = null;
+            pageRequest++;
             if (popup != null) destroyPopup();
             return;
           }
-          const candidates = filterFiles(hooks.listFiles(), next.query);
+          if (pageStage && (pageStage.query !== next.query || pageStage.from !== next.from)) pageStage = null;
+          const candidates = pageStage?.files ?? filterFiles(hooks.listFiles(next.query), next.query);
           if (candidates.length === 0) {
             if (popup != null) destroyPopup();
             return;
@@ -519,7 +555,7 @@ export function wikiSuggestPlugin(hooks: WikiHooks): Plugin<WikiSuggestState> {
   ): void {
     el.replaceChildren();
     const list = createDiv("texto-wiki-suggest__list");
-    const selected = selectedIndex(state, candidates);
+    const selected = pageStage?.selected ?? selectedIndex(state, candidates);
     candidates.forEach((file, index) => {
       // A div, deliberately not a button: Obsidian's base button styles
       // would bleed into items through higher-specificity selectors (the
@@ -532,7 +568,7 @@ export function wikiSuggestPlugin(hooks: WikiHooks): Plugin<WikiSuggestState> {
       const name = createDiv("texto-wiki-suggest__name");
       name.textContent = file.name;
       const path = createDiv("texto-wiki-suggest__path");
-      path.textContent = file.path;
+      path.textContent = file.detail ?? file.path;
       item.appendChild(name);
       item.appendChild(path);
       // mousedown, not click: keeps the editor focus (a click would blur
@@ -540,18 +576,12 @@ export function wikiSuggestPlugin(hooks: WikiHooks): Plugin<WikiSuggestState> {
       item.addEventListener("mousedown", (event) => {
         event.preventDefault();
         event.stopPropagation();
-        acceptWikiSuggestion(
-          view.state,
-          (tr) => view.dispatch(tr),
-          file,
-          state,
-          view.state.selection.from,
-        );
-        view.focus();
+        choose(view, file, state);
       });
       list.appendChild(item);
     });
     el.appendChild(list);
+    if (pageStage) list.querySelector<HTMLElement>(".is-selected")?.scrollIntoView?.({ block: "nearest" });
   }
 
   function positionPopup(

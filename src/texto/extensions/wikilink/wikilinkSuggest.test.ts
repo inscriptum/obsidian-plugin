@@ -166,6 +166,18 @@ function paraJson(editor: Editor): Run[] {
 }
 
 describe("acceptWikiSuggestion — commit consumes the syntax", () => {
+  it("stores a notebook page by stable id independently of its label", () => {
+    const editor = makeEditor(WIKI_HOOKS);
+    const para = editor.state.doc.child(1);
+    const cursor = 4 + para.content.size;
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, cursor)));
+    acceptWikiSuggestion(editor.state, (tr) => editor.view.dispatch(tr),
+      { path: "notes/planning.um", name: "Same title", pageId: "page-2" },
+      { from: cursor - "[[planning".length, display: null }, cursor);
+    expect(paraJson(editor)[1].attrs).toMatchObject({ path: "notes/planning.um", text: "Same title", pageId: "page-2" });
+    expect(editor.view.dom.querySelector("[data-wiki-page-id]")?.getAttribute("data-wiki-page-id")).toBe("page-2");
+    editor.destroy();
+  });
   it("replaces the trigger with the marked label, caret after it", () => {
     const editor = makeEditor(WIKI_HOOKS);
     const doc = editor.state.doc;
@@ -194,7 +206,7 @@ describe("acceptWikiSuggestion — commit consumes the syntax", () => {
     expect(runs).toHaveLength(2);
     expect(runs[0].text).toBe("hello ");
     expect(runs[1].type).toBe("wikiLink");
-    expect(runs[1].attrs).toEqual({
+    expect(runs[1].attrs).toMatchObject({
       path: "notes/planning.um",
       text: "planning",
     });
@@ -223,7 +235,7 @@ describe("acceptWikiSuggestion — commit consumes the syntax", () => {
     );
     const runs = paraJson(editor);
     expect(runs[1].type).toBe("wikiLink");
-    expect(runs[1].attrs).toEqual({
+    expect(runs[1].attrs).toMatchObject({
       path: "notes/planning.um",
       text: "My Plan",
     });
@@ -250,7 +262,7 @@ describe("acceptWikiSuggestion — commit consumes the syntax", () => {
     expect(ok).toBe(true);
     const runs = paraJson(editor);
     const atom = runs.find((r) => r.type === "wikiLink");
-    expect(atom?.attrs).toEqual({
+    expect(atom?.attrs).toMatchObject({
       path: "notes/planning.um",
       text: "My Plan",
     });
@@ -275,7 +287,7 @@ describe("acceptWikiSuggestion — commit consumes the syntax", () => {
     );
     expect(ok).toBe(true);
     const runs = paraJson(editor);
-    expect(runs[1].attrs).toEqual({
+    expect(runs[1].attrs).toMatchObject({
       path: "notes/planning.um",
       text: "planning",
     });
@@ -402,7 +414,7 @@ describe("the creation session over plain text", () => {
     typeText(editor, "x.md]]");
     const runs = paraJson(editor);
     const atom = runs.find((r) => r.type === "wikiLink");
-    expect(atom?.attrs).toEqual({ path: "x.md", text: "x.md" });
+    expect(atom?.attrs).toMatchObject({ path: "x.md", text: "x.md" });
     // no raw syntax left behind
     expect(editor.state.doc.textContent).not.toContain("[[");
     editor.destroy();
@@ -429,7 +441,7 @@ describe("the creation session over plain text", () => {
     );
     const runs = paraJson(editor);
     const atom = runs.find((r) => r.type === "wikiLink");
-    expect(atom?.attrs).toEqual({ path: "x.md", text: "x.md" });
+    expect(atom?.attrs).toMatchObject({ path: "x.md", text: "x.md" });
     editor.destroy();
   });
 
@@ -525,7 +537,7 @@ describe("committed links", () => {
     );
     const runs = paraJson(editor);
     const atom = runs.find((r) => r.type === "wikiLink");
-    expect(atom?.attrs).toEqual({
+    expect(atom?.attrs).toMatchObject({
       path: "notes/planning.um",
       text: "planning",
     });
@@ -554,7 +566,7 @@ describe("committed links", () => {
     editor.commands.undo();
     const runs = paraJson(editor);
     const atom = runs.find((r) => r.type === "wikiLink");
-    expect(atom?.attrs).toEqual({
+    expect(atom?.attrs).toMatchObject({
       path: "notes/planning.um",
       text: "planning",
     });
