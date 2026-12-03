@@ -32,6 +32,13 @@ render `.um` documents to the site HTML without an Obsidian installation.
 - `MANIFEST.json` — source revision, contracts, dependency versions with
   licenses, lockfile package versions, SHA-256 of every shipped file. No
   timestamps: the same source revision produces the same manifest.
+- `supportedPageSchemaVersions` in `MANIFEST.json` maps each `.um` page
+  family to the maximum version known by this build (currently `title: 4`,
+  `plain: 3`). It is derived from the editor's storage constants, not from
+  `schema.json`'s unrelated artifact-format `schema_version`. The same map
+  is exported by `entry.mjs` as `SUPPORTED_PAGE_SCHEMA_VERSIONS`.
+  Missing page metadata cannot be ordered; this map does not perform
+  migrations or prove that every document can be rendered.
 - `README.md` — the consumer-facing usage notes.
 
 `node_modules` is never part of the kit or the tarball.

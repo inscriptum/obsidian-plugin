@@ -14,6 +14,18 @@
 import { JSDOM } from "jsdom";
 import { webcrypto } from "node:crypto";
 import { installBrowserGlobals } from "./browserGlobals";
+import {
+  UM_SCHEMA_PLAIN,
+  UM_SCHEMA_TITLE,
+  UM_SCHEMA_VERSION_PLAIN,
+  UM_SCHEMA_VERSION_TITLE,
+} from "../../storage/um/umTypes";
+
+/** Maximum page-family versions understood by the editor in this build. */
+export const supportedPageSchemaVersions: Readonly<Record<string, number>> = {
+  [UM_SCHEMA_TITLE]: UM_SCHEMA_VERSION_TITLE,
+  [UM_SCHEMA_PLAIN]: UM_SCHEMA_VERSION_PLAIN,
+};
 
 export async function generateSchemaArtifact(pluginVersion: string): Promise<unknown> {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {

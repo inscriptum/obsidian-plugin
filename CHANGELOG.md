@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Wikilinks can point to a specific notepad page and keep working when that page is renamed.
+- The Node export kit reports which versions of each notepad page schema it supports.
 
 ### Fixed
 
