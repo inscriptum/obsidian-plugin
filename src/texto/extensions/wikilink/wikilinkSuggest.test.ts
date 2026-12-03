@@ -83,6 +83,11 @@ describe("filterFiles / scoreFile", () => {
     expect(filterFiles(FILES, "PLAN").length).toBe(3);
   });
 
+  it("finds a current notebook page by its title", () => {
+    const page = { path: "local/its-t1.um", name: "TODO", pageId: "page-todo" };
+    expect(filterFiles([...FILES, page], "todo")[0]).toEqual(page);
+  });
+
   it("subsequence match works", () => {
     expect(filterFiles(FILES, "pln").map((f) => f.name)).toContain("planning");
   });
@@ -359,6 +364,19 @@ describe("asynchronous suggestion refresh", () => {
 });
 
 describe("the creation session over plain text", () => {
+  it("creates a link directly from a page title result", () => {
+    const page = { path: "local/its-t1.um", name: "TODO", pageId: "page-todo" };
+    const hooks: ExtensionHooks = { wiki: { ...WIKI_HOOKS.wiki!, listFiles: () => [...FILES, page] } };
+    const editor = makeEditor(hooks, "hello ");
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 10)));
+    typeText(editor, "[[todo");
+    const plugin = wikiSuggestKey.get(editor.state)!;
+    plugin.props.handleKeyDown!.call(plugin, editor.view, new KeyboardEvent("keydown", { key: "Enter" }));
+    expect(paraJson(editor).find((run) => run.type === "wikiLink")?.attrs)
+      .toMatchObject({ path: page.path, pageId: page.pageId });
+    editor.destroy();
+  });
+
   it("selects a notebook page and preserves it when editing the link", async () => {
     const pages = [{ path: "notes/planning.um", name: "Page", pageId: "page-2" }];
     const hooks: ExtensionHooks = { wiki: { ...WIKI_HOOKS.wiki!, listPages: async () => pages } };

@@ -27,7 +27,15 @@ export function createWikiHooks(app: App, sourcePath: () => string): WikiHooks {
     path.split("/").some((part) => part.startsWith(".")) &&
     cache.hasHiddenFile(path);
   return {
-    listFiles: () => cache.list(),
+    listFiles: () => {
+      const path = sourcePath();
+      const live = openNotepads().find((leaf) => (leaf.view as unknown as WikiNotepadView).file?.path === path);
+      const pages = live ? (live.view as unknown as WikiNotepadView).wikiPages().map((page): WikiFile => ({
+        path, pageId: page.id, name: page.title || "Untitled",
+        detail: `${path} · ${page.order + 1} · ${page.id}`,
+      })) : [];
+      return [...cache.list(), ...pages];
+    },
     onFilesChanged: (listener) => cache.subscribe(listener),
     listPages: async (path) => {
       try {

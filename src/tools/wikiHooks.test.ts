@@ -100,10 +100,12 @@ describe("wikilink opening", () => {
     workspace.getLeavesOfType = () => [leaf];
     workspace.setActiveLeaf = vi.fn();
     const hooks = createWikiHooks(app, () => "regular.md");
+    expect(hooks.listFiles("").filter((choice) => choice.pageId).map((choice) => choice.pageId)).toEqual(["page-1", "page-2"]);
     const choices = await hooks.listPages!("regular.md");
     expect(choices.map((choice) => choice.pageId)).toEqual(["page-1", "page-2"]);
     expect(choices[0].detail).not.toEqual(choices[1].detail);
     title = "Renamed";
+    expect(hooks.listFiles("").find((choice) => choice.pageId === "page-2")?.name).toBe("Renamed");
     expect((await hooks.listPages!("regular.md"))[1]).toMatchObject({ name: "Renamed", pageId: "page-2" });
     hooks.openTarget("regular.md", "page-2");
     await vi.waitFor(() => expect(openWikiPage).toHaveBeenCalledWith("page-2"));
