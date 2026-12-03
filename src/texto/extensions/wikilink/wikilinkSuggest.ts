@@ -569,6 +569,11 @@ export function wikiSuggestPlugin(hooks: WikiHooks): Plugin<WikiSuggestState> {
       }
       const name = createDiv("texto-wiki-suggest__name");
       name.textContent = file.name;
+      if (file.pageId) {
+        const badge = createSpan("texto-wiki-page-badge");
+        badge.textContent = "Page";
+        name.appendChild(badge);
+      }
       const path = createDiv("texto-wiki-suggest__path");
       path.textContent = file.detail ?? file.path;
       item.appendChild(name);

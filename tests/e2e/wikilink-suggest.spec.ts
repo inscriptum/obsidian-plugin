@@ -444,6 +444,16 @@ test.describe("wiki links — the committed-mark model (round 7)", () => {
     expect(await page.evaluate(() => window.__e2eWiki.opens)).toEqual(["nowhere/gone.md"]);
   });
 
+  test("a page link identifies its target as a page in the hover menu", async ({ page }) => {
+    const doc = noteDoc(pWiki("go ", "TODO", "notes/planning.um"));
+    const atom = doc.content![1]!.content![1]!;
+    atom.attrs = { ...atom.attrs, pageId: "page-todo" };
+    await mount(page, doc);
+    await page.locator(link).hover();
+    await expect(page.locator(`${hover} .texto-wiki-page-badge`)).toHaveText("Page");
+    await expect(page.locator(`${hover} .texto-wiki-hover__path`)).toHaveText("notes/planning.um");
+  });
+
   test("a committed link survives a remount (stored JSON round-trip)", async ({
     page,
   }) => {

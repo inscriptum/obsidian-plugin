@@ -32,7 +32,7 @@ export function createWikiHooks(app: App, sourcePath: () => string): WikiHooks {
       const live = openNotepads().find((leaf) => (leaf.view as unknown as WikiNotepadView).file?.path === path);
       const pages = live ? (live.view as unknown as WikiNotepadView).wikiPages().map((page): WikiFile => ({
         path, pageId: page.id, name: page.title || "Untitled",
-        detail: `${path} · ${page.order + 1} · ${page.id}`,
+        detail: `${path} · ${page.order + 1}`,
       })) : [];
       return [...cache.list(), ...pages];
     },
@@ -55,7 +55,7 @@ export function createWikiHooks(app: App, sourcePath: () => string): WikiHooks {
       }
       return descriptors.map((page): WikiFile => ({
         path, pageId: page.id, name: page.title,
-        detail: `${path} · ${page.order + 1} · ${page.id}`,
+        detail: `${path} · ${page.order + 1}`,
       }));
       } catch (error) {
         new Notice(`Cannot list pages of ${path}: ${error instanceof Error ? error.message : String(error)}`);

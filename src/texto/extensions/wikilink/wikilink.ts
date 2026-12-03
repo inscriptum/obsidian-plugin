@@ -331,7 +331,13 @@ function wikiLinkViewPlugin(hooks: WikiHooks): Plugin {
     const target = createSpan("texto-wiki-hover__path");
     if (!resolved) target.className += " is-unresolved";
     target.textContent = livePath;
-    box.replaceChildren(target);
+    box.replaceChildren();
+    if (range.pageId) {
+      const badge = createSpan("texto-wiki-page-badge");
+      badge.textContent = "Page";
+      box.appendChild(badge);
+    }
+    box.appendChild(target);
 
     const open = createDiv("texto-wiki-hover__item");
     open.appendChild(menuIcon("link"));

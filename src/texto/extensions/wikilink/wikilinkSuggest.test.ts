@@ -368,13 +368,18 @@ describe("the creation session over plain text", () => {
     const page = { path: "local/its-t1.um", name: "TODO", pageId: "page-todo" };
     const hooks: ExtensionHooks = { wiki: { ...WIKI_HOOKS.wiki!, listFiles: () => [...FILES, page] } };
     const editor = makeEditor(hooks, "hello ");
+    const container = editor.view.dom.parentElement!;
+    document.body.appendChild(container);
+    editor.view.focus();
     editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 10)));
     typeText(editor, "[[todo");
+    expect(document.querySelector(".texto-wiki-suggest .texto-wiki-page-badge")?.textContent).toBe("Page");
     const plugin = wikiSuggestKey.get(editor.state)!;
     plugin.props.handleKeyDown!.call(plugin, editor.view, new KeyboardEvent("keydown", { key: "Enter" }));
     expect(paraJson(editor).find((run) => run.type === "wikiLink")?.attrs)
       .toMatchObject({ path: page.path, pageId: page.pageId });
     editor.destroy();
+    container.remove();
   });
 
   it("selects a notebook page and preserves it when editing the link", async () => {
