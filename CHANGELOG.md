@@ -7,8 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Wikilinks can point to a specific notepad page and keep working when that page is renamed.
+
 ### Fixed
 
+- Wikilinks report unavailable files and offer a choice before opening hidden files externally.
 - Task list text uses the available line width consistently across themes.
 
 ## [0.19.0] - 2026-11-30

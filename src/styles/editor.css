@@ -341,9 +341,25 @@ body.texto-table__cell-drag-select .ProseMirror th {
 }
 
 .texto-wiki-suggest__name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-size: 14px;
   font-weight: 600;
   line-height: 1.4;
+}
+
+.texto-wiki-page-badge {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: var(--radius-s, 6px);
+  background: var(--background-modifier-hover, rgba(127, 127, 127, 0.12));
+  color: var(--text-muted, #b9b9b9);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.5;
 }
 
 .texto-wiki-suggest__path {

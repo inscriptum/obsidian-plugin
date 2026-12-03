@@ -21,17 +21,20 @@ export interface WikiFile {
   path: string;
   /** Basename without extension ("plan") — the default display text. */
   name: string;
+  pageId?: string;
+  detail?: string;
 }
 
 export interface WikiHooks {
   /** All linkable files of the vault. */
-  listFiles(): WikiFile[];
+  listFiles(query?: string): WikiFile[];
+  listPages?(path: string): Promise<WikiFile[]>;
   /** Notify an open suggestion list when asynchronous discovery completes. */
   onFilesChanged?(listener: () => void): () => void;
   /** Whether the path currently resolves to a vault file. */
   isResolved(path: string): boolean;
   /** Open the target in the workspace (current tab). */
-  openTarget(path: string): void;
+  openTarget(path: string, pageId?: string): void;
 }
 
 export interface WikiLinkOptions {
@@ -92,7 +95,9 @@ export const WikiLink = Extension.create<WikiLinkOptions>({
       new InputRule({
         find: /\[\[([^[|\]]+)(?:\|([^\][]*))?\]\]$/,
         handler: ({ state, range, match }): void => {
-          commitPattern(state.tr, range.from, range.to, match[1] ?? "", match[2]);
+          const prior = wikiSuggestKey.getState(state);
+          commitPattern(state.tr, range.from, range.to, match[1] ?? "", match[2],
+            prior?.originalPath === match[1] ? prior.originalPageId : undefined);
           state.tr.setMeta(wikiSuggestKey, { close: true });
         },
       }),
@@ -126,12 +131,13 @@ function commitPattern(
   to: number,
   target: string,
   display: string | null | undefined,
+  pageId?: string,
 ): void {
   const label = display != null && display.length > 0 ? display : target;
   tr.replaceWith(
     from,
     to,
-    tr.doc.type.schema.nodes.wikiLink.create({ path: target, text: label }),
+    tr.doc.type.schema.nodes.wikiLink.create({ path: target, text: label, pageId: pageId ?? null }),
   );
 }
 
@@ -206,7 +212,7 @@ export function startWikiEdit(view: EditorView, range: WikiLinkRange): void {
   tr.setSelection(
     TextSelection.create(tr.doc, range.from + 2 + range.path.length),
   );
-  tr.setMeta(wikiSuggestKey, { open: true });
+  tr.setMeta(wikiSuggestKey, { open: true, originalPath: range.path, originalPageId: range.pageId });
   view.dispatch(tr);
 }
 
@@ -295,6 +301,7 @@ function wikiLinkViewPlugin(hooks: WikiHooks): Plugin {
           to: pos + node.nodeSize,
           path: String(node.attrs.path ?? ""),
           label: String(node.attrs.text ?? ""),
+          pageId: typeof node.attrs.pageId === "string" ? node.attrs.pageId : undefined,
         };
       }
     } catch {
@@ -324,7 +331,13 @@ function wikiLinkViewPlugin(hooks: WikiHooks): Plugin {
     const target = createSpan("texto-wiki-hover__path");
     if (!resolved) target.className += " is-unresolved";
     target.textContent = livePath;
-    box.replaceChildren(target);
+    box.replaceChildren();
+    if (range.pageId) {
+      const badge = createSpan("texto-wiki-page-badge");
+      badge.textContent = "Page";
+      box.appendChild(badge);
+    }
+    box.appendChild(target);
 
     const open = createDiv("texto-wiki-hover__item");
     open.appendChild(menuIcon("link"));
@@ -333,9 +346,7 @@ function wikiLinkViewPlugin(hooks: WikiHooks): Plugin {
       event.preventDefault();
       event.stopPropagation();
       destroyMenu();
-      if (hooks.isResolved(livePath)) {
-        hooks.openTarget(livePath);
-      }
+      hooks.openTarget(livePath, range.pageId);
     });
     box.appendChild(open);
 
@@ -392,6 +403,7 @@ function wikiLinkViewPlugin(hooks: WikiHooks): Plugin {
             el.getAttribute("data-wiki-path") ??
             el.parentElement?.getAttribute("data-wiki-path") ??
             "";
+          const pageId = el.getAttribute("data-wiki-page-id") ?? undefined;
           if (!window.matchMedia("(hover: hover)").matches) {
             // Touch: no hover exists, a tap opens the menu (the only way to
             // reach «Редактировать» on a phone). Click-to-open is desktop.
@@ -401,8 +413,8 @@ function wikiLinkViewPlugin(hooks: WikiHooks): Plugin {
           }
           // Desktop: a click follows the link right away — owner review of
           // round 7 (Mod-click stays as the explicit habit).
-          if (path && hooks.isResolved(path)) {
-            hooks.openTarget(path);
+          if (path) {
+            hooks.openTarget(path, pageId);
           }
           event.preventDefault();
           return true;
@@ -486,7 +498,9 @@ function finalizeOnExitPlugin(): Plugin {
       tr.setMeta("addToHistory", false);
       // Later positions first: each replacement shifts nothing before it.
       for (const match of matches.slice().sort((a, b) => b.from - a.from)) {
-        commitPattern(tr, match.from, match.to, match.target, match.label);
+        const prior = wikiSuggestKey.getState(oldState);
+        commitPattern(tr, match.from, match.to, match.target, match.label,
+          prior?.from === match.from && prior.originalPath === match.target ? prior.originalPageId : undefined);
       }
       return tr;
     },
@@ -562,6 +576,7 @@ export interface WikiLinkRange {
   to: number;
   path: string;
   label: string;
+  pageId?: string;
 }
 
 export function wikiLinkRangeByPath(
@@ -580,6 +595,7 @@ export function wikiLinkRangeByPath(
         to: pos + node.nodeSize,
         path,
         label: String(node.attrs.text ?? ""),
+        pageId: typeof node.attrs.pageId === "string" ? node.attrs.pageId : undefined,
       };
       return false;
     }

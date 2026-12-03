@@ -56,6 +56,12 @@ export const WikiLinkNode = Node.create<WikiLinkNodeOptions>({
         parseHTML: (element: HTMLElement) => element.textContent ?? "",
         renderHTML: () => ({}),
       },
+      pageId: {
+        default: null,
+        parseHTML: (element: HTMLElement) => element.getAttribute("data-wiki-page-id"),
+        renderHTML: (attributes: { pageId?: unknown }) =>
+          typeof attributes.pageId === "string" ? { "data-wiki-page-id": attributes.pageId } : {},
+      },
     };
   },
 

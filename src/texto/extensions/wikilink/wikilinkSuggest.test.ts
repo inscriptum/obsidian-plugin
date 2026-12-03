@@ -83,6 +83,11 @@ describe("filterFiles / scoreFile", () => {
     expect(filterFiles(FILES, "PLAN").length).toBe(3);
   });
 
+  it("finds a current notebook page by its title", () => {
+    const page = { path: "local/its-t1.um", name: "TODO", pageId: "page-todo" };
+    expect(filterFiles([...FILES, page], "todo")[0]).toEqual(page);
+  });
+
   it("subsequence match works", () => {
     expect(filterFiles(FILES, "pln").map((f) => f.name)).toContain("planning");
   });
@@ -166,6 +171,18 @@ function paraJson(editor: Editor): Run[] {
 }
 
 describe("acceptWikiSuggestion — commit consumes the syntax", () => {
+  it("stores a notebook page by stable id independently of its label", () => {
+    const editor = makeEditor(WIKI_HOOKS);
+    const para = editor.state.doc.child(1);
+    const cursor = 4 + para.content.size;
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, cursor)));
+    acceptWikiSuggestion(editor.state, (tr) => editor.view.dispatch(tr),
+      { path: "notes/planning.um", name: "Same title", pageId: "page-2" },
+      { from: cursor - "[[planning".length, display: null }, cursor);
+    expect(paraJson(editor)[1].attrs).toMatchObject({ path: "notes/planning.um", text: "Same title", pageId: "page-2" });
+    expect(editor.view.dom.querySelector("[data-wiki-page-id]")?.getAttribute("data-wiki-page-id")).toBe("page-2");
+    editor.destroy();
+  });
   it("replaces the trigger with the marked label, caret after it", () => {
     const editor = makeEditor(WIKI_HOOKS);
     const doc = editor.state.doc;
@@ -194,7 +211,7 @@ describe("acceptWikiSuggestion — commit consumes the syntax", () => {
     expect(runs).toHaveLength(2);
     expect(runs[0].text).toBe("hello ");
     expect(runs[1].type).toBe("wikiLink");
-    expect(runs[1].attrs).toEqual({
+    expect(runs[1].attrs).toMatchObject({
       path: "notes/planning.um",
       text: "planning",
     });
@@ -223,7 +240,7 @@ describe("acceptWikiSuggestion — commit consumes the syntax", () => {
     );
     const runs = paraJson(editor);
     expect(runs[1].type).toBe("wikiLink");
-    expect(runs[1].attrs).toEqual({
+    expect(runs[1].attrs).toMatchObject({
       path: "notes/planning.um",
       text: "My Plan",
     });
@@ -250,7 +267,7 @@ describe("acceptWikiSuggestion — commit consumes the syntax", () => {
     expect(ok).toBe(true);
     const runs = paraJson(editor);
     const atom = runs.find((r) => r.type === "wikiLink");
-    expect(atom?.attrs).toEqual({
+    expect(atom?.attrs).toMatchObject({
       path: "notes/planning.um",
       text: "My Plan",
     });
@@ -275,7 +292,7 @@ describe("acceptWikiSuggestion — commit consumes the syntax", () => {
     );
     expect(ok).toBe(true);
     const runs = paraJson(editor);
-    expect(runs[1].attrs).toEqual({
+    expect(runs[1].attrs).toMatchObject({
       path: "notes/planning.um",
       text: "planning",
     });
@@ -347,6 +364,65 @@ describe("asynchronous suggestion refresh", () => {
 });
 
 describe("the creation session over plain text", () => {
+  it("creates a link directly from a page title result", () => {
+    const page = { path: "local/its-t1.um", name: "TODO", pageId: "page-todo" };
+    const hooks: ExtensionHooks = { wiki: { ...WIKI_HOOKS.wiki!, listFiles: () => [...FILES, page] } };
+    const editor = makeEditor(hooks, "hello ");
+    const container = editor.view.dom.parentElement!;
+    document.body.appendChild(container);
+    editor.view.focus();
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 10)));
+    typeText(editor, "[[todo");
+    expect(document.querySelector(".texto-wiki-suggest .texto-wiki-page-badge")?.textContent).toBe("Page");
+    const plugin = wikiSuggestKey.get(editor.state)!;
+    plugin.props.handleKeyDown!.call(plugin, editor.view, new KeyboardEvent("keydown", { key: "Enter" }));
+    expect(paraJson(editor).find((run) => run.type === "wikiLink")?.attrs)
+      .toMatchObject({ path: page.path, pageId: page.pageId });
+    editor.destroy();
+    container.remove();
+  });
+
+  it("selects a notebook page and preserves it when editing the link", async () => {
+    const pages = [{ path: "notes/planning.um", name: "Page", pageId: "page-2" }];
+    const hooks: ExtensionHooks = { wiki: { ...WIKI_HOOKS.wiki!, listPages: async () => pages } };
+    const editor = makeEditor(hooks, "hello ");
+    document.body.appendChild(editor.view.dom.parentElement!);
+    editor.view.focus();
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 10)));
+    typeText(editor, "[[planning");
+    const plugin = wikiSuggestKey.get(editor.state)!;
+    const key = (name: string) => plugin.props.handleKeyDown!.call(plugin, editor.view, new KeyboardEvent("keydown", { key: name }));
+    key("Enter");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    key("ArrowDown");
+    key("Enter");
+    expect(paraJson(editor).find((run) => run.type === "wikiLink")?.attrs).toMatchObject({ pageId: "page-2" });
+    startWikiEdit(editor.view, wikiLinkRangeByPath(editor.state, "notes/planning.um")!);
+    key("Enter");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    key("Enter");
+    expect(paraJson(editor).find((run) => run.type === "wikiLink")?.attrs).toMatchObject({ pageId: "page-2" });
+    editor.destroy();
+  });
+
+  it("ignores pages arriving after the picker is dismissed", async () => {
+    let resolvePages!: (pages: WikiFile[]) => void;
+    const hooks: ExtensionHooks = { wiki: { ...WIKI_HOOKS.wiki!, listPages: () => new Promise((resolve) => { resolvePages = resolve; }) } };
+    const editor = makeEditor(hooks, "hello ");
+    document.body.appendChild(editor.view.dom.parentElement!);
+    editor.view.focus();
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 10)));
+    typeText(editor, "[[planning");
+    const plugin = wikiSuggestKey.get(editor.state)!;
+    const key = (name: string) => plugin.props.handleKeyDown!.call(plugin, editor.view, new KeyboardEvent("keydown", { key: name }));
+    key("Enter");
+    key("Escape");
+    resolvePages([{ path: "notes/planning.um", name: "Page", pageId: "page-2" }]);
+    await Promise.resolve();
+    expect(wikiSuggestKey.getState(editor.state)?.dismissed).toBe(true);
+    expect(paraJson(editor).some((run) => run.type === "wikiLink")).toBe(false);
+    editor.destroy();
+  });
   it("accepts an explicitly typed hidden path instead of a competing suggestion", () => {
     const hooks: ExtensionHooks = { wiki: {
       listFiles: () => [{ path: "notes/prefix.secret/file.md", name: ".secret/file.md" }],
@@ -402,7 +478,7 @@ describe("the creation session over plain text", () => {
     typeText(editor, "x.md]]");
     const runs = paraJson(editor);
     const atom = runs.find((r) => r.type === "wikiLink");
-    expect(atom?.attrs).toEqual({ path: "x.md", text: "x.md" });
+    expect(atom?.attrs).toMatchObject({ path: "x.md", text: "x.md" });
     // no raw syntax left behind
     expect(editor.state.doc.textContent).not.toContain("[[");
     editor.destroy();
@@ -429,7 +505,7 @@ describe("the creation session over plain text", () => {
     );
     const runs = paraJson(editor);
     const atom = runs.find((r) => r.type === "wikiLink");
-    expect(atom?.attrs).toEqual({ path: "x.md", text: "x.md" });
+    expect(atom?.attrs).toMatchObject({ path: "x.md", text: "x.md" });
     editor.destroy();
   });
 
@@ -525,7 +601,7 @@ describe("committed links", () => {
     );
     const runs = paraJson(editor);
     const atom = runs.find((r) => r.type === "wikiLink");
-    expect(atom?.attrs).toEqual({
+    expect(atom?.attrs).toMatchObject({
       path: "notes/planning.um",
       text: "planning",
     });
@@ -554,7 +630,7 @@ describe("committed links", () => {
     editor.commands.undo();
     const runs = paraJson(editor);
     const atom = runs.find((r) => r.type === "wikiLink");
-    expect(atom?.attrs).toEqual({
+    expect(atom?.attrs).toMatchObject({
       path: "notes/planning.um",
       text: "planning",
     });
