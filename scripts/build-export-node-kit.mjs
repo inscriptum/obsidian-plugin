@@ -96,16 +96,15 @@ if (!bundleFiles.includes("renderer.mjs")) {
 // Obsidian). --schema <path> substitutes a pre-generated file.
 let schemaText;
 let schemaSource;
+const { generateSchemaArtifact, supportedPageSchemaVersions } = await import(
+  `file://${join(bundleDir, "schema-artifact.mjs").split("file://").join("")}`
+);
 if (schemaOverride != null) {
   if (!existsSync(schemaOverride)) throw new Error(`--schema file not found: ${schemaOverride}`);
   schemaText = readFileSync(schemaOverride, "utf8");
   schemaSource = "provided schema artifact";
 } else {
   console.log("[kit] Generating the schema artifact headlessly…");
-  const bundleDirForSchema = join(repo, "dist", "export-node");
-  const { generateSchemaArtifact } = await import(
-    `file://${join(bundleDirForSchema, "schema-artifact.mjs").split("file://").join("")}`
-  );
   schemaText = `${JSON.stringify(await generateSchemaArtifact(repoPackage.version), null, 2)}\n`;
   schemaSource = "generated headlessly from the title-profile editor schema";
 }
@@ -178,6 +177,7 @@ export const renderNodeExport = (...args) => load().then((m) => m.renderNodeExpo
 export const NODE_RENDERER_INPUT_CONTRACT = MANIFEST.inputContract;
 export const NODE_RENDERER_OUTPUT_CONTRACT = MANIFEST.outputContract;
 export const KIT_MANIFEST = MANIFEST;
+export const SUPPORTED_PAGE_SCHEMA_VERSIONS = MANIFEST.supportedPageSchemaVersions;
 `,
   );
 
@@ -222,6 +222,12 @@ schema — the same content the running plugin writes. The consuming CLI
 validates \`.um\` documents against it before rendering. When the editor
 schema changes, rebuild the kit so the artifact and its hash stay
 compatible (the hash is the coordination point with insum).
+
+MANIFEST.json also exposes supportedPageSchemaVersions: a map from each
+.um page schema family to the maximum version known by this build. The
+same map is exported by entry.mjs as SUPPORTED_PAGE_SCHEMA_VERSIONS.
+Missing metadata cannot be ordered; comparing versions does not migrate
+older documents or guarantee that every node can be rendered.
 
 ## Reproducibility
 
@@ -296,6 +302,7 @@ const manifest = {
     dompurify: { version: kitDeps.dompurify, license: "MPL-2.0 OR Apache-2.0" },
   },
   schema: { schema_id: schema.schema_id, schema_hash: schema.schema_hash, plugin_version: schema.plugin_version, source: schemaSource },
+  supportedPageSchemaVersions,
   lockfilePackages: lockVersions,
   checksums: {},
 };
@@ -372,7 +379,7 @@ if (!skipVerify) {
   writeFileSync(
     join(envDir, "verify.mjs"),
     `import { mkdirSync, writeFileSync } from "node:fs";
-import { renderNodeExport, NODE_RENDERER_INPUT_CONTRACT } from "./entry.mjs";
+import { renderNodeExport, NODE_RENDERER_INPUT_CONTRACT, SUPPORTED_PAGE_SCHEMA_VERSIONS, KIT_MANIFEST } from "./entry.mjs";
 
 // Legacy .um page shape (title page with a noteSummary, the pre-property
 // era) plus a modern one — both must render from the same kit.
@@ -428,6 +435,8 @@ const expect = (condition, message) => {
   console.log("[kit-verify] ok:", message);
 };
 
+expect(JSON.stringify(SUPPORTED_PAGE_SCHEMA_VERSIONS) === JSON.stringify(${JSON.stringify(supportedPageSchemaVersions)}), "page schema versions match the build source");
+expect(JSON.stringify(SUPPORTED_PAGE_SCHEMA_VERSIONS) === JSON.stringify(KIT_MANIFEST.supportedPageSchemaVersions), "entry exposes manifest page schema versions");
 expect(out.contract === "inscriptum.node-renderer/output@1", "output contract");
 expect(out.stats.pages === 2 && out.stats.skippedPages === 0, "both pages rendered");
 expect(out.stats.removedAttachments === 0, "no attachments in the fixture");
