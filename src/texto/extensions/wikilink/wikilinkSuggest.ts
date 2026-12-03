@@ -320,7 +320,7 @@ export function wikiSuggestPlugin(hooks: WikiHooks): Plugin<WikiSuggestState> {
       const request = ++pageRequest;
       void hooks.listPages(file.path).then((pages) => {
         const current = wikiSuggestKey.getState(view.state);
-        if (view.isDestroyed || request !== pageRequest || !current?.active ||
+        if (view.isDestroyed || request !== pageRequest || !current?.active || current.dismissed ||
             current.from !== state.from || current.query !== state.query) return;
         const files = [{ ...file, detail: `${file.path} · entire notebook` }, ...pages];
         const original = state.originalPath === file.path
@@ -328,7 +328,9 @@ export function wikiSuggestPlugin(hooks: WikiHooks): Plugin<WikiSuggestState> {
         pageStage = { query: state.query, from: state.from, files, selected: Math.max(0, original) };
         view.dispatch(view.state.tr);
       }).catch(() => {
-        if (request === pageRequest && !view.isDestroyed) {
+        const current = wikiSuggestKey.getState(view.state);
+        if (request === pageRequest && !view.isDestroyed && current?.active && !current.dismissed &&
+            current.from === state.from && current.query === state.query) {
           pageStage = { query: state.query, from: state.from, files: [file], selected: 0 };
           view.dispatch(view.state.tr);
         }

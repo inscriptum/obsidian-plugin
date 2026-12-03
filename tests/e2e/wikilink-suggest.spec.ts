@@ -75,6 +75,7 @@ test.describe("wiki links — the committed-mark model (round 7)", () => {
     expect(runs[1]!.attrs).toEqual({
       path: "notes/planning.um",
       text: "planning",
+      pageId: null,
     });
     await expect(page.locator(link)).toHaveText("planning");
     await expect(page.locator(link)).toHaveAttribute(
@@ -113,6 +114,7 @@ test.describe("wiki links — the committed-mark model (round 7)", () => {
     expect(runs[1]!.attrs).toEqual({
       path: "notes/planning.um",
       text: "My Plan",
+      pageId: null,
     });
     await expect(page.locator(link)).toHaveText("My Plan");
   });
@@ -358,6 +360,7 @@ test.describe("wiki links — the committed-mark model (round 7)", () => {
     expect(runs[1]!.attrs).toEqual({
       path: "notes/planning.um",
       text: "My Plan",
+      pageId: null,
     });
   });
 
@@ -407,7 +410,7 @@ test.describe("wiki links — the committed-mark model (round 7)", () => {
     ]);
   });
 
-  test("an unresolved link renders muted; Перейти does nothing; Edit still works", async ({
+  test("an unresolved link renders muted; Open delegates the target; Edit still works", async ({
     page,
   }) => {
     await mount(page, noteDoc(pWiki("ghost ", "gone", "nowhere/gone.md")));
@@ -422,7 +425,7 @@ test.describe("wiki links — the committed-mark model (round 7)", () => {
       .locator('[aria-label="Open wikilink target"]')
       .dispatchEvent("mousedown");
     await page.waitForTimeout(100);
-    expect(await page.evaluate(() => window.__e2eWiki.opens)).toEqual([]);
+    expect(await page.evaluate(() => window.__e2eWiki.opens)).toEqual(["nowhere/gone.md"]);
 
     // move the pointer away and back — a re-hover must show the menu again
     await page.locator(".ProseMirror > p").first().hover();
@@ -438,7 +441,7 @@ test.describe("wiki links — the committed-mark model (round 7)", () => {
       content: { content?: { text?: string }[] }[];
     };
     expect(doc.content[1]!.content?.[0]?.text).toBe("ghost [[nowhere/gone.md|gone]]");
-    expect(await page.evaluate(() => window.__e2eWiki.opens)).toEqual([]);
+    expect(await page.evaluate(() => window.__e2eWiki.opens)).toEqual(["nowhere/gone.md"]);
   });
 
   test("a committed link survives a remount (stored JSON round-trip)", async ({

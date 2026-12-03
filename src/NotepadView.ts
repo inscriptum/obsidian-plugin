@@ -881,18 +881,23 @@ export class NotepadView extends FileView {
 
   async openWikiPage(id: string): Promise<boolean> {
     const notepad = this.notepad;
-    const handle = this.sections.get(id);
-    if (!notepad?.note(id) || !handle || !notepad.isNoteOpenable(id)) return false;
+    if (!notepad?.note(id) || !this.sections.has(id) || !notepad.isNoteOpenable(id)) return false;
     this.cancelScrollRestore();
     for (let i = 0; this.pendingCollapses.has(id) && i < 100; i++) {
       await new Promise<void>((resolve) => window.setTimeout(resolve, 20));
     }
     if (this.pendingCollapses.has(id) || this.notepad !== notepad || !notepad.note(id)) return false;
-    await this.expandSection(id, { focus: false, autofocus: false, morph: false });
-    for (let i = 0; this.pendingExpansions.has(id) && i < 100; i++) {
-      await new Promise<void>((resolve) => window.setTimeout(resolve, 20));
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const section = this.sections.get(id);
+      if (!section || this.notepad !== notepad || !notepad.note(id)) return false;
+      await this.expandSection(id, { focus: false, autofocus: false, morph: false });
+      for (let i = 0; this.pendingExpansions.has(id) && i < 100; i++) {
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 20));
+      }
+      if (this.sections.get(id) === section) break;
     }
-    if (!handle.editor) return false;
+    const handle = this.sections.get(id);
+    if (this.notepad !== notepad || !notepad.note(id) || !handle?.editor) return false;
     handle.root.scrollIntoView({ block: "start" });
     return true;
   }

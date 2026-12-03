@@ -359,6 +359,47 @@ describe("asynchronous suggestion refresh", () => {
 });
 
 describe("the creation session over plain text", () => {
+  it("selects a notebook page and preserves it when editing the link", async () => {
+    const pages = [{ path: "notes/planning.um", name: "Page", pageId: "page-2" }];
+    const hooks: ExtensionHooks = { wiki: { ...WIKI_HOOKS.wiki!, listPages: async () => pages } };
+    const editor = makeEditor(hooks, "hello ");
+    document.body.appendChild(editor.view.dom.parentElement!);
+    editor.view.focus();
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 10)));
+    typeText(editor, "[[planning");
+    const plugin = wikiSuggestKey.get(editor.state)!;
+    const key = (name: string) => plugin.props.handleKeyDown!.call(plugin, editor.view, new KeyboardEvent("keydown", { key: name }));
+    key("Enter");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    key("ArrowDown");
+    key("Enter");
+    expect(paraJson(editor).find((run) => run.type === "wikiLink")?.attrs).toMatchObject({ pageId: "page-2" });
+    startWikiEdit(editor.view, wikiLinkRangeByPath(editor.state, "notes/planning.um")!);
+    key("Enter");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    key("Enter");
+    expect(paraJson(editor).find((run) => run.type === "wikiLink")?.attrs).toMatchObject({ pageId: "page-2" });
+    editor.destroy();
+  });
+
+  it("ignores pages arriving after the picker is dismissed", async () => {
+    let resolvePages!: (pages: WikiFile[]) => void;
+    const hooks: ExtensionHooks = { wiki: { ...WIKI_HOOKS.wiki!, listPages: () => new Promise((resolve) => { resolvePages = resolve; }) } };
+    const editor = makeEditor(hooks, "hello ");
+    document.body.appendChild(editor.view.dom.parentElement!);
+    editor.view.focus();
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 10)));
+    typeText(editor, "[[planning");
+    const plugin = wikiSuggestKey.get(editor.state)!;
+    const key = (name: string) => plugin.props.handleKeyDown!.call(plugin, editor.view, new KeyboardEvent("keydown", { key: name }));
+    key("Enter");
+    key("Escape");
+    resolvePages([{ path: "notes/planning.um", name: "Page", pageId: "page-2" }]);
+    await Promise.resolve();
+    expect(wikiSuggestKey.getState(editor.state)?.dismissed).toBe(true);
+    expect(paraJson(editor).some((run) => run.type === "wikiLink")).toBe(false);
+    editor.destroy();
+  });
   it("accepts an explicitly typed hidden path instead of a competing suggestion", () => {
     const hooks: ExtensionHooks = { wiki: {
       listFiles: () => [{ path: "notes/prefix.secret/file.md", name: ".secret/file.md" }],
