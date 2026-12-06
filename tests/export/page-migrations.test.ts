@@ -105,7 +105,8 @@ function pluginMigration(page: PageFixture) {
 /** The page as the plugin holds it after opening a container with it. */
 function pluginOpenedPage(page: PageFixture): JSONContent | undefined {
   const path = "notes/page.json";
-  const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
+  const encode = (value: unknown) =>
+    new TextEncoder().encode(JSON.stringify(value));
   const bytes = zipSync({
     "manifest.json": encode({
       format: "um",
@@ -128,7 +129,9 @@ function pluginOpenedPage(page: PageFixture): JSONContent | undefined {
 
 function opensUnderCurrentProfile(family: string, doc: JSONContent): boolean {
   try {
-    getProfileSchema(family as "title" | "plain").nodeFromJSON(doc as never).check();
+    getProfileSchema(family as "title" | "plain")
+      .nodeFromJSON(doc as never)
+      .check();
     return true;
   } catch {
     return false;
@@ -158,7 +161,9 @@ describe("page migrations contract", () => {
   it("rejects a wrong input contract before doing any work", () => {
     expect(() =>
       migratePageDocument(
-        migration(CURRENT["title-v4"], { contract: "inscriptum.page-migrations/input@9" }),
+        migration(CURRENT["title-v4"], {
+          contract: "inscriptum.page-migrations/input@9",
+        }),
       ),
     ).toThrow(/contract mismatch/i);
   });
@@ -175,43 +180,62 @@ describe("page migrations contract", () => {
   ])("treats a malformed %s field as a caller error", (_field, overrides) => {
     expect(() =>
       migratePageDocument(
-        migration(CURRENT["title-v4"], overrides as Partial<PageMigrationInput>),
+        migration(
+          CURRENT["title-v4"],
+          overrides as Partial<PageMigrationInput>,
+        ),
       ),
     ).toThrow(TypeError);
   });
 });
 
 describe("legacy pages that need a migration", () => {
-  it.each(Object.keys(LEGACY))("%s reaches the current version of its family", (name) => {
-    const page = LEGACY[name];
-    const result = successOf(page);
-    expect(result.contract).toBe(PAGE_MIGRATIONS_OUTPUT_CONTRACT);
-    expect(result).toMatchObject({
-      family: page.schema,
-      fromVersion: page.schemaVersion,
-      toVersion: page.schema === "title" ? UM_SCHEMA_VERSION_TITLE : UM_SCHEMA_VERSION_PLAIN,
-      migrated: true,
-    });
-    expect(opensUnderCurrentProfile(result.family, result.document)).toBe(true);
-  });
+  it.each(Object.keys(LEGACY))(
+    "%s reaches the current version of its family",
+    (name) => {
+      const page = LEGACY[name];
+      const result = successOf(page);
+      expect(result.contract).toBe(PAGE_MIGRATIONS_OUTPUT_CONTRACT);
+      expect(result).toMatchObject({
+        family: page.schema,
+        fromVersion: page.schemaVersion,
+        toVersion:
+          page.schema === "title"
+            ? UM_SCHEMA_VERSION_TITLE
+            : UM_SCHEMA_VERSION_PLAIN,
+        migrated: true,
+      });
+      expect(opensUnderCurrentProfile(result.family, result.document)).toBe(
+        true,
+      );
+    },
+  );
 
-  it.each(Object.keys(LEGACY))("%s comes out exactly as the plugin's own migration leaves it", (name) => {
-    const page = LEGACY[name];
-    const plugin = pluginMigration(page);
-    const result = successOf(page);
-    expect(result).toMatchObject({
-      family: plugin.family,
-      fromVersion: plugin.fromVersion,
-      toVersion: plugin.toVersion,
-      migrated: plugin.migrated,
-    });
-    expect(result.document).toEqual(plugin.document);
-  });
+  it.each(Object.keys(LEGACY))(
+    "%s comes out exactly as the plugin's own migration leaves it",
+    (name) => {
+      const page = LEGACY[name];
+      const plugin = pluginMigration(page);
+      const result = successOf(page);
+      expect(result).toMatchObject({
+        family: plugin.family,
+        fromVersion: plugin.fromVersion,
+        toVersion: plugin.toVersion,
+        migrated: plugin.migrated,
+      });
+      expect(result.document).toEqual(plugin.document);
+    },
+  );
 
-  it.each(Object.keys(LEGACY))("%s equals the page the plugin holds after opening, apart from the editor's read-time repairs", (name) => {
-    const kit = successOf(LEGACY[name]).document;
-    expect(withEditorReadTimeRepairs(kit)).toEqual(pluginOpenedPage(LEGACY[name]));
-  });
+  it.each(Object.keys(LEGACY))(
+    "%s equals the page the plugin holds after opening, apart from the editor's read-time repairs",
+    (name) => {
+      const kit = successOf(LEGACY[name]).document;
+      expect(withEditorReadTimeRepairs(kit)).toEqual(
+        pluginOpenedPage(LEGACY[name]),
+      );
+    },
+  );
 
   it.each(Object.keys(LEGACY))("%s is never modified in place", (name) => {
     const input = migration(LEGACY[name]);
@@ -234,18 +258,27 @@ describe("legacy pages that need a migration", () => {
       type: "noteProperty",
       attrs: { type: "text" },
       content: [
-        { type: "notePropertyName", content: [{ type: "text", text: "description" }] },
+        {
+          type: "notePropertyName",
+          content: [{ type: "text", text: "description" }],
+        },
         // The summary's inline content moves verbatim, marks included.
-        { type: "notePropertyValue", content: page.document.content?.[1]?.content },
+        {
+          type: "notePropertyValue",
+          content: page.document.content?.[1]?.content,
+        },
       ],
     });
     expect(content.slice(2)).toEqual(page.document.content?.slice(2));
   });
 
-  it.each([["plain-v1"], ["plain-v2"]])("%s keeps its document: plain migrations only mark the version", (name) => {
-    const page = LEGACY[name];
-    expect(successOf(page).document).toEqual(page.document);
-  });
+  it.each([["plain-v1"], ["plain-v2"]])(
+    "%s keeps its document: plain migrations only mark the version",
+    (name) => {
+      const page = LEGACY[name];
+      expect(successOf(page).document).toEqual(page.document);
+    },
+  );
 });
 
 describe("pages already at the current version", () => {
@@ -267,20 +300,23 @@ describe("pages the kit refuses", () => {
   it.each([
     ["title", UM_SCHEMA_VERSION_TITLE + 1, UM_SCHEMA_VERSION_TITLE],
     ["plain", UM_SCHEMA_VERSION_PLAIN + 1, UM_SCHEMA_VERSION_PLAIN],
-  ])("reports %s v%s as newer than this build knows", (schema, schemaVersion, supportedVersion) => {
-    const result = migratePageDocument(
-      migration(CURRENT["title-v4"], { schema, schemaVersion }),
-    );
-    expect(result).toEqual({
-      contract: PAGE_MIGRATIONS_OUTPUT_CONTRACT,
-      ok: false,
-      reason: "unsupported-version",
-      family: schema,
-      version: schemaVersion,
-      supportedVersion,
-      message: expect.stringContaining(`${schemaVersion}`),
-    });
-  });
+  ])(
+    "reports %s v%s as newer than this build knows",
+    (schema, schemaVersion, supportedVersion) => {
+      const result = migratePageDocument(
+        migration(CURRENT["title-v4"], { schema, schemaVersion }),
+      );
+      expect(result).toEqual({
+        contract: PAGE_MIGRATIONS_OUTPUT_CONTRACT,
+        ok: false,
+        reason: "unsupported-version",
+        family: schema,
+        version: schemaVersion,
+        supportedVersion,
+        message: expect.stringContaining(`${schemaVersion}`),
+      });
+    },
+  );
 
   it("reports a family this build does not know", () => {
     const result = migratePageDocument(
@@ -318,7 +354,10 @@ describe("pages the kit refuses", () => {
 
 describe("pages without schema metadata", () => {
   it("infers the family from the page order and assumes the current version", () => {
-    const cover = migration(CURRENT["title-v4"], { schema: null, schemaVersion: null });
+    const cover = migration(CURRENT["title-v4"], {
+      schema: null,
+      schemaVersion: null,
+    });
     expect(migratePageDocument(cover)).toMatchObject({
       ok: true,
       family: "title",
@@ -326,7 +365,10 @@ describe("pages without schema metadata", () => {
       toVersion: UM_SCHEMA_VERSION_TITLE,
       migrated: false,
     });
-    const regular = migration(CURRENT["plain-v3"], { schema: undefined, schemaVersion: undefined });
+    const regular = migration(CURRENT["plain-v3"], {
+      schema: undefined,
+      schemaVersion: undefined,
+    });
     const result = migratePageDocument(regular);
     expect(result).toMatchObject({
       ok: true,
@@ -341,11 +383,19 @@ describe("pages without schema metadata", () => {
     const result = migratePageDocument(
       migration(LEGACY["title-v2"], { schema: null }),
     );
-    expect(result).toMatchObject({ ok: true, family: "title", fromVersion: 2, migrated: true });
+    expect(result).toMatchObject({
+      ok: true,
+      family: "title",
+      fromVersion: 2,
+      migrated: true,
+    });
   });
 
   it("leaves a summary line on a page stamped current alone — repairing it is the editor's job on open", () => {
-    const stamped = migration(LEGACY["title-v2"], { schema: null, schemaVersion: null });
+    const stamped = migration(LEGACY["title-v2"], {
+      schema: null,
+      schemaVersion: null,
+    });
     const result = success(stamped);
     expect(result).toMatchObject({ ok: true, migrated: false });
     expect(result.document).toBe(stamped.document);
@@ -374,7 +424,10 @@ describe("what the kit leaves to the editor", () => {
     };
     const kit = successOf(cover).document;
     expect(kit).toEqual(pluginMigration(cover).document);
-    expect(kit.content?.map((node) => node.type)).toEqual(["noteTitle", "noteProperty"]);
+    expect(kit.content?.map((node) => node.type)).toEqual([
+      "noteTitle",
+      "noteProperty",
+    ]);
     expect(pluginOpenedPage(cover)?.content?.map((node) => node.type)).toEqual([
       "noteTitle",
       "noteProperty",
@@ -410,7 +463,9 @@ describe("document content stays data", () => {
       content: page.document.content?.[1]?.content,
     });
     expect(result.document.content?.[2]).toEqual(page.document.content?.[2]);
-    expect((globalThis as Record<string, unknown>).__inscriptumExecuted).toBeUndefined();
+    expect(
+      (globalThis as Record<string, unknown>).__inscriptumExecuted,
+    ).toBeUndefined();
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
 });
@@ -444,8 +499,16 @@ describe("pinned expectations", () => {
     expect(JSON.parse(readFileSync(PINS_PATH, "utf8"))).toEqual(pins);
   });
 
-  it.each(Object.keys(ALL))("the kit returns the pinned document for %s", (name) => {
-    const pins = JSON.parse(readFileSync(PINS_PATH, "utf8")) as Record<string, { document: string }>;
-    expect(documentPin(successOf(ALL[name]).document)).toBe(pins[name].document);
-  });
+  it.each(Object.keys(ALL))(
+    "the kit returns the pinned document for %s",
+    (name) => {
+      const pins = JSON.parse(readFileSync(PINS_PATH, "utf8")) as Record<
+        string,
+        { document: string }
+      >;
+      expect(documentPin(successOf(ALL[name]).document)).toBe(
+        pins[name].document,
+      );
+    },
+  );
 });

@@ -68,10 +68,14 @@ export type PageMigrationResult = PageMigrationSuccess | PageMigrationFailure;
 // outcome — the plugin refuses the whole container on them (bad-descriptor).
 function assertInput(input: PageMigrationInput): void {
   if (typeof input.order !== "number" || !Number.isFinite(input.order)) {
-    throw new TypeError("Page migration input: `order` must be a finite number.");
+    throw new TypeError(
+      "Page migration input: `order` must be a finite number.",
+    );
   }
   if (input.schema != null && typeof input.schema !== "string") {
-    throw new TypeError("Page migration input: `schema` must be a string or null.");
+    throw new TypeError(
+      "Page migration input: `schema` must be a string or null.",
+    );
   }
   if (
     input.schemaVersion != null &&
@@ -82,8 +86,14 @@ function assertInput(input: PageMigrationInput): void {
     );
   }
   const { document } = input;
-  if (typeof document !== "object" || document === null || Array.isArray(document)) {
-    throw new TypeError("Page migration input: `document` must be a JSON object.");
+  if (
+    typeof document !== "object" ||
+    document === null ||
+    Array.isArray(document)
+  ) {
+    throw new TypeError(
+      "Page migration input: `document` must be a JSON object.",
+    );
   }
 }
 
@@ -122,7 +132,11 @@ export function migratePageDocument(
         document: input.document,
       };
     }
-    const migrated = migrateNoteDoc(state.family, state.version, input.document);
+    const migrated = migrateNoteDoc(
+      state.family,
+      state.version,
+      input.document,
+    );
     if (migrated.ok) {
       return {
         contract: PAGE_MIGRATIONS_OUTPUT_CONTRACT,
