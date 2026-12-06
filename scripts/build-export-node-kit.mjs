@@ -3,17 +3,21 @@
  * build-export-node-kit.mjs — the reproducible Node renderer kit
  * (issue export-node-release).
  *
- * Assembles dist/export-node-kit/: the built renderer bundle, a pinned
- * dependency manifest (package.json + generated package-lock.json), a
- * schema artifact for the consuming CLI, a version-checking entry point,
- * a README, and MANIFEST.json with per-file SHA-256 checksums. The kit
- * never contains node_modules or a full Mermaid bundle — dependencies are
- * installed from the lockfile by the consumer (insum CI).
+ * Assembles dist/export-node-kit/: the built renderer and page-migrations
+ * bundles, a pinned dependency manifest (package.json + generated
+ * package-lock.json), a schema artifact for the consuming CLI, a
+ * version-checking entry point, a README, and MANIFEST.json with per-file
+ * SHA-256 checksums. The kit never contains node_modules or a full Mermaid
+ * bundle — dependencies are installed from the lockfile by the consumer
+ * (insum CI).
  *
  * Unless --skip-verify, the script then proves the kit in a clean
  * environment: a fresh temp directory OUTSIDE this repository, `npm ci`
  * from the kit's own lockfile, and a test export (images + Mermaid source
- * fallback + a legacy-shape page) run through the kit entry point.
+ * fallback + a legacy-shape page) run through the kit entry point. Before
+ * the dependencies exist, the page migrations already have to migrate the
+ * legacy pages of tests/fixtures/legacy-pages to the plugin's pinned
+ * results, in plain Node with code generation from strings disabled.
  *
  * Finally packs the kit into dist/inscriptum-export-node-kit-<version>.tar.gz
  * (the compressed form insum CI attaches to a release) and writes its
@@ -85,9 +89,17 @@ console.log("[kit] Building the renderer bundle…");
 run("npm", ["run", "build:export-node"]);
 const bundleDir = join(repo, "dist", "export-node");
 const bundleFiles = readdirSync(bundleDir).filter((name) => name.endsWith(".mjs"));
-if (!bundleFiles.includes("renderer.mjs")) {
-  throw new Error("dist/export-node/renderer.mjs missing after the build");
+for (const entry of ["renderer.mjs", "page-migrations.mjs"]) {
+  if (!bundleFiles.includes(entry)) {
+    throw new Error(`dist/export-node/${entry} missing after the build`);
+  }
 }
+
+// The kit's page-migration contracts come from the built bundle, so the
+// manifest cannot drift from the code the consumer runs.
+const { PAGE_MIGRATIONS_INPUT_CONTRACT, PAGE_MIGRATIONS_OUTPUT_CONTRACT } = await import(
+  `file://${join(bundleDir, "page-migrations.mjs")}`
+);
 
 // 2. Schema artifact for the consuming CLI (validates .um input outside a
 // vault). Generated headlessly from the editor schema by the built
@@ -150,7 +162,9 @@ writeFileSync(
  * here and feeds the input contract (see README.md). An unsupported
  * document rejects with an UnsupportedNodeError whose .code is
  * "unsupported-node" — match by code, not by instanceof, across this
- * boundary.
+ * boundary. migratePageDocument brings one stored page to the current
+ * version of its schema family through the plugin's own migrations; it
+ * needs no dependency and no DOM.
  */
 import { readFileSync } from "node:fs";
 // Plain fs + JSON.parse instead of a JSON import attribute: the friendly
@@ -178,6 +192,10 @@ export const NODE_RENDERER_INPUT_CONTRACT = MANIFEST.inputContract;
 export const NODE_RENDERER_OUTPUT_CONTRACT = MANIFEST.outputContract;
 export const KIT_MANIFEST = MANIFEST;
 export const SUPPORTED_PAGE_SCHEMA_VERSIONS = MANIFEST.supportedPageSchemaVersions;
+const loadPageMigrations = () => import("./page-migrations.mjs");
+export const migratePageDocument = (...args) => loadPageMigrations().then((m) => m.migratePageDocument(...args));
+export const PAGE_MIGRATIONS_INPUT_CONTRACT = MANIFEST.pageMigrations.inputContract;
+export const PAGE_MIGRATIONS_OUTPUT_CONTRACT = MANIFEST.pageMigrations.outputContract;
 `,
   );
 
@@ -228,6 +246,29 @@ MANIFEST.json also exposes supportedPageSchemaVersions: a map from each
 same map is exported by entry.mjs as SUPPORTED_PAGE_SCHEMA_VERSIONS.
 Missing metadata cannot be ordered; comparing versions does not migrate
 older documents or guarantee that every node can be rendered.
+
+## Page migrations
+
+Older pages reach the current version of their schema family through the
+plugin's own migrations, before they are validated and rendered:
+
+\`\`\`js
+import { migratePageDocument, PAGE_MIGRATIONS_INPUT_CONTRACT } from "./entry.mjs";
+
+const result = await migratePageDocument({
+  contract: PAGE_MIGRATIONS_INPUT_CONTRACT,
+  order: page.order, schema: page.schema, schemaVersion: page.schemaVersion,
+  document: pageDocumentJson,
+});
+// result.ok === true: render result.document — it is at result.toVersion.
+// result.ok === false: result.reason is "unsupported-version",
+// "unknown-family" or "migration-failed"; result.message says which.
+\`\`\`
+
+The call needs no dependency and no DOM, never modifies the input and
+never executes document content. A page already at the current version is
+returned untouched. Repairing a page the way the editor does on open, and
+validating it against schema.json, remain the caller's steps.
 
 ## Reproducibility
 
@@ -303,6 +344,10 @@ const manifest = {
   },
   schema: { schema_id: schema.schema_id, schema_hash: schema.schema_hash, plugin_version: schema.plugin_version, source: schemaSource },
   supportedPageSchemaVersions,
+  pageMigrations: {
+    inputContract: PAGE_MIGRATIONS_INPUT_CONTRACT,
+    outputContract: PAGE_MIGRATIONS_OUTPUT_CONTRACT,
+  },
   lockfilePackages: lockVersions,
   checksums: {},
 };
@@ -374,12 +419,96 @@ if (!skipVerify) {
     }
   }
   console.log(`[kit] Tarball checksums verified (${Object.keys(extractedManifest.checksums).length} files).`);
+
+  // Page migrations come first, before a single dependency exists: they are
+  // plain Node code, and the legacy pages must come out exactly as the
+  // plugin's own migration leaves them (the pins come from the plugin source).
+  const fixtureDir = join(repo, "tests", "fixtures", "legacy-pages");
+  mkdirSync(join(envDir, "legacy-pages"));
+  for (const name of readdirSync(fixtureDir)) {
+    if (name.endsWith(".json")) copyFileSync(join(fixtureDir, name), join(envDir, "legacy-pages", name));
+  }
+  writeFileSync(
+    join(envDir, "verify-migrations.mjs"),
+    `import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { migratePageDocument, PAGE_MIGRATIONS_INPUT_CONTRACT, PAGE_MIGRATIONS_OUTPUT_CONTRACT, KIT_MANIFEST } from "./entry.mjs";
+
+const expect = (condition, message) => {
+  if (!condition) {
+    console.error("[kit-verify] FAIL:", message);
+    process.exit(1);
+  }
+  console.log("[kit-verify] ok:", message);
+};
+const migrate = (page) =>
+  migratePageDocument({
+    contract: PAGE_MIGRATIONS_INPUT_CONTRACT,
+    order: page.order,
+    schema: page.schema,
+    schemaVersion: page.schemaVersion,
+    document: page.document,
+  });
+
+// Code generation from strings is disabled in this process (node flag), so
+// a migration that evaluated anything from the document would throw here.
+const payload = "globalThis.__inscriptumExecuted = true;";
+const hostile = await migrate({
+  order: 0,
+  schema: "title",
+  schemaVersion: 2,
+  document: {
+    type: "noteDoc",
+    content: [
+      { type: "noteTitle", content: [{ type: "text", text: "Cover" }] },
+      { type: "noteSummary", content: [{ type: "text", text: payload }] },
+      { type: "paragraph" },
+    ],
+  },
+});
+expect(hostile.ok === true && hostile.migrated === true, "legacy cover migrates");
+expect(hostile.document.content[1].content[1].content[0].text === payload, "summary text is carried as data, verbatim");
+expect(globalThis.__inscriptumExecuted === undefined, "no document text was executed");
+expect(typeof globalThis.window === "undefined", "page migrations need no DOM");
+
+const canonical = (value) =>
+  Array.isArray(value)
+    ? "[" + value.map(canonical).join(",") + "]"
+    : value !== null && typeof value === "object"
+      ? "{" + Object.keys(value).sort().map((key) => JSON.stringify(key) + ":" + canonical(value[key])).join(",") + "}"
+      : JSON.stringify(value);
+const pin = (document) => "sha256:" + createHash("sha256").update(canonical(document)).digest("hex");
+const pins = JSON.parse(readFileSync("legacy-pages/expected.json", "utf8"));
+for (const [name, expected] of Object.entries(pins)) {
+  const page = JSON.parse(readFileSync("legacy-pages/" + name + ".json", "utf8"));
+  const result = await migrate(page);
+  expect(
+    result.contract === PAGE_MIGRATIONS_OUTPUT_CONTRACT && result.ok === true &&
+      result.family === expected.family && result.fromVersion === expected.fromVersion &&
+      result.toVersion === expected.toVersion && result.migrated === expected.migrated,
+    name + ": " + expected.family + " " + expected.fromVersion + " -> " + expected.toVersion +
+      (expected.migrated ? " (migrated)" : " (kept)"),
+  );
+  expect(pin(result.document) === expected.document, name + ": document equals the plugin's migration");
+  if (!expected.migrated) expect(result.document === page.document, name + ": current page returned untouched");
+}
+
+const supportedTitle = KIT_MANIFEST.supportedPageSchemaVersions.title;
+const newer = await migrate({ order: 0, schema: "title", schemaVersion: supportedTitle + 1, document: hostile.document });
+expect(newer.ok === false && newer.reason === "unsupported-version" && newer.supportedVersion === supportedTitle, "a newer page version is refused");
+const unknown = await migrate({ order: 1, schema: "mindmap", schemaVersion: 1, document: hostile.document });
+expect(unknown.ok === false && unknown.reason === "unknown-family", "an unknown page family is refused");
+console.log("[kit-verify] MIGRATIONS PASS");
+`,
+  );
+  run("node", ["--disallow-code-generation-from-strings", "verify-migrations.mjs"], { cwd: envDir });
+
   run("npm", ["ci", "--ignore-scripts", "--no-audit", "--no-fund"], { cwd: envDir });
 
   writeFileSync(
     join(envDir, "verify.mjs"),
-    `import { mkdirSync, writeFileSync } from "node:fs";
-import { renderNodeExport, NODE_RENDERER_INPUT_CONTRACT, SUPPORTED_PAGE_SCHEMA_VERSIONS, KIT_MANIFEST } from "./entry.mjs";
+    `import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { renderNodeExport, NODE_RENDERER_INPUT_CONTRACT, SUPPORTED_PAGE_SCHEMA_VERSIONS, KIT_MANIFEST, migratePageDocument, PAGE_MIGRATIONS_INPUT_CONTRACT } from "./entry.mjs";
 
 // Legacy .um page shape (title page with a noteSummary, the pre-property
 // era) plus a modern one — both must render from the same kit.
@@ -452,6 +581,30 @@ expect(out.html.includes("<table"), "tables render");
 const imageFile = out.files.find((file) => file.name === "images/pic.png");
 expect(imageFile != null && Buffer.from(imageFile.data, "base64").equals(png), "image bytes round-trip");
 expect(out.files.some((file) => file.name === "note.css"), "stylesheet ships");
+
+// The legacy cover as the CLI handles it: migrated by the kit first, then
+// rendered. The summary line became the description property and feeds the
+// page's meta description.
+const titleV2 = JSON.parse(readFileSync("legacy-pages/title-v2.json", "utf8"));
+const cover = await migratePageDocument({
+  contract: PAGE_MIGRATIONS_INPUT_CONTRACT,
+  order: titleV2.order,
+  schema: titleV2.schema,
+  schemaVersion: titleV2.schemaVersion,
+  document: titleV2.document,
+});
+expect(cover.ok === true && cover.toVersion === SUPPORTED_PAGE_SCHEMA_VERSIONS.title, "legacy cover migrated to the current title version");
+const coverOut = await renderNodeExport({
+  contract: NODE_RENDERER_INPUT_CONTRACT,
+  title: "Inscriptum — Project Brief",
+  created: "2026-11-30T00:00:00.000Z",
+  modified: "2026-11-30T00:00:00.000Z",
+  pages: [{ order: 0, title: "Inscriptum — Project Brief", document: cover.document }],
+  images: [{ id: "images/editor-preview.png", data: png.toString("base64") }],
+});
+expect(coverOut.stats.pages === 1 && coverOut.warnings.length === 0, "migrated cover renders without warnings: " + JSON.stringify(coverOut.warnings));
+expect(coverOut.html.includes('<meta name="description" content="A small local-first workspace for personal knowledge.">'), "migrated summary is the page's meta description");
+expect(coverOut.html.includes('src="images/editor-preview.png"'), "image inside a table cell is referenced");
 
 mkdirSync("verify-output/images", { recursive: true });
 for (const file of out.files) {

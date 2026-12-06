@@ -1,0 +1,17 @@
+{
+  "order": 0,
+  "schema": "title",
+  "schemaVersion": 4,
+  "document": {
+    "type": "noteDoc",
+    "content": [
+      {"type":"noteTitle","content":[{"type":"text","text":"Inscriptum — Project Brief"}],"attrs":{"id":"k000000000"}},
+      {"type":"noteProperty","attrs":{"id":"k000000001","type":"text"},"content":[{"type":"notePropertyName","attrs":{"id":"k000000002"},"content":[{"type":"text","text":"description"}]},{"type":"notePropertyValue","attrs":{"id":"k000000003"},"content":[{"type":"text","text":"A small local-first workspace for personal knowledge."}]}]},
+      {"type":"noteProperty","attrs":{"id":"k000000004","type":"list"},"content":[{"type":"notePropertyName","attrs":{"id":"k000000005"},"content":[{"type":"text","text":"tags"}]},{"type":"notePropertyValue","attrs":{"id":"k000000006"},"content":[{"type":"text","text":"editor"}]},{"type":"notePropertyValue","attrs":{"id":"k000000007"},"content":[{"type":"text","text":"local-first"}]}]},
+      {"type":"heading","content":[{"type":"text","text":"Overview"}],"attrs":{"align":null,"level":2,"id":"k000000008"}},
+      {"type":"paragraph","content":[{"type":"text","text":"Inscriptum is a lightweight workspace for "},{"type":"text","marks":[{"type":"comment","attrs":{"id":"01KB6Q3V9M2X7R4T8W1Y0Z3B5"}}],"text":"collecting ideas"},{"type":"text","text":"."}],"attrs":{"align":"center","id":"k000000009"}},
+      {"type":"table","attrs":{"borders":null,"id":"k00000000a"},"content":[{"type":"tableRow","content":[{"type":"tableHeader","content":[{"type":"paragraph","content":[{"type":"text","text":"Milestone"}]}]},{"type":"tableHeader","content":[{"type":"paragraph","content":[{"type":"text","text":"Preview"}]}]}]},{"type":"tableRow","content":[{"type":"tableCell","content":[{"type":"paragraph","content":[{"type":"text","text":"Editor prototype"}]}]},{"type":"tableCell","content":[{"type":"paragraph"},{"type":"image","attrs":{"key":"01KB6Q3V9M2X7R4T8W1Y0Z2A4","state":{"text":"","subtext":"","src":""},"align":"left","width":null,"data":{"id":"images/editor-preview.png","filename":"editor-preview","size":"20480"}}},{"type":"paragraph"}]}]}]},
+      {"type":"paragraph","attrs":{"align":null,"id":"k00000000b"}}
+    ]
+  }
+}

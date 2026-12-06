@@ -23,6 +23,7 @@ export default defineConfig({
       entry: {
         renderer: "src/export/adapters/nodeRenderer.ts",
         "schema-artifact": "src/export/adapters/schemaArtifactEntry.ts",
+        "page-migrations": "src/export/adapters/nodePageMigrations.ts",
       },
       formats: ["es"],
       fileName: (_format, entryName) => `${entryName}.mjs`,
