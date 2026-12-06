@@ -12,6 +12,10 @@ render `.um` documents to the site HTML without an Obsidian installation.
   `src/export/adapters/nodeRenderer.ts`; Mermaid is **not** bundled
   (rendering happens in the reader's browser from the pinned CDN with a
   readable-source fallback).
+- `page-migrations.mjs` — the plugin's page migrations, built from
+  `src/export/adapters/nodePageMigrations.ts` over
+  `src/storage/um/umSchemas.ts`: brings a stored page of an older schema
+  version to the current one. Plain JSON→JSON code — no dependency, no DOM.
 - `package.json` + `package-lock.json` — exactly two runtime dependencies,
   pinned exact and mirrored from the repo's own devDependencies (jsdom,
   dompurify). The kit lockfile is DERIVED from the repository's own
@@ -37,8 +41,8 @@ render `.um` documents to the site HTML without an Obsidian installation.
   `plain: 3`). It is derived from the editor's storage constants, not from
   `schema.json`'s unrelated artifact-format `schema_version`. The same map
   is exported by `entry.mjs` as `SUPPORTED_PAGE_SCHEMA_VERSIONS`.
-  Missing page metadata cannot be ordered; this map does not perform
-  migrations or prove that every document can be rendered.
+  Missing page metadata cannot be ordered by a version comparison alone;
+  the page migrations below resolve such a page the way the plugin does.
 - `README.md` — the consumer-facing usage notes.
 
 `node_modules` is never part of the kit or the tarball.
@@ -65,13 +69,19 @@ its `sha256` file. Attach the tarball and the checksum to the insum release
 
 After packing, the script verifies the PACKED TARBALL end-to-end in a
 clean environment: a fresh temp directory outside the repository, extract
-the tarball, recompute every MANIFEST checksum from the extracted files,
-`npm ci` strictly from the kit lockfile, then a real export through
-`entry.mjs` — a legacy `.um` page shape (noteSummary-era title page), a
-modern one, tables, navigation, an image round-trip, and the Mermaid
-source + pinned CDN + SRI assertions. What ships is what gets tested.
-Any failure exits non-zero. `--skip-verify` exists for CI that runs the
-verification as a separate pipeline step.
+the tarball, recompute every MANIFEST checksum from the extracted files.
+The page migrations run next, before a single dependency is installed, in
+plain Node with code generation from strings disabled: every page of
+`tests/fixtures/legacy-pages` must come out as the plugin's own migration
+leaves it (pinned in `expected.json`), document text must pass through as
+data, and newer or unknown versions must be refused. Then `npm ci` strictly
+from the kit lockfile and a real export through `entry.mjs` — a legacy
+`.um` page shape (noteSummary-era title page), a modern one, tables,
+navigation, an image round-trip, the Mermaid source + pinned CDN + SRI
+assertions, and the migrated legacy cover rendered from the kit's own
+output. What ships is what gets tested. Any failure exits non-zero.
+`--skip-verify` exists for CI that runs the verification as a separate
+pipeline step.
 
 ## Consuming (insum CLI, html-export-command)
 
@@ -112,6 +122,50 @@ is removed; some SVG artwork may consequently render differently.
 The render is SERIAL ONLY (it installs jsdom browser globals for its
 duration) — one export at a time per process.
 
+## Page migrations
+
+A page stored at an older schema version reaches the current one through
+the plugin's own migrations (`src/storage/um/umSchemas.ts`), so nothing
+about them is duplicated in insum. `migratePageDocument` takes one page's
+manifest fields and document and returns the page to render:
+
+```js
+import { migratePageDocument, PAGE_MIGRATIONS_INPUT_CONTRACT } from "./entry.mjs";
+
+const page = await migratePageDocument({
+  contract: PAGE_MIGRATIONS_INPUT_CONTRACT,
+  order: note.order,               // the manifest descriptor fields
+  schema: note.schema,             // null when the container predates them
+  schemaVersion: note.schemaVersion,
+  document: noteDocJson,
+});
+```
+
+The result carries `inscriptum.page-migrations/output@1`
+(`PAGE_MIGRATIONS_OUTPUT_CONTRACT`):
+
+- `ok: true` — render `page.document`: it is at `page.toVersion`, the
+  current version of `page.family` in this build. `page.migrated` is false
+  when the page was already current; its document is then the input object,
+  untouched. A page without schema metadata gets its family from `order`
+  and is treated as current, as the plugin does on load.
+- `ok: false` — the page was not changed. `reason` is
+  `unsupported-version` (a known family above `supportedVersion`: the
+  reader needs a newer insum and kit), `unknown-family` (a family this
+  build does not know) or `migration-failed` (the chain failed on an older
+  page). `message` names the family and the versions.
+
+Order per page: migrate, validate the returned document against
+`schema.json`, render. The migrations neither replace that validation nor
+repeat the repairs the editor applies when it opens a page — a document
+that is still defective at its current version is reported by validation,
+not repaired. Malformed `order`, `schema`, `schemaVersion` or `document`
+values throw a `TypeError`: the plugin refuses such a container outright.
+
+The migrations load no dependency and need no DOM — they work before
+`npm ci` — and never execute document content: the document is transformed
+as JSON and returned with its text verbatim.
+
 ## Reproducibility
 
 - Source: pin the git revision; `MANIFEST.json.sourceRevision` records it.
@@ -129,4 +183,8 @@ duration) — one export at a time per process.
   (`inscriptum.node-renderer/input@1`); a renderer only accepts documents
   valid against its bundled `schema.json` — a future editor schema change
   requires a new kit build, and the schema hash in the manifest is the
-  coordination point.
+  coordination point. The page-migrations contracts are versioned the same
+  way (`inscriptum.page-migrations/input@1` and `output@1`, recorded in
+  `MANIFEST.json` under `pageMigrations`), and the migrations, the schema
+  and `supportedPageSchemaVersions` always come from one plugin revision —
+  the one the kit was built from.

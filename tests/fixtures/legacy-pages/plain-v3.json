@@ -1,0 +1,73 @@
+{
+  "order": 1,
+  "schema": "plain",
+  "schemaVersion": 3,
+  "document": {
+    "type": "noteDoc",
+    "content": [
+      {
+        "type": "heading",
+        "content": [{ "type": "text", "text": "Inscriptum — Project Brief" }],
+        "attrs": { "align": null, "level": 1, "id": "k00000000c" }
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          { "type": "text", "text": "The editor is built around " },
+          {
+            "type": "text",
+            "marks": [
+              {
+                "type": "comment",
+                "attrs": { "id": "01KB6Q3V9M2X7R4T8W1Y0Z4C6" }
+              }
+            ],
+            "text": "a structured document model"
+          },
+          { "type": "text", "text": "." }
+        ],
+        "attrs": { "align": "right", "id": "k00000000d" }
+      },
+      {
+        "type": "hljsCodeBlock",
+        "attrs": { "id": "k00000000e" },
+        "content": [
+          { "type": "hljsCodeBlockRow", "attrs": { "class": "l" } },
+          {
+            "type": "hljsCodeBlockRow",
+            "attrs": { "class": "l" },
+            "content": [
+              { "type": "text", "text": "The editor is built around " },
+              {
+                "type": "text",
+                "marks": [
+                  {
+                    "type": "hljsMark",
+                    "attrs": { "class": "hljs-selector-tag" }
+                  }
+                ],
+                "text": "a"
+              },
+              {
+                "type": "text",
+                "text": " structured document model and uses ProseMirror for rich "
+              },
+              {
+                "type": "text",
+                "marks": [
+                  {
+                    "type": "hljsMark",
+                    "attrs": { "class": "hljs-selector-tag" }
+                  }
+                ],
+                "text": "text"
+              },
+              { "type": "text", "text": " editing." }
+            ]
+          }
+        ]
+      },
+      { "type": "paragraph", "attrs": { "align": null, "id": "k00000000f" } }
+    ]
+  }
+}

@@ -8,4 +8,6 @@ The image adapter maps each source identifier to a stable filename or `null`; it
 
 After building, run `node tests/export/core-node.mjs` and `node tests/export/core-browser.mjs`. The latter starts a loopback server and launches Chromium. Existing export fixtures and the notepad tests compare portable HTML with current plugin output.
 
+`migratePageDocument` in `adapters/nodePageMigrations.ts` runs the plugin's schema-version migrations (`src/storage/um/umSchemas.ts`) for a host that reads `.um` pages outside Obsidian, so an older page is current before it is validated and rendered. It is plain JSON code with no DOM to initialize and never executes document content. `tests/export/page-migrations.test.ts` compares it with the plugin on the pages in `tests/fixtures/legacy-pages`; `docs/export-node-kit.md` has the contract.
+
 Run `node tests/export/mermaid-browser.mjs` after building to check Mermaid loading, desktop/mobile viewports, network failure, disabled JavaScript and CSP.
