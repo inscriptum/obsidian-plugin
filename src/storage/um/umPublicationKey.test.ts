@@ -4,16 +4,21 @@ import { UmNotepad } from "./umNotepad";
 import { prepareUmPublicationKey } from "./umVault";
 
 function fixture() {
-  let stored = new ArrayBuffer(0);
-  const writeBinary = vi.fn(async (_path: string, data: ArrayBuffer) => { stored = data; });
+  const files = new Map<string, ArrayBuffer>();
+  const writeBinary = vi.fn(async (path: string, data: ArrayBuffer) => { files.set(path, data); });
   const vault = {
     adapter: {
-      stat: vi.fn(async () => ({ size: stored.byteLength, mtime: 1 })),
+      stat: vi.fn(async (path: string) => ({ size: files.get(path)?.byteLength ?? 0, mtime: 1 })),
       writeBinary,
-      rename: vi.fn(async () => {}),
+      rename: vi.fn(async (from: string, to: string) => {
+        const data = files.get(from);
+        if (!data) throw new Error("missing temporary file");
+        files.set(to, data);
+        files.delete(from);
+      }),
     },
   } as unknown as Vault;
-  return { vault, writeBinary, file: { path: "test.um", name: "test.um" } as TFile, bytes: () => new Uint8Array(stored) };
+  return { vault, writeBinary, file: { path: "test.um", name: "test.um" } as TFile, bytes: () => new Uint8Array(files.get("test.um") ?? new ArrayBuffer(0)) };
 }
 
 describe("document publication key", () => {
