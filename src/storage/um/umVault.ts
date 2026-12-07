@@ -1,7 +1,7 @@
 import type { TFile, Vault } from "obsidian";
 import { logDiagEvent, logNoteWrite } from "../noteStorage";
 import type { AdapterWithFullPath } from "../noteStorage";
-import { UmNotepad } from "./umNotepad";
+import { generateDocumentKey, UmNotepad } from "./umNotepad";
 import { UM_MAX_FILE_BYTES, UmError } from "./umTypes";
 
 /**
@@ -91,6 +91,21 @@ export async function writeUmFile(
       durationMs: Date.now() - started,
     });
   }
+}
+
+/** Ensure the publication secret is valid and persisted before sending it. */
+export async function prepareUmPublicationKey(
+  file: TFile,
+  vault: Vault,
+  notepad: UmNotepad,
+): Promise<string> {
+  const manifest = notepad.data.manifest;
+  if (!Object.hasOwn(manifest, "key")) manifest.key = generateDocumentKey();
+  if (typeof manifest.key !== "string" || !/^[0-9a-f]{64}$/.test(manifest.key)) {
+    throw new Error("Invalid document publication key");
+  }
+  await writeUmFile(file, vault, notepad, "publication-key");
+  return manifest.key;
 }
 
 /** Fingerprint of the file's last known on-disk state: the notepad's own
