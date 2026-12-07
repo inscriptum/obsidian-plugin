@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Table column widths remain stable when editing rows added by external tools, including when cells have no explicit width.
+
 ### Added
 
 - New notepads carry a private document key for future publication, and existing notepads can acquire one when publication is prepared.

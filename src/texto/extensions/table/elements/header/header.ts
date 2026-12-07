@@ -27,7 +27,6 @@ export const TableHeader = Node.create<TableHeaderOptions>({
   content: "(block | image)+",
 
   addAttributes() {
-    const initWidth = this.options.initWidth;
     return {
       colspan: {
         default: 1,
@@ -36,20 +35,14 @@ export const TableHeader = Node.create<TableHeaderOptions>({
         default: 1,
       },
       colwidth: {
-        default: [initWidth],
+        default: null,
         parseHTML: (element: HTMLElement) => {
-          const colwidth = element.dataset["colwidth"];
-          return colwidth ? [parseInt(colwidth)] : [initWidth];
+          const value = element.dataset["colwidth"];
+          if (!value || !/^\d+(,\d+)*$/.test(value)) return null;
+          return value.split(",").map(Number);
         },
-        renderHTML: (attributes: {
-          colwidth: number[];
-          dataColor: string | null;
-          backgroundColor: string | null;
-        }) => ({
-          ["data-colwidth"]: attributes?.colwidth
-            ? attributes.colwidth
-            : [initWidth],
-        }),
+        renderHTML: (attributes: { colwidth: number[] | null }) =>
+          attributes.colwidth ? { "data-colwidth": attributes.colwidth.join(",") } : {},
       },
       dataColor: {
         default: null,

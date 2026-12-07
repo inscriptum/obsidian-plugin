@@ -15,6 +15,7 @@ import { cellClipboardPlugin } from "./helpers/cellClipboard";
 import { cellTrailingParagraphPlugin } from "./helpers/cellTrailingParagraph";
 import { createColGroup } from "./helpers/createColGroup";
 import { handleCellSelection } from "./helpers/handleCellSelection";
+import { normalizeColumnWidths } from "./helpers/normalizeColumnWidths";
 import { TableView } from "./tableView";
 import { AnyObject } from "src/texto/core/@types/AnyConfig";
 
@@ -171,6 +172,7 @@ export const Table = Node.create<TableOptions, AnyObject>({
             } as unknown as Parameters<typeof columnResizing>[0]),
           ]
         : []),
+      normalizeColumnWidths(),
       tableEditing({
         allowTableNodeSelection: this.options.allowTableNodeSelection,
       }),
