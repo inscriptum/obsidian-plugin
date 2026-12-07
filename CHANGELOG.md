@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Table column widths remain stable when editing rows added by external tools, including when cells have no explicit width.
+
 ### Added
 
 - The Node export kit upgrades older notepad pages to the current format with the plugin's own migrations, so notebooks saved by earlier versions can be exported by insum.

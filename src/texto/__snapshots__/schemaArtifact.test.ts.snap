@@ -708,9 +708,7 @@ exports[`buildSchemaArtifact > matches the pinned snapshot 1`] = `
           "default": 1,
         },
         "colwidth": {
-          "default": [
-            50,
-          ],
+          "default": null,
         },
         "dataColor": {
           "default": null,
@@ -728,9 +726,7 @@ exports[`buildSchemaArtifact > matches the pinned snapshot 1`] = `
           "backgroundColor": null,
           "borders": null,
           "colspan": 1,
-          "colwidth": [
-            50,
-          ],
+          "colwidth": null,
           "dataColor": null,
           "id": null,
           "rowspan": 1,
@@ -764,9 +760,7 @@ exports[`buildSchemaArtifact > matches the pinned snapshot 1`] = `
           "default": 1,
         },
         "colwidth": {
-          "default": [
-            50,
-          ],
+          "default": null,
         },
         "dataColor": {
           "default": null,
@@ -784,9 +778,7 @@ exports[`buildSchemaArtifact > matches the pinned snapshot 1`] = `
           "backgroundColor": null,
           "borders": null,
           "colspan": 1,
-          "colwidth": [
-            50,
-          ],
+          "colwidth": null,
           "dataColor": null,
           "id": null,
           "rowspan": 1,
@@ -941,7 +933,7 @@ exports[`buildSchemaArtifact > matches the pinned snapshot 1`] = `
     },
   },
   "plugin_version": "0.0.0-test",
-  "schema_hash": "sha256:e5c86e46af8872c28ea8252e536f1a5e82cbfaa596ddd89e1bf9bbad0f067641",
+  "schema_hash": "sha256:4c88a03215bf34ad87f50d895eacd1b808c022c9534f4ec77aa101cc0f98a787",
   "schema_hash_scope": "sha256 of the RFC 8785 canonical JSON of this artifact, excluding the schema_hash and plugin_version fields (plugin_version changes every release and must not destabilize the schema fingerprint)",
   "schema_id": "inscriptum",
   "schema_version": 1,
