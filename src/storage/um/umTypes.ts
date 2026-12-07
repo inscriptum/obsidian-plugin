@@ -95,6 +95,7 @@ export interface UmManifest {
   type: string;
   notes: UmNoteDescriptor[];
   assets?: UmAssetDescriptor[];
+  key?: unknown;
   [key: string]: unknown;
 }
 

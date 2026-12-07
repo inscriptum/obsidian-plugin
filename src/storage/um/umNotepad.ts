@@ -186,6 +186,7 @@ export class UmNotepad {
         format: "um",
         version: 1,
         type: "notepad",
+        key: generateDocumentKey(),
         notes: [],
       },
       notes: new Map(),
@@ -727,3 +728,10 @@ function inlineText(node: JSONContent): string {
 
 // Re-export for callers that only import this module.
 export { UmError };
+
+/** Generate a publication secret using the platform cryptographic RNG. */
+export function generateDocumentKey(): string {
+  const bytes = new Uint8Array(32);
+  window.crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}

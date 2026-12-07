@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- New notepads carry a private document key for future publication, and existing notepads can acquire one when publication is prepared.
 - The Node export kit upgrades older notepad pages to the current format with the plugin's own migrations, so notebooks saved by earlier versions can be exported by insum.
 
 ## [0.20.0] - 2026-12-03
