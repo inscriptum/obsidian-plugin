@@ -5,14 +5,15 @@ import { prepareUmPublicationKey } from "./umVault";
 
 function fixture() {
   let stored = new ArrayBuffer(0);
+  const writeBinary = vi.fn(async (_path: string, data: ArrayBuffer) => { stored = data; });
   const vault = {
     adapter: {
       stat: vi.fn(async () => ({ size: stored.byteLength, mtime: 1 })),
-      writeBinary: vi.fn(async (_path: string, data: ArrayBuffer) => { stored = data; }),
+      writeBinary,
       rename: vi.fn(async () => {}),
     },
   } as unknown as Vault;
-  return { vault, file: { path: "test.um", name: "test.um" } as TFile, bytes: () => new Uint8Array(stored) };
+  return { vault, writeBinary, file: { path: "test.um", name: "test.um" } as TFile, bytes: () => new Uint8Array(stored) };
 }
 
 describe("document publication key", () => {
@@ -39,7 +40,7 @@ describe("document publication key", () => {
     const note = UmNotepad.empty();
     delete note.data.manifest.key;
     const f = fixture();
-    vi.mocked(f.vault.adapter.writeBinary).mockRejectedValueOnce(new Error("write failed"));
+    f.writeBinary.mockRejectedValueOnce(new Error("write failed"));
     await expect(prepareUmPublicationKey(f.file, f.vault, note)).rejects.toThrow("write failed");
     const key = note.data.manifest.key;
     expect(await prepareUmPublicationKey(f.file, f.vault, note)).toBe(key);
@@ -51,7 +52,7 @@ describe("document publication key", () => {
     note.data.manifest.key = "secret-invalid";
     const f = fixture();
     await expect(prepareUmPublicationKey(f.file, f.vault, note)).rejects.toThrow("Invalid document publication key");
-    expect(f.vault.adapter.writeBinary).not.toHaveBeenCalled();
+    expect(f.writeBinary).not.toHaveBeenCalled();
     expect(note.data.manifest.key).toBe("secret-invalid");
   });
 });
