@@ -45,7 +45,7 @@ function property(
 
 function v3Doc(properties: JSONContent[]): JSONContent {
   return {
-    type: "noteDoc",
+    type: "titleDoc",
     content: [
       { type: "noteTitle", content: [{ type: "text", text: "Cover" }] },
       ...properties,
@@ -153,7 +153,7 @@ describe("propertyInsertPos", () => {
 
   it("refuses documents without a leading title node", () => {
     const doc = schema.nodeFromJSON({
-      type: "noteDoc",
+      type: "titleDoc",
       content: [{ type: "paragraph" }],
     });
     expect(propertyInsertPos(doc)).toBeNull();
@@ -428,7 +428,7 @@ describe("acceptSuggestion (preset uniqueness)", () => {
   it("rejects accepting a preset that another row already carries", () => {
     // The new (empty-named) row plus an existing tags row.
     const json = {
-      type: "noteDoc",
+      type: "titleDoc",
       content: [
         { type: "noteTitle", content: [{ type: "text", text: "Cover" }] },
         property("tags", ["one"], "list"),
@@ -507,7 +507,7 @@ describe("sanitizePropertyValues (storage boundary)", () => {
   });
 
   const doc = (props: JSONContent[]): JSONContent => ({
-    type: "noteDoc",
+    type: "titleDoc",
     content: [
       { type: "noteTitle", content: [{ type: "text", text: "Cover" }] },
       ...props,
@@ -554,7 +554,7 @@ describe("sanitizePropertyValues (tag validity at the storage boundary)", () => 
   });
 
   const doc = (props: JSONContent[]): JSONContent => ({
-    type: "noteDoc",
+    type: "titleDoc",
     content: [
       { type: "noteTitle", content: [{ type: "text", text: "Cover" }] },
       ...props,
@@ -604,7 +604,7 @@ describe("moveProperty (the grip drag)", () => {
   });
 
   const doc3 = () => ({
-    type: "noteDoc" as const,
+    type: "titleDoc" as const,
     content: [
       { type: "noteTitle", content: [{ type: "text", text: "Cover" }] },
       prop("alpha", [{ type: "text", text: "1" }]),

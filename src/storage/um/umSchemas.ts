@@ -59,9 +59,9 @@ export function interpretSchema(
   descriptor: Pick<UmNoteDescriptor, "schema" | "schemaVersion" | "order">,
 ): UmSchemaState {
   // Absent fields are legacy (written before schemas existed): infer.
-  const family = descriptor.schema ?? inferSchemaFields(descriptor.order).schema;
-  const version =
-    descriptor.schemaVersion ?? currentSchemaVersion(family) ?? 1;
+  const family =
+    descriptor.schema ?? inferSchemaFields(descriptor.order).schema;
+  const version = descriptor.schemaVersion ?? currentSchemaVersion(family) ?? 1;
 
   const current = currentSchemaVersion(family);
   if (current == null) {
@@ -105,6 +105,11 @@ registerMigration(UM_SCHEMA_TITLE, 2, (doc) => titleDocSummaryToProperty(doc));
 // "unsupported" (8.6.2) instead of failing to parse the unknown mark.
 registerMigration(UM_SCHEMA_TITLE, 3, (doc) => doc);
 registerMigration(UM_SCHEMA_PLAIN, 2, (doc) => doc);
+// v4 → v5 (title) and v3 → v4 (plain): dedicated root nodes. Root
+// conversion itself is applied by UmNotepad after version migrations;
+// these identity steps let older descriptors advance through the chain.
+registerMigration(UM_SCHEMA_TITLE, 4, (doc) => doc);
+registerMigration(UM_SCHEMA_PLAIN, 3, (doc) => doc);
 
 /** The name of the property the legacy summary line migrates into (9.1).
  *  The website export reads the meta description from it. */
@@ -180,8 +185,12 @@ export function runMigrationChain(
   doc: JSONContent,
   toVersion: number,
 ): UmMigrationResult {
-  let result = doc;
+  // Migrations are allowed to mutate their argument. Isolate them from the
+  // stored original so a step that mutates and then throws cannot corrupt
+  // the fallback document that must be preserved verbatim.
+  let result: JSONContent;
   try {
+    result = JSON.parse(JSON.stringify(doc)) as JSONContent;
     for (const step of steps) {
       result = step(result);
     }

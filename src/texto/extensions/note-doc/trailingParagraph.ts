@@ -60,10 +60,13 @@ export function trailingParagraphPlugin(): Plugin {
 }
 
 /** Append an empty paragraph when the note does not end with one (JSON
- *  level, used on read — see parseNoteDoc). Non-noteDoc input and documents
+ *  level, used on read — see parseNoteDoc). Other input and documents
  *  already ending with a paragraph are returned untouched. */
 export function ensureTrailingParagraphJSON(doc: JSONContent): JSONContent {
-  if (doc?.type !== "noteDoc" || !Array.isArray(doc.content)) return doc;
+  if (
+    !["noteDoc", "titleDoc", "plainDoc"].includes(doc?.type ?? "") ||
+    !Array.isArray(doc.content)
+  ) return doc;
   const content = doc.content;
   const last = content[content.length - 1];
   if (last != null && last.type !== "paragraph") {

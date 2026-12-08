@@ -40,8 +40,8 @@ export interface PageMigrationSuccess {
   /** Version of the returned document: the family's current version in
    *  this build. */
   toVersion: number;
-  /** False when the page was already current: `document` is then the
-   *  input object itself, untouched. */
+  /** False when the page was already current and already used its
+   *  profile root: `document` is then the input object itself, untouched. */
   migrated: boolean;
   document: JSONContent;
 }
@@ -52,7 +52,11 @@ export interface PageMigrationFailure {
   /** `unsupported-version`: a known family above the version this build
    *  knows. `unknown-family`: a family this build does not know.
    *  `migration-failed`: an older page whose chain failed, left as it was. */
-  reason: "unsupported-version" | "unknown-family" | "migration-failed";
+  reason:
+    | "unsupported-version"
+    | "unknown-family"
+    | "migration-failed"
+    | "invalid-document";
   family: string | null;
   /** Version the page carried; null when it carried none. */
   version: number | null;
@@ -121,7 +125,31 @@ export function migratePageDocument(
 
   if (state.kind === "openable") {
     const toVersion = supportedVersion ?? state.version;
+    const expectedRoot = state.family === "title" ? "titleDoc" : "plainDoc";
+    const isLegacyRoot = input.document.type === "noteDoc";
+    if (input.document.type !== expectedRoot && !isLegacyRoot) {
+      return {
+        contract: PAGE_MIGRATIONS_OUTPUT_CONTRACT,
+        ok: false,
+        reason: "invalid-document",
+        family: state.family,
+        version: state.version,
+        supportedVersion: toVersion,
+        message: `Page schema "${state.family}" requires root "${expectedRoot}" or legacy root "noteDoc"; found "${String(input.document.type ?? "<missing>")}".`,
+      };
+    }
     if (state.version >= toVersion) {
+      if (isLegacyRoot) {
+        return {
+          contract: PAGE_MIGRATIONS_OUTPUT_CONTRACT,
+          ok: true,
+          family: state.family,
+          fromVersion: state.version,
+          toVersion,
+          migrated: true,
+          document: { ...input.document, type: expectedRoot },
+        };
+      }
       return {
         contract: PAGE_MIGRATIONS_OUTPUT_CONTRACT,
         ok: true,
@@ -138,6 +166,18 @@ export function migratePageDocument(
       input.document,
     );
     if (migrated.ok) {
+      const migratedRoot = migrated.doc.type;
+      if (migratedRoot !== expectedRoot && migratedRoot !== "noteDoc") {
+        return {
+          contract: PAGE_MIGRATIONS_OUTPUT_CONTRACT,
+          ok: false,
+          reason: "invalid-document",
+          family: state.family,
+          version: state.version,
+          supportedVersion: toVersion,
+          message: `Migration of page schema "${state.family}" produced unexpected root "${String(migratedRoot)}".`,
+        };
+      }
       return {
         contract: PAGE_MIGRATIONS_OUTPUT_CONTRACT,
         ok: true,
@@ -145,7 +185,10 @@ export function migratePageDocument(
         fromVersion: state.version,
         toVersion: migrated.toVersion,
         migrated: true,
-        document: migrated.doc,
+        document:
+          migratedRoot === "noteDoc"
+            ? { ...migrated.doc, type: expectedRoot }
+            : migrated.doc,
       };
     }
     return {

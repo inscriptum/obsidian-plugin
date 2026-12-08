@@ -138,7 +138,12 @@ describe("ensureTrailingParagraphJSON", () => {
     expect(result.content).toHaveLength(2);
   });
 
-  it("passes through non-noteDoc input", () => {
+  it.each(["titleDoc", "plainDoc"])("normalizes a %s root", (type) => {
+    const doc: JSONContent = { type, content: [{ type: "horizontalRule" }] };
+    expect(ensureTrailingParagraphJSON(doc).content?.at(-1)?.type).toBe("paragraph");
+  });
+
+  it("passes through other input", () => {
     const doc: JSONContent = { type: "paragraph", content: [] };
     expect(ensureTrailingParagraphJSON(doc)).toBe(doc);
   });

@@ -108,7 +108,7 @@ const { PAGE_MIGRATIONS_INPUT_CONTRACT, PAGE_MIGRATIONS_OUTPUT_CONTRACT } = awai
 // Obsidian). --schema <path> substitutes a pre-generated file.
 let schemaText;
 let schemaSource;
-const { generateSchemaArtifact, supportedPageSchemaVersions } = await import(
+const { generateSchemaArtifact, supportedPageSchemaVersions, schemaArtifactVersion } = await import(
   `file://${join(bundleDir, "schema-artifact.mjs").split("file://").join("")}`
 );
 if (schemaOverride != null) {
@@ -118,11 +118,20 @@ if (schemaOverride != null) {
 } else {
   console.log("[kit] Generating the schema artifact headlessly…");
   schemaText = `${JSON.stringify(await generateSchemaArtifact(repoPackage.version), null, 2)}\n`;
-  schemaSource = "generated headlessly from the title-profile editor schema";
+  schemaSource = "generated headlessly from all editor profile schemas";
 }
+
 const schema = JSON.parse(schemaText);
-if (!schema.schema_id || !schema.schema_hash || !schema.plugin_version) {
-  throw new Error(`Schema artifact (${schemaSource}) lacks schema_id/schema_hash/plugin_version.`);
+
+if (!schema.schema_id || !schema.schema_hash || !schema.plugin_version ||
+    schema.schema_version !== schemaArtifactVersion || !schema.profiles?.note || !schema.profiles?.title || !schema.profiles?.plain) {
+  throw new Error(`Schema artifact (${schemaSource}) lacks contract v${schemaArtifactVersion} profile schemas or schema identity fields.`);
+}
+
+for (const [family, version] of Object.entries(supportedPageSchemaVersions)) {
+  if (schema.profiles[family]?.schema_version !== version || schema.profiles[family]?.family !== family) {
+    throw new Error(`Schema artifact profile "${family}" does not match supported page version ${version}.`);
+  }
 }
 
 // 3. Assemble the kit.
@@ -235,11 +244,13 @@ const output = await renderNodeExport({
 \`\`\`
 
 schema.json is the plugin's editor schema artifact (schema_id/schema_hash
-in MANIFEST.json), generated headlessly from the title-profile editor
-schema — the same content the running plugin writes. The consuming CLI
-validates \`.um\` documents against it before rendering. When the editor
-schema changes, rebuild the kit so the artifact and its hash stay
-compatible (the hash is the coordination point with insum).
+in MANIFEST.json), generated headlessly from every editor profile — the
+same content the running plugin writes. \`profiles\` includes note, title,
+and plain with each profile's real node/mark inventory, top node, content
+expressions, and page-family version. Top-level \`nodes\` and \`marks\` remain
+title-profile aliases. Consumers should select a profile from page metadata
+before validating. Rebuild the kit when any profile changes so the artifact
+and its hash stay compatible.
 
 MANIFEST.json also exposes supportedPageSchemaVersions: a map from each
 .um page schema family to the maximum version known by this build. The
@@ -342,7 +353,7 @@ const manifest = {
     jsdom: { version: kitDeps.jsdom, license: "MIT" },
     dompurify: { version: kitDeps.dompurify, license: "MPL-2.0 OR Apache-2.0" },
   },
-  schema: { schema_id: schema.schema_id, schema_hash: schema.schema_hash, plugin_version: schema.plugin_version, source: schemaSource },
+  schema: { schema_id: schema.schema_id, schema_version: schema.schema_version, schema_hash: schema.schema_hash, plugin_version: schema.plugin_version, profiles: Object.keys(schema.profiles).sort(), source: schemaSource },
   supportedPageSchemaVersions,
   pageMigrations: {
     inputContract: PAGE_MIGRATIONS_INPUT_CONTRACT,

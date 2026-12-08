@@ -26,20 +26,23 @@ render `.um` documents to the site HTML without an Obsidian installation.
   `MANIFEST.json` nodeEngines before anything loads and rejects with a
   clear diagnostic (works even before `npm ci`).
 - `schema.json` — the plugin's editor schema artifact (schema_id /
-  schema_hash / plugin_version recorded in MANIFEST.json): the CLI
-  validates `.um` documents against it before rendering. Generated
-  headlessly from the title-profile editor schema by the built
-  `schema-artifact.mjs` bundle (no Obsidian needed; verified to produce
-  the same schema_hash as the running plugin). Rebuild the kit whenever
-  the editor schema changes; `--schema <path>` substitutes a
-  pre-generated file.
+  schema_hash / plugin_version recorded in MANIFEST.json), generated
+  headlessly from all editor profiles by `schema-artifact.mjs`. Its
+  `profiles` map describes note, title, and plain from their actual
+  ProseMirror schemas, including top nodes and family versions. Top-level
+  `nodes` and `marks` remain title-profile aliases. Consumers should select
+  the profile from page metadata before validation. Rebuild the kit whenever
+  any profile changes; `--schema <path>` accepts only the current artifact
+  contract. Older consumers that use only top-level `nodes` / `marks` can
+  still reject unknown roots, and must also enforce their supported page
+  versions before editing a page.
 - `MANIFEST.json` — source revision, contracts, dependency versions with
   licenses, lockfile package versions, SHA-256 of every shipped file. No
   timestamps: the same source revision produces the same manifest.
 - `supportedPageSchemaVersions` in `MANIFEST.json` maps each `.um` page
-  family to the maximum version known by this build (currently `title: 4`,
-  `plain: 3`). It is derived from the editor's storage constants, not from
-  `schema.json`'s unrelated artifact-format `schema_version`. The same map
+  family to the maximum version known by this build. It is derived from the
+  editor's storage constants and agrees with the versions in `schema.json`'s
+  profile entries. The same map
   is exported by `entry.mjs` as `SUPPORTED_PAGE_SCHEMA_VERSIONS`.
   Missing page metadata cannot be ordered by a version comparison alone;
   the page migrations below resolve such a page the way the plugin does.

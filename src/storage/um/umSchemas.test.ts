@@ -150,11 +150,15 @@ describe("migrations (8.6.3)", () => {
   });
 
   it("fails with the ORIGINAL doc when a step throws", () => {
-    const original: JSONContent = { type: "doc" };
+    const original: JSONContent = {
+      type: "doc",
+      content: [{ type: "paragraph" }],
+    };
     const result = runMigrationChain(
       [
         (doc) => ({ ...doc, step: 1 }),
-        () => {
+        (doc) => {
+          doc.content?.push({ type: "text", text: "mutated" });
           throw new Error("boom");
         },
       ],
@@ -163,6 +167,7 @@ describe("migrations (8.6.3)", () => {
     );
     expect(result.ok).toBe(false);
     expect(result.doc).toBe(original);
+    expect(original).toEqual({ type: "doc", content: [{ type: "paragraph" }] });
   });
 
   it("title v2 → v3 turns the summary line into the description property", () => {
@@ -308,6 +313,8 @@ describe("UmNotepad schema handling", () => {
         schemaVersion: UM_SCHEMA_VERSION_PLAIN,
       }),
     ]);
+    expect(readNote(nb.serialize(), "notes/a.json").type).toBe("titleDoc");
+    expect(readNote(nb.serialize(), "notes/b.json").type).toBe("plainDoc");
   });
 
   it("migrates an explicit v2 title page to v3 on read and persists it", () => {
@@ -371,6 +378,7 @@ describe("UmNotepad schema handling", () => {
     // Stamped straight to the current version; the shape repair happens in
     // the title normalization (no explicit migration ran).
     expect(nb.note("a")?.schemaVersion).toBe(UM_SCHEMA_VERSION_TITLE);
+    expect(nb.noteContent("a")?.type).toBe("titleDoc");
     expect(nb.noteContent("a")?.content?.map((n) => n.type)).toEqual([
       "noteTitle",
       "noteProperty",
@@ -405,7 +413,7 @@ describe("UmNotepad schema handling", () => {
       "noteTitle",
       "paragraph",
     ]);
-    expect(nb.dirtyNotes.has("a")).toBe(false);
+    expect(nb.dirtyNotes.has("a")).toBe(true);
   });
 
   it("never lowers a title page's schema version across save/reload cycles (8.6.2)", () => {
@@ -505,6 +513,7 @@ describe("UmNotepad schema handling", () => {
     expect(first.schema).toBe(UM_SCHEMA_TITLE);
     expect(first.schemaVersion).toBe(UM_SCHEMA_VERSION_TITLE);
     const doc = nb.noteContent(first.id);
+    expect(doc?.type).toBe("titleDoc");
     expect(doc?.content?.map((n) => n.type)).toEqual([
       "noteTitle",
       "paragraph",
@@ -513,7 +522,9 @@ describe("UmNotepad schema handling", () => {
     nb.addNote(first.id);
     const second = nb.notes()[1];
     expect(second.schema).toBe(UM_SCHEMA_PLAIN);
+    expect(second.schemaVersion).toBe(UM_SCHEMA_VERSION_PLAIN);
     const doc2 = nb.noteContent(second.id);
+    expect(doc2?.type).toBe("plainDoc");
     expect(doc2?.content?.map((n) => n.type)).toEqual(["paragraph"]);
   });
 
@@ -626,6 +637,60 @@ describe("UmNotepad schema handling", () => {
         title: "Future page",
       }),
     ]);
+  });
+
+  it("rejects a root/profile conflict without stamping legacy metadata on save", () => {
+    const conflicting: JSONContent = {
+      type: "plainDoc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "kept" }] },
+      ],
+    };
+    const bytes = zipContainer(
+      {
+        format: "um",
+        version: 1,
+        type: "notepad",
+        notes: [{ id: "a", path: "notes/a.json", order: 0 }],
+      },
+      { "notes/a.json": conflicting },
+    );
+    const nb = UmNotepad.fromBytes(bytes);
+    expect(nb.noteSchemaState("a").kind).toBe("invalid");
+    expect(nb.noteContent("a")).toEqual(conflicting);
+    const saved = nb.serialize();
+    expect(readNote(saved, "notes/a.json")).toEqual(conflicting);
+    expect(readManifest(saved).notes).toEqual([
+      { id: "a", path: "notes/a.json", order: 0 },
+    ]);
+  });
+
+  it("does not touch a newer schemaVersion even when its root looks legacy", () => {
+    const legacy: JSONContent = {
+      type: "noteDoc",
+      content: [{ type: "paragraph" }],
+    };
+    const bytes = zipContainer(
+      {
+        format: "um",
+        version: 1,
+        type: "notepad",
+        notes: [
+          {
+            id: "a",
+            path: "notes/a.json",
+            order: 0,
+            schema: UM_SCHEMA_PLAIN,
+            schemaVersion: UM_SCHEMA_VERSION_PLAIN + 1,
+          },
+        ],
+      },
+      { "notes/a.json": legacy },
+    );
+    const nb = UmNotepad.fromBytes(bytes);
+    expect(nb.noteSchemaState("a").kind).toBe("unsupported");
+    expect(nb.noteContent("a")).toEqual(legacy);
+    expect(readNote(nb.serialize(), "notes/a.json")).toEqual(legacy);
   });
 
   it("derives plain titles from the first line and mirrors title-page headers", () => {

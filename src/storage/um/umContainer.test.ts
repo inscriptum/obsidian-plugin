@@ -278,7 +278,7 @@ describe("UmNotepad", () => {
       "Second",
     ]);
     expect(nb.notes().map((n) => n.order)).toEqual([0, 1, 2]);
-    expect(nb.noteContent(added.id)?.type).toBe("noteDoc");
+    expect(nb.noteContent(added.id)?.type).toBe("plainDoc");
   });
 
   it("stamps modifiedAt at creation, duplication and content change", async () => {

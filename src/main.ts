@@ -45,6 +45,10 @@ import { exportNoteAsWebsite } from "./export/exportWebsite";
 import { exportNotepadAsWebsite } from "./export/exportNotepadWebsite";
 import { getProfileSchema } from "./texto/editorSchemas";
 import { buildSchemaArtifact } from "./texto/schemaArtifact";
+import {
+  UM_SCHEMA_VERSION_PLAIN,
+  UM_SCHEMA_VERSION_TITLE,
+} from "./storage/um/umTypes";
 
 interface InscriptumSettings {
   /** Append one JSONL line per note save to .inscriptum-log.jsonl
@@ -100,20 +104,29 @@ export default class NotesPlugin extends Plugin {
     void this.regenerateSchemaArtifact();
 
     installIconSprite();
-    NoteView.readSpellcheck = NotepadView.readSpellcheck = () => this.settings.spellcheck;
-    NoteView.refreshSpellcheck = NotepadView.refreshSpellcheck = () => this.refreshSpellcheck();
+    NoteView.readSpellcheck = NotepadView.readSpellcheck = () =>
+      this.settings.spellcheck;
+    NoteView.refreshSpellcheck = NotepadView.refreshSpellcheck = () =>
+      this.refreshSpellcheck();
     this.register(() => {
       NoteView.readSpellcheck = NotepadView.readSpellcheck = null;
       NoteView.refreshSpellcheck = NotepadView.refreshSpellcheck = null;
     });
-    this.registerEvent(this.app.vault.on("rename", (file, oldPath) => {
-      if (file instanceof TFolder) {
-        for (const child of this.app.vault.getFiles()) {
-          if (child.path.startsWith(file.path + "/")) moveSpellcheckOverride(this.app, oldPath + child.path.slice(file.path.length), child.path);
-        }
-      } else moveSpellcheckOverride(this.app, oldPath, file.path);
-      this.refreshSpellcheck();
-    }));
+    this.registerEvent(
+      this.app.vault.on("rename", (file, oldPath) => {
+        if (file instanceof TFolder) {
+          for (const child of this.app.vault.getFiles()) {
+            if (child.path.startsWith(file.path + "/"))
+              moveSpellcheckOverride(
+                this.app,
+                oldPath + child.path.slice(file.path.length),
+                child.path,
+              );
+          }
+        } else moveSpellcheckOverride(this.app, oldPath, file.path);
+        this.refreshSpellcheck();
+      }),
+    );
 
     // The quick "New um" icon is owner-approved artwork (issues/.quick-new-um),
     // registered under a plugin-scoped public addIcon id.
@@ -295,19 +308,36 @@ export default class NotesPlugin extends Plugin {
   async loadSettings(): Promise<void> {
     // loadData() is `any` by plugin API contract; the cast narrows the merge
     // type so only the known settings keys are visible to the compiler.
-    const stored = (await this.loadData()) as Partial<InscriptumSettings> | null;
+    const stored =
+      (await this.loadData()) as Partial<InscriptumSettings> | null;
     this.settings = Object.assign({}, DEFAULT_SETTINGS, stored);
     setWriteLogEnabled(this.settings.writeLog);
   }
 
-  /** Regenerate schema.json from the actually used schema (title profile —
-   *  its node/mark inventory is the superset). Deterministic content: the
-   *  file only changes when the schema or the plugin version changes. */
+  /** Regenerate schema.json from every actual editor profile. Deterministic
+   *  content: the file changes when a profile, its family version, or the
+   *  plugin version changes. */
   private async regenerateSchemaArtifact(): Promise<void> {
     try {
-      const schema = getProfileSchema("title");
-      const artifact = await buildSchemaArtifact(schema, {
+      const artifact = await buildSchemaArtifact({
         pluginVersion: this.manifest.version,
+        profiles: {
+          note: {
+            family: null,
+            schemaVersion: null,
+            schema: getProfileSchema("note"),
+          },
+          title: {
+            family: "title",
+            schemaVersion: UM_SCHEMA_VERSION_TITLE,
+            schema: getProfileSchema("title"),
+          },
+          plain: {
+            family: "plain",
+            schemaVersion: UM_SCHEMA_VERSION_PLAIN,
+            schema: getProfileSchema("plain"),
+          },
+        },
       });
       await writeSchemaArtifact(
         this.app,
@@ -543,8 +573,10 @@ export default class NotesPlugin extends Plugin {
   /** "Export as website": serialize the note into a self-contained static
    *  page (index.html + note.css + images) inside the vault. */
   refreshSpellcheck(): void {
-    for (const leaf of this.app.workspace.getLeavesOfType(NOTE_VIEW_TYPE)) if (leaf.view instanceof NoteView) leaf.view.updateSpellcheck();
-    for (const leaf of this.app.workspace.getLeavesOfType(NOTEPAD_VIEW_TYPE)) if (leaf.view instanceof NotepadView) leaf.view.updateSpellcheck();
+    for (const leaf of this.app.workspace.getLeavesOfType(NOTE_VIEW_TYPE))
+      if (leaf.view instanceof NoteView) leaf.view.updateSpellcheck();
+    for (const leaf of this.app.workspace.getLeavesOfType(NOTEPAD_VIEW_TYPE))
+      if (leaf.view instanceof NotepadView) leaf.view.updateSpellcheck();
   }
 
   private async exportNoteAsWebsite(view: NoteView): Promise<void> {
@@ -726,12 +758,12 @@ export default class NotesPlugin extends Plugin {
       const folder = explicitFolder ?? settingsFolder;
       // getNewFileParent reports the vault root as "/" — keep "" as the
       // root marker so the path building below stays single-slash.
-      const folderPath =
-        folder?.path && folder.path !== "/" ? folder.path : "";
-      const name = nextFreeNotepadName((candidate) =>
-        this.app.vault.getAbstractFileByPath(
-          folderPath ? `${folderPath}/${candidate}.um` : `${candidate}.um`,
-        ) != null,
+      const folderPath = folder?.path && folder.path !== "/" ? folder.path : "";
+      const name = nextFreeNotepadName(
+        (candidate) =>
+          this.app.vault.getAbstractFileByPath(
+            folderPath ? `${folderPath}/${candidate}.um` : `${candidate}.um`,
+          ) != null,
       );
       await this.createNotepadFile(name, folderPath, { focusTitle: true });
     } catch (error) {
@@ -811,7 +843,11 @@ class InscriptumSettingTab extends PluginSettingTab {
         desc: "The name signed into new comments in notepads (.um). It is stored with each comment and shown in the comments panel. Keep the default or set your own display name.",
       },
       {
-        control: { type: "toggle", key: "spellcheck", defaultValue: DEFAULT_SETTINGS.spellcheck },
+        control: {
+          type: "toggle",
+          key: "spellcheck",
+          defaultValue: DEFAULT_SETTINGS.spellcheck,
+        },
         name: "Spell check",
         desc: "Use the system spell checker in notes and notepads. Individual files can override this setting in their more options menu.",
       },
@@ -904,12 +940,18 @@ class InscriptumSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName("Spell check")
-      .setDesc("Use the system spell checker in notes and notepads. Individual files can override this setting in their more options menu.")
-      .addToggle(toggle => toggle.setValue(this.plugin.settings.spellcheck).onChange(async value => {
-        this.plugin.settings.spellcheck = value;
-        this.plugin.refreshSpellcheck();
-        await this.plugin.saveSettings();
-      }));
+      .setDesc(
+        "Use the system spell checker in notes and notepads. Individual files can override this setting in their more options menu.",
+      )
+      .addToggle((toggle) =>
+        toggle
+          .setValue(this.plugin.settings.spellcheck)
+          .onChange(async (value) => {
+            this.plugin.settings.spellcheck = value;
+            this.plugin.refreshSpellcheck();
+            await this.plugin.saveSettings();
+          }),
+      );
 
     new Setting(containerEl)
       .setName("Dependent sub-tasks (experimental)")

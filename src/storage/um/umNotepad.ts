@@ -27,7 +27,6 @@ import { generateUmId } from "./umIds";
 import {
   currentSchemaVersion,
   createNoteProperty,
-  inferSchemaFields,
   interpretSchema,
   migrateNoteDoc,
   type UmSchemaState,
@@ -40,6 +39,8 @@ import {
   UM_SCHEMA_PLAIN,
   UM_SCHEMA_TITLE,
   UM_SCHEMA_VERSION_PLAIN,
+  UM_TITLE_DOC,
+  UM_PLAIN_DOC,
   UmError,
   type UmAssetDescriptor,
   type UmContainerData,
@@ -77,17 +78,6 @@ export class UmNotepad {
 
   constructor(data: UmContainerData) {
     this.data = data;
-    // Legacy containers (8.6.2): stamp the inferred family/version so the
-    // next save writes them back. Quiet — opening never writes by itself.
-    for (const descriptor of this.data.manifest.notes) {
-      if (descriptor.schema == null) {
-        descriptor.schema = inferSchemaFields(descriptor.order).schema;
-      }
-      if (descriptor.schemaVersion == null) {
-        const current = currentSchemaVersion(descriptor.schema);
-        if (current != null) descriptor.schemaVersion = current;
-      }
-    }
     for (const [id, doc] of this.data.notes) {
       this.prepareNote(id, doc);
     }
@@ -100,13 +90,28 @@ export class UmNotepad {
     const descriptor = this.note(id);
     if (!descriptor) return;
     const state = interpretSchema(descriptor);
-    if (state.kind === "unsupported") return;
+    if (state.kind !== "openable") return;
+
+    // `noteDoc` was the shared root before page profiles existed. Convert
+    // it only after the manifest has selected a known profile. Any other
+    // root/profile disagreement is preserved verbatim and cannot be saved
+    // through the editor.
+    const expectedRoot =
+      state.family === UM_SCHEMA_TITLE
+        ? UM_TITLE_DOC
+        : state.family === UM_SCHEMA_PLAIN
+          ? UM_PLAIN_DOC
+          : null;
+    if (
+      expectedRoot == null ||
+      (doc.type !== "noteDoc" && doc.type !== expectedRoot)
+    ) {
+      this.migrationFailed.add(id);
+      return;
+    }
 
     let prepared = doc;
-    if (
-      state.kind === "openable" &&
-      state.version < (currentSchemaVersion(state.family) ?? state.version)
-    ) {
+    if (state.version < (currentSchemaVersion(state.family) ?? state.version)) {
       const migrated = migrateNoteDoc(state.family, state.version, doc);
       if (!migrated.ok) {
         this.migrationFailed.add(id);
@@ -114,7 +119,12 @@ export class UmNotepad {
       }
       prepared = migrated.doc;
       this.data.notes.set(id, prepared);
-      descriptor.schemaVersion = migrated.toVersion;
+      this.dirtyNotes.add(id);
+    }
+
+    if (prepared.type === "noteDoc") {
+      prepared = { ...prepared, type: expectedRoot };
+      this.data.notes.set(id, prepared);
       this.dirtyNotes.add(id);
     }
 
@@ -155,6 +165,12 @@ export class UmNotepad {
       }
     }
 
+    // Stamp legacy metadata only after the document has passed profile and
+    // migration checks. Invalid or unsupported pages must round-trip with
+    // their original descriptor as well as their original JSON.
+    descriptor.schema ??= state.family;
+    descriptor.schemaVersion =
+      currentSchemaVersion(state.family) ?? state.version;
     this.syncTitleFromDoc(id, prepared);
   }
 
@@ -567,7 +583,7 @@ export function noteDisplayTitle(
  *  offers the "Add property" affordance instead. */
 export function createTitleNoteDoc(title = ""): JSONContent {
   return {
-    type: "noteDoc",
+    type: UM_TITLE_DOC,
     content: [
       {
         type: "noteTitle",
@@ -581,7 +597,7 @@ export function createTitleNoteDoc(title = ""): JSONContent {
 /** Starter document for a regular note: content only, no title node
  *  (spec 9.2). */
 export function createPlainNoteDoc(): JSONContent {
-  return { type: "noteDoc", content: [{ type: "paragraph" }] };
+  return { type: UM_PLAIN_DOC, content: [{ type: "paragraph" }] };
 }
 
 /** Ensure a title-page document parses under the title profile (v3, spec
@@ -622,7 +638,9 @@ function normalizeTitleDoc(doc: JSONContent): {
     if (node?.type === "noteProperty") lastProp = i;
   });
   if (lastProp > 1) {
-    const stray = content.slice(1, lastProp).filter((n) => n?.type !== "noteProperty");
+    const stray = content
+      .slice(1, lastProp)
+      .filter((n) => n?.type !== "noteProperty");
     if (stray.length > 0) {
       const kept = content.filter(
         (n, i) => i === 0 || i >= lastProp || n?.type === "noteProperty",
@@ -733,5 +751,7 @@ export { UmError };
 export function generateDocumentKey(): string {
   const bytes = new Uint8Array(32);
   window.crypto.getRandomValues(bytes);
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join(
+    "",
+  );
 }

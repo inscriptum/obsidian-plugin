@@ -84,11 +84,11 @@ describe("editor profiles", () => {
     );
   });
 
-  it("title profile (title-v4) — title, property rows, then content", () => {
+  it("title profile (title-v5) — title, property rows, then content", () => {
     expect(canonicalShape("title")).toBe(
-      `top=noteDoc\nnodes=${[
+      `top=titleDoc\nnodes=${[
         ...NOTE_NODES.filter((n) => !n.startsWith("noteDoc:")),
-        "noteDoc:noteTitle noteProperty* (block | attachment | image)+",
+        "titleDoc:noteTitle noteProperty* (block | attachment | image)+",
         ...TITLE_PROPERTY_NODES,
       ]
         .sort()
@@ -96,11 +96,11 @@ describe("editor profiles", () => {
     );
   });
 
-  it("plain profile (plain-v3) — title optional (legacy pages parse)", () => {
+  it("plain profile (plain-v4) — title optional (legacy pages parse)", () => {
     expect(canonicalShape("plain")).toBe(
-      `top=noteDoc\nnodes=${[
+      `top=plainDoc\nnodes=${[
         ...NOTE_NODES.filter((n) => !n.startsWith("noteDoc:")),
-        "noteDoc:noteTitle? (block | attachment | image)+",
+        "plainDoc:noteTitle? (block | attachment | image)+",
       ]
         .sort()
         .join(",")}\nmarks=${PAGE_MARKS}`,
@@ -113,15 +113,16 @@ describe("editor profiles", () => {
     const titleNodes = Object.keys(title.nodes).sort();
     const plainNodes = Object.keys(plain.nodes).sort();
     expect(plainNodes).toEqual(
-      titleNodes.filter(
+      [...titleNodes.filter(
         (n) =>
+          n !== "titleDoc" &&
           n !== "noteProperty" &&
           n !== "notePropertyName" &&
           n !== "notePropertyValue",
-      ),
+      ), "plainDoc"].sort(),
     );
-    expect(title.nodes.noteDoc.spec.content).not.toBe(
-      plain.nodes.noteDoc.spec.content,
+    expect(title.nodes.titleDoc.spec.content).not.toBe(
+      plain.nodes.plainDoc.spec.content,
     );
   });
 });

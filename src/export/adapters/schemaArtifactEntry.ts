@@ -14,6 +14,7 @@
 import { JSDOM } from "jsdom";
 import { webcrypto } from "node:crypto";
 import { installBrowserGlobals } from "./browserGlobals";
+export { SCHEMA_VERSION as schemaArtifactVersion } from "../../texto/schemaArtifact";
 import {
   UM_SCHEMA_PLAIN,
   UM_SCHEMA_TITLE,
@@ -27,7 +28,9 @@ export const supportedPageSchemaVersions: Readonly<Record<string, number>> = {
   [UM_SCHEMA_PLAIN]: UM_SCHEMA_VERSION_PLAIN,
 };
 
-export async function generateSchemaArtifact(pluginVersion: string): Promise<unknown> {
+export async function generateSchemaArtifact(
+  pluginVersion: string,
+): Promise<unknown> {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {
     url: "https://inscriptum.invalid/schema",
   });
@@ -39,14 +42,32 @@ export async function generateSchemaArtifact(pluginVersion: string): Promise<unk
       configurable: true,
       get: () => webcrypto,
     });
+
     const [{ getProfileSchema }, { buildSchemaArtifact }] = await Promise.all([
       import("../../texto/editorSchemas"),
       import("../../texto/schemaArtifact"),
     ]);
-    // The "title" profile's node/mark inventory is the superset — the same
-    // profile the plugin's own regeneration uses.
-    const schema = getProfileSchema("title");
-    return await buildSchemaArtifact(schema, { pluginVersion });
+
+    return await buildSchemaArtifact({
+      pluginVersion,
+      profiles: {
+        note: {
+          family: null,
+          schemaVersion: null,
+          schema: getProfileSchema("note"),
+        },
+        title: {
+          family: UM_SCHEMA_TITLE,
+          schemaVersion: UM_SCHEMA_VERSION_TITLE,
+          schema: getProfileSchema("title"),
+        },
+        plain: {
+          family: UM_SCHEMA_PLAIN,
+          schemaVersion: UM_SCHEMA_VERSION_PLAIN,
+          schema: getProfileSchema("plain"),
+        },
+      },
+    });
   } finally {
     restore();
   }

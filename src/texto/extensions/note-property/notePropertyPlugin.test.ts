@@ -13,14 +13,17 @@ import type { JSONContent } from "../../core/@types";
 
 function tagsRowDoc(values: string[]): JSONContent {
   return {
-    type: "noteDoc",
+    type: "titleDoc",
     content: [
       { type: "noteTitle", content: [{ type: "text", text: "Cover" }] },
       {
         type: "noteProperty",
         attrs: { type: "list" },
         content: [
-          { type: "notePropertyName", content: [{ type: "text", text: "tags" }] },
+          {
+            type: "notePropertyName",
+            content: [{ type: "text", text: "tags" }],
+          },
           ...values.map((value) => ({
             type: "notePropertyValue",
             content: value ? [{ type: "text", text: value }] : [],
@@ -45,7 +48,7 @@ function build(content: JSONContent): { editor: Editor; el: HTMLElement } {
 
 function rowProp(editor: Editor): JSONContent {
   const content = editor.getJSON().content ?? [];
-  return content[1] ?? { type: "noteDoc" };
+  return content[1] ?? { type: "titleDoc" };
 }
 
 function valueCount(editor: Editor): number {
@@ -57,7 +60,9 @@ function valueCount(editor: Editor): number {
 function committedChips(editor: Editor): string[] {
   return (rowProp(editor).content ?? [])
     .filter((n: JSONContent) => n.type === "notePropertyValue")
-    .map((n: JSONContent) => (n.content ?? []).map((t: JSONContent) => t.text).join(""));
+    .map((n: JSONContent) =>
+      (n.content ?? []).map((t: JSONContent) => t.text).join(""),
+    );
 }
 
 /** Caret to the end of the value at `valueIndex` (or into the row's name
@@ -108,12 +113,18 @@ describe("List-row draft lifecycle (appendTransaction)", () => {
     pm.dispatch(pm.state.tr.addMark(anchor, anchor + 1, boldMark));
     awaitAnimationFrame();
     const tags = rowProp(editor).content ?? [];
-    const values = tags.filter((n: JSONContent) => n.type === "notePropertyValue");
+    const values = tags.filter(
+      (n: JSONContent) => n.type === "notePropertyValue",
+    );
     const allPlain = values.every((v: JSONContent) =>
-      (v.content ?? []).every((t: JSONContent) => !t.marks || t.marks.length === 0),
+      (v.content ?? []).every(
+        (t: JSONContent) => !t.marks || t.marks.length === 0,
+      ),
     );
     expect(allPlain).toBe(true);
-    const texts = values.map((v: JSONContent) => (v.content ?? []).map((t: JSONContent) => t.text).join(""));
+    const texts = values.map((v: JSONContent) =>
+      (v.content ?? []).map((t: JSONContent) => t.text).join(""),
+    );
     expect(texts.join(" ")).toContain("X");
     editor.destroy();
     el.remove();
@@ -146,10 +157,11 @@ describe("List-row draft lifecycle (appendTransaction)", () => {
     const values = (rowProp(editor).content ?? []).filter(
       (n: JSONContent) => n.type === "notePropertyValue",
     );
-    expect(values.map((v: JSONContent) => (v.content ?? []).map((t: JSONContent) => t.text).join(""))).toEqual([
-      "one",
-      "",
-    ]);
+    expect(
+      values.map((v: JSONContent) =>
+        (v.content ?? []).map((t: JSONContent) => t.text).join(""),
+      ),
+    ).toEqual(["one", ""]);
     editor.destroy();
     el.remove();
   });
@@ -201,14 +213,17 @@ describe("List-row draft lifecycle (appendTransaction)", () => {
     // row (the leading title must not shift the index into reading the
     // wrong row's name).
     const { editor, el } = build({
-      type: "noteDoc",
+      type: "titleDoc",
       content: [
         { type: "noteTitle", content: [{ type: "text", text: "Cover" }] },
         {
           type: "noteProperty",
           attrs: { type: "text" },
           content: [
-            { type: "notePropertyName", content: [{ type: "text", text: "status" }] },
+            {
+              type: "notePropertyName",
+              content: [{ type: "text", text: "status" }],
+            },
             { type: "notePropertyValue" },
           ],
         },
@@ -235,9 +250,7 @@ describe("List-row draft lifecycle (appendTransaction)", () => {
         pos = off + 1 + 1 + name.content.size;
       }
     });
-    editor.view.dispatch(
-      editor.view.state.tr.insertText("status", pos!, pos!),
-    );
+    editor.view.dispatch(editor.view.state.tr.insertText("status", pos!, pos!));
     awaitAnimationFrame();
     const row = (editor.getJSON().content ?? [])[2];
     expect(row.content?.[0]?.content?.[0]?.text).toBeUndefined(); // reverted to empty
@@ -247,7 +260,7 @@ describe("List-row draft lifecycle (appendTransaction)", () => {
 });
 
 function pressKey(editor: Editor, key: string): void {
-  (editor.view.dom).dispatchEvent(
+  editor.view.dom.dispatchEvent(
     new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
   );
 }
@@ -255,15 +268,21 @@ function pressKey(editor: Editor, key: string): void {
 describe("Cover boundary (title + properties sealed)", () => {
   function titleDoc(): JSONContent {
     return {
-      type: "noteDoc",
+      type: "titleDoc",
       content: [
         { type: "noteTitle", content: [{ type: "text", text: "Cover" }] },
         {
           type: "noteProperty",
           attrs: { type: "text" },
           content: [
-            { type: "notePropertyName", content: [{ type: "text", text: "status" }] },
-            { type: "notePropertyValue", content: [{ type: "text", text: "draft" }] },
+            {
+              type: "notePropertyName",
+              content: [{ type: "text", text: "status" }],
+            },
+            {
+              type: "notePropertyValue",
+              content: [{ type: "text", text: "draft" }],
+            },
           ],
         },
         { type: "paragraph", content: [{ type: "text", text: "Body" }] },
@@ -278,14 +297,16 @@ describe("Cover boundary (title + properties sealed)", () => {
     pressKey(editor, "Enter");
     awaitAnimationFrame();
     expect(editor.state.doc.childCount).toBe(before); // the cover stays sealed
-    expect(editor.state.selection.$head.node(1)?.type.name).toBe("noteProperty");
+    expect(editor.state.selection.$head.node(1)?.type.name).toBe(
+      "noteProperty",
+    );
     editor.destroy();
     el.remove();
   });
 
   it("Enter in the title creates the first property when none exists", () => {
     const { editor, el } = build({
-      type: "noteDoc",
+      type: "titleDoc",
       content: [
         { type: "noteTitle", content: [{ type: "text", text: "Cover" }] },
         { type: "paragraph", content: [{ type: "text", text: "Body" }] },
@@ -296,7 +317,9 @@ describe("Cover boundary (title + properties sealed)", () => {
     awaitAnimationFrame();
     const types = editor.state.doc.content.content.map((n) => n.type.name);
     expect(types).toEqual(["noteTitle", "noteProperty", "paragraph"]);
-    expect(editor.state.selection.$head.node(2)?.type.name).toBe("notePropertyName");
+    expect(editor.state.selection.$head.node(2)?.type.name).toBe(
+      "notePropertyName",
+    );
     editor.destroy();
     el.remove();
   });
@@ -317,7 +340,9 @@ describe("Cover boundary (title + properties sealed)", () => {
 
   it("Delete at the title's end does not merge the first row into it", () => {
     const { editor, el } = build(titleDoc());
-    editor.commands.setTextSelection(editor.state.doc.content.child(0).content.size + 1);
+    editor.commands.setTextSelection(
+      editor.state.doc.content.child(0).content.size + 1,
+    );
     const jsonBefore = JSON.stringify(editor.getJSON());
     pressKey(editor, "Delete");
     awaitAnimationFrame();
@@ -331,7 +356,13 @@ describe("Cover boundary (title + properties sealed)", () => {
     // The end of the row's value content ("draft").
     const titleSize = editor.state.doc.content.child(0).nodeSize;
     const row = editor.state.doc.content.child(1);
-    editor.commands.setTextSelection(titleSize + 1 + row.firstChild!.nodeSize + 1 + row.lastChild!.content.size);
+    editor.commands.setTextSelection(
+      titleSize +
+        1 +
+        row.firstChild!.nodeSize +
+        1 +
+        row.lastChild!.content.size,
+    );
     const jsonBefore = JSON.stringify(editor.getJSON());
     pressKey(editor, "Delete");
     awaitAnimationFrame();
@@ -360,7 +391,9 @@ describe("Tag validity (filled, non-duplicate values only)", () => {
     focusRow(editor, 0);
     awaitAnimationFrame();
     // Enter opens the draft; type a duplicate word there.
-    propertyKeyDown(editor.state, "Enter", null, (tr) => editor.view.dispatch(tr));
+    propertyKeyDown(editor.state, "Enter", null, (tr) =>
+      editor.view.dispatch(tr),
+    );
     editor.view.dispatch(editor.view.state.tr.insertText("ONE"));
     awaitAnimationFrame();
     // The word being typed grows its own fresh draft after it.
@@ -377,7 +410,9 @@ describe("Tag validity (filled, non-duplicate values only)", () => {
     const { editor, el } = build(tagsRowDoc(["one"]));
     focusRow(editor, 0);
     awaitAnimationFrame();
-    propertyKeyDown(editor.state, "Enter", null, (tr) => editor.view.dispatch(tr));
+    propertyKeyDown(editor.state, "Enter", null, (tr) =>
+      editor.view.dispatch(tr),
+    );
     editor.view.dispatch(editor.view.state.tr.insertText("ONE"));
     awaitAnimationFrame();
     // The caret still holds the duplicate word — pruning waits.
@@ -403,15 +438,21 @@ function awaitAnimationFrame(): void {
 describe("PR review fixes (round 17)", () => {
   it("Enter with a selection inside a Text value deletes it instead of splitting the field", () => {
     const { editor, el } = build({
-      type: "noteDoc",
+      type: "titleDoc",
       content: [
         { type: "noteTitle", content: [{ type: "text", text: "Cover" }] },
         {
           type: "noteProperty",
           attrs: { type: "text" },
           content: [
-            { type: "notePropertyName", content: [{ type: "text", text: "status" }] },
-            { type: "notePropertyValue", content: [{ type: "text", text: "alpha beta" }] },
+            {
+              type: "notePropertyName",
+              content: [{ type: "text", text: "status" }],
+            },
+            {
+              type: "notePropertyValue",
+              content: [{ type: "text", text: "alpha beta" }],
+            },
           ],
         },
         { type: "paragraph", content: [{ type: "text", text: "Body" }] },
@@ -419,13 +460,21 @@ describe("PR review fixes (round 17)", () => {
     });
     // Select "beta" inside the value and press Enter.
     const rowNode = editor.state.doc.content.child(1);
-    const valueFrom = editor.state.doc.content.child(0).nodeSize + 1 + rowNode.firstChild!.nodeSize + 1;
-    editor.commands.setTextSelection({ from: valueFrom + 6, to: valueFrom + 10 });
+    const valueFrom =
+      editor.state.doc.content.child(0).nodeSize +
+      1 +
+      rowNode.firstChild!.nodeSize +
+      1;
+    editor.commands.setTextSelection({
+      from: valueFrom + 6,
+      to: valueFrom + 10,
+    });
     expect(editor.state.selection.empty).toBe(false);
     pressKey(editor, "Enter");
     awaitAnimationFrame();
     const row = (editor.getJSON().content ?? [])[1];
-    const values = row.content?.filter((n) => n.type === "notePropertyValue") ?? [];
+    const values =
+      row.content?.filter((n) => n.type === "notePropertyValue") ?? [];
     expect(values).toHaveLength(1); // no split
     expect(values[0]?.content?.map((t) => t.text).join("")).toBe("alpha ");
     // the caret took the Text row's Enter semantics: the next block below
@@ -437,7 +486,7 @@ describe("PR review fixes (round 17)", () => {
 
   it("the autocomplete popup navigates with arrows and dismisses with Escape", () => {
     const { editor, el } = build({
-      type: "noteDoc",
+      type: "titleDoc",
       content: [
         { type: "noteTitle", content: [{ type: "text", text: "Cover" }] },
         {
@@ -452,11 +501,20 @@ describe("PR review fixes (round 17)", () => {
       ],
     });
     // Caret into the empty name: suggestions open with all four presets.
-    editor.commands.setTextSelection(editor.state.doc.content.child(0).nodeSize + 2);
+    editor.commands.setTextSelection(
+      editor.state.doc.content.child(0).nodeSize + 2,
+    );
     awaitAnimationFrame();
     const selected = () => {
-      const plugin = editor.view.state.plugins.find((p) => p.getState(editor.view.state) && "dismissed" in (p.getState(editor.view.state) ?? {}));
-      return plugin?.getState(editor.view.state) as { selected: number; dismissed: boolean };
+      const plugin = editor.view.state.plugins.find(
+        (p) =>
+          p.getState(editor.view.state) &&
+          "dismissed" in (p.getState(editor.view.state) ?? {}),
+      );
+      return plugin?.getState(editor.view.state) as {
+        selected: number;
+        dismissed: boolean;
+      };
     };
     expect(selected().selected).toBe(0);
     pressKey(editor, "ArrowDown");
@@ -474,23 +532,35 @@ describe("PR review fixes (round 17)", () => {
 
   it("the grip menu deletes the row with click-time bounds (no stale range)", () => {
     const { editor, el } = build({
-      type: "noteDoc",
+      type: "titleDoc",
       content: [
         { type: "noteTitle", content: [{ type: "text", text: "Cover" }] },
         {
           type: "noteProperty",
           attrs: { type: "text" },
           content: [
-            { type: "notePropertyName", content: [{ type: "text", text: "status" }] },
-            { type: "notePropertyValue", content: [{ type: "text", text: "a long value text" }] },
+            {
+              type: "notePropertyName",
+              content: [{ type: "text", text: "status" }],
+            },
+            {
+              type: "notePropertyValue",
+              content: [{ type: "text", text: "a long value text" }],
+            },
           ],
         },
         {
           type: "noteProperty",
           attrs: { type: "text" },
           content: [
-            { type: "notePropertyName", content: [{ type: "text", text: "version" }] },
-            { type: "notePropertyValue", content: [{ type: "text", text: "1.0" }] },
+            {
+              type: "notePropertyName",
+              content: [{ type: "text", text: "version" }],
+            },
+            {
+              type: "notePropertyValue",
+              content: [{ type: "text", text: "1.0" }],
+            },
           ],
         },
         { type: "paragraph" },
@@ -499,23 +569,39 @@ describe("PR review fixes (round 17)", () => {
     // Shorten the first row AFTER the widgets were built, then open its
     // menu and delete through it.
     const rowNode = editor.state.doc.content.child(1);
-    const valueFrom = editor.state.doc.content.child(0).nodeSize + 1 + rowNode.firstChild!.nodeSize + 1;
-    editor.view.dispatch(editor.view.state.tr.delete(valueFrom + 1, valueFrom + 15));
+    const valueFrom =
+      editor.state.doc.content.child(0).nodeSize +
+      1 +
+      rowNode.firstChild!.nodeSize +
+      1;
+    editor.view.dispatch(
+      editor.view.state.tr.delete(valueFrom + 1, valueFrom + 15),
+    );
     awaitAnimationFrame();
     const grip = el.querySelector(".note-property-grip")!;
-    grip.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
-    grip.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, cancelable: true }));
+    grip.dispatchEvent(
+      new MouseEvent("mousedown", { bubbles: true, cancelable: true }),
+    );
+    grip.dispatchEvent(
+      new MouseEvent("mouseup", { bubbles: true, cancelable: true }),
+    );
     awaitAnimationFrame();
     const menu = document.body.querySelector(".note-property-menu");
     expect(menu).toBeTruthy();
-    const deleteItem = menu!.querySelector(".note-property-menu__item.is-danger") as HTMLElement;
-    deleteItem.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    const deleteItem = menu!.querySelector(
+      ".note-property-menu__item.is-danger",
+    ) as HTMLElement;
+    deleteItem.dispatchEvent(
+      new MouseEvent("mousedown", { bubbles: true, cancelable: true }),
+    );
     awaitAnimationFrame();
     const types = editor.state.doc.content.content.map((n) => n.type.name);
     expect(types).toEqual(["noteTitle", "noteProperty", "paragraph"]);
     const version = (editor.getJSON().content ?? [])[1];
     expect(version.content?.[0]?.content?.[0]?.text).toBe("version"); // untouched
-    expect(version.content?.[1]?.content?.map((t) => t.text).join("")).toBe("1.0");
+    expect(version.content?.[1]?.content?.map((t) => t.text).join("")).toBe(
+      "1.0",
+    );
     editor.destroy();
     el.remove();
   });
@@ -523,11 +609,17 @@ describe("PR review fixes (round 17)", () => {
   it("right-click over a locked row opens the same menu", () => {
     const { editor, el } = build(tagsRowDoc(["one"]));
     const rowEl = el.querySelector(".note-property")!;
-    rowEl.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    rowEl.dispatchEvent(
+      new MouseEvent("contextmenu", { bubbles: true, cancelable: true }),
+    );
     awaitAnimationFrame();
     expect(document.body.querySelector(".note-property-menu")).toBeTruthy();
-    const deleteItem = document.body.querySelector(".note-property-menu__item.is-danger") as HTMLElement;
-    deleteItem.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    const deleteItem = document.body.querySelector(
+      ".note-property-menu__item.is-danger",
+    ) as HTMLElement;
+    deleteItem.dispatchEvent(
+      new MouseEvent("mousedown", { bubbles: true, cancelable: true }),
+    );
     awaitAnimationFrame();
     expect(editor.state.doc.content.content.map((n) => n.type.name)).toEqual([
       "noteTitle",
@@ -539,45 +631,65 @@ describe("PR review fixes (round 17)", () => {
 
   it("the row menu toggles a custom row between text and list", () => {
     const { editor, el } = build({
-      type: "noteDoc",
+      type: "titleDoc",
       content: [
         { type: "noteTitle", content: [{ type: "text", text: "Cover" }] },
         {
           type: "noteProperty",
           attrs: { type: "text" },
           content: [
-            { type: "notePropertyName", content: [{ type: "text", text: "authors" }] },
-            { type: "notePropertyValue", content: [{ type: "text", text: "One, Two" }] },
+            {
+              type: "notePropertyName",
+              content: [{ type: "text", text: "authors" }],
+            },
+            {
+              type: "notePropertyValue",
+              content: [{ type: "text", text: "One, Two" }],
+            },
           ],
         },
         { type: "paragraph" },
       ],
     });
     const grip = el.querySelector(".note-property-grip")!;
-    grip.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
-    grip.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, cancelable: true }));
+    grip.dispatchEvent(
+      new MouseEvent("mousedown", { bubbles: true, cancelable: true }),
+    );
+    grip.dispatchEvent(
+      new MouseEvent("mouseup", { bubbles: true, cancelable: true }),
+    );
     awaitAnimationFrame();
-    const typeItem = [...document.body.querySelectorAll(".note-property-menu__item")].find(
-      (b) => b.textContent === "List",
-    ) as HTMLElement;
+    const typeItem = [
+      ...document.body.querySelectorAll(".note-property-menu__item"),
+    ].find((b) => b.textContent === "List") as HTMLElement;
     expect(typeItem).toBeTruthy();
-    typeItem.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    typeItem.dispatchEvent(
+      new MouseEvent("mousedown", { bubbles: true, cancelable: true }),
+    );
     awaitAnimationFrame();
     const row = (editor.getJSON().content ?? [])[1];
     expect(row.attrs?.type).toBe("list");
     // back to text: the single value is kept
     const grip2 = el.querySelector(".note-property-grip")!;
-    grip2.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
-    grip2.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, cancelable: true }));
+    grip2.dispatchEvent(
+      new MouseEvent("mousedown", { bubbles: true, cancelable: true }),
+    );
+    grip2.dispatchEvent(
+      new MouseEvent("mouseup", { bubbles: true, cancelable: true }),
+    );
     awaitAnimationFrame();
-    const textItem = [...document.body.querySelectorAll(".note-property-menu__item")].find(
-      (b) => b.textContent?.startsWith("Text"),
-    ) as HTMLElement;
-    textItem.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    const textItem = [
+      ...document.body.querySelectorAll(".note-property-menu__item"),
+    ].find((b) => b.textContent?.startsWith("Text")) as HTMLElement;
+    textItem.dispatchEvent(
+      new MouseEvent("mousedown", { bubbles: true, cancelable: true }),
+    );
     awaitAnimationFrame();
     const row2 = (editor.getJSON().content ?? [])[1];
     expect(row2.attrs?.type).toBe("text");
-    expect(row2.content?.filter((n) => n.type === "notePropertyValue")).toHaveLength(1);
+    expect(
+      row2.content?.filter((n) => n.type === "notePropertyValue"),
+    ).toHaveLength(1);
     editor.destroy();
     el.remove();
   });

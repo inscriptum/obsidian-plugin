@@ -9,15 +9,12 @@ import { trailingParagraphPlugin } from "./trailingParagraph";
  * when the title was required) parse unchanged and are preserved on
  * rewrite — no migration needed.
  *
- * The node NAME stays "noteDoc" for the same JSON-compatibility reason as
- * TitleDoc; the manifest fields select the profile.
- *
  * The notePlaceholders plugin is NOT included: its title decoration
  * targets child(0) whatever node that is, which would mislabel the first
  * content block of title-less pages (and it indexes child(1) unguarded).
  */
 export const PlainDoc = Node.create({
-  name: "noteDoc",
+  name: "plainDoc",
   topNode: true,
   content: "noteTitle? (block | attachment | image)+",
 
