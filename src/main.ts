@@ -319,8 +319,7 @@ export default class NotesPlugin extends Plugin {
    *  plugin version changes. */
   private async regenerateSchemaArtifact(): Promise<void> {
     try {
-      const schema = getProfileSchema("title");
-      const artifact = await buildSchemaArtifact(schema, {
+      const artifact = await buildSchemaArtifact({
         pluginVersion: this.manifest.version,
         profiles: {
           note: {
@@ -331,7 +330,7 @@ export default class NotesPlugin extends Plugin {
           title: {
             family: "title",
             schemaVersion: UM_SCHEMA_VERSION_TITLE,
-            schema,
+            schema: getProfileSchema("title"),
           },
           plain: {
             family: "plain",

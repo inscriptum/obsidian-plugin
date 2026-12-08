@@ -108,7 +108,7 @@ const { PAGE_MIGRATIONS_INPUT_CONTRACT, PAGE_MIGRATIONS_OUTPUT_CONTRACT } = awai
 // Obsidian). --schema <path> substitutes a pre-generated file.
 let schemaText;
 let schemaSource;
-const { generateSchemaArtifact, supportedPageSchemaVersions } = await import(
+const { generateSchemaArtifact, supportedPageSchemaVersions, schemaArtifactVersion } = await import(
   `file://${join(bundleDir, "schema-artifact.mjs").split("file://").join("")}`
 );
 if (schemaOverride != null) {
@@ -120,11 +120,14 @@ if (schemaOverride != null) {
   schemaText = `${JSON.stringify(await generateSchemaArtifact(repoPackage.version), null, 2)}\n`;
   schemaSource = "generated headlessly from all editor profile schemas";
 }
+
 const schema = JSON.parse(schemaText);
+
 if (!schema.schema_id || !schema.schema_hash || !schema.plugin_version ||
-    schema.schema_version < 2 || !schema.profiles?.note || !schema.profiles?.title || !schema.profiles?.plain) {
-  throw new Error(`Schema artifact (${schemaSource}) lacks contract v2 profile schemas or schema identity fields.`);
+    schema.schema_version !== schemaArtifactVersion || !schema.profiles?.note || !schema.profiles?.title || !schema.profiles?.plain) {
+  throw new Error(`Schema artifact (${schemaSource}) lacks contract v${schemaArtifactVersion} profile schemas or schema identity fields.`);
 }
+
 for (const [family, version] of Object.entries(supportedPageSchemaVersions)) {
   if (schema.profiles[family]?.schema_version !== version || schema.profiles[family]?.family !== family) {
     throw new Error(`Schema artifact profile "${family}" does not match supported page version ${version}.`);

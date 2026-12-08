@@ -20,8 +20,7 @@ import {
  * content/attr change without regenerating the artifact fails here first.
  */
 
-const schema = getProfileSchema("title");
-const artifact = await buildSchemaArtifact(schema, {
+const artifact = await buildSchemaArtifact({
   pluginVersion: "0.0.0-test",
   profiles: {
     note: {
@@ -29,7 +28,11 @@ const artifact = await buildSchemaArtifact(schema, {
       schemaVersion: null,
       schema: getProfileSchema("note"),
     },
-    title: { family: "title", schemaVersion: UM_SCHEMA_VERSION_TITLE, schema },
+    title: {
+      family: "title",
+      schemaVersion: UM_SCHEMA_VERSION_TITLE,
+      schema: getProfileSchema("title"),
+    },
     plain: {
       family: "plain",
       schemaVersion: UM_SCHEMA_VERSION_PLAIN,
@@ -74,13 +77,13 @@ describe("sha256Hex", () => {
 describe("buildSchemaArtifact", () => {
   it("refuses to emit an incomplete profile set", async () => {
     await expect(
-      buildSchemaArtifact(schema, {
+      buildSchemaArtifact({
         pluginVersion: "0.0.0-test",
         profiles: {
           title: {
             family: "title",
             schemaVersion: UM_SCHEMA_VERSION_TITLE,
-            schema,
+            schema: getProfileSchema("title"),
           },
         },
       }),
@@ -106,10 +109,10 @@ describe("buildSchemaArtifact", () => {
 
   it("lists every node and mark of the schema", () => {
     expect(Object.keys(artifact.nodes).sort()).toEqual(
-      Object.keys(schema.nodes).sort(),
+      Object.keys(getProfileSchema("title").nodes).sort(),
     );
     expect(Object.keys(artifact.marks).sort()).toEqual(
-      Object.keys(schema.marks).sort(),
+      Object.keys(getProfileSchema("title").marks).sort(),
     );
   });
 
@@ -170,7 +173,7 @@ describe("buildSchemaArtifact", () => {
   });
 
   it("resolves mark rules per node type", () => {
-    const allMarks = Object.keys(schema.marks).sort();
+    const allMarks = Object.keys(getProfileSchema("title").marks).sort();
     // Unrestricted inline-content nodes allow every mark of the schema.
     expect(artifact.nodes.paragraph.marks).toEqual(allMarks);
     expect(artifact.nodes.heading.marks).toEqual(allMarks);
@@ -204,14 +207,14 @@ describe("buildSchemaArtifact", () => {
       // fromJSON only checks names, check() validates content
       // expressions and attrs against the spec.
       expect(() => {
-        const parsed = schema.nodeFromJSON(node.example);
+        const parsed = getProfileSchema("title").nodeFromJSON(node.example);
         parsed.check();
       }, name).not.toThrow();
     }
   });
 
   it("is deterministic across builds", async () => {
-    const again = await buildSchemaArtifact(schema, {
+    const again = await buildSchemaArtifact({
       pluginVersion: "0.0.0-test",
       profiles: {
         note: {
@@ -222,7 +225,7 @@ describe("buildSchemaArtifact", () => {
         title: {
           family: "title",
           schemaVersion: UM_SCHEMA_VERSION_TITLE,
-          schema,
+          schema: getProfileSchema("title"),
         },
         plain: {
           family: "plain",
@@ -244,7 +247,7 @@ describe("buildSchemaArtifact", () => {
     );
     // The plugin version is deliberately outside the fingerprint: the
     // schema hash must stay stable across releases with unchanged schema.
-    const nextVersion = await buildSchemaArtifact(schema, {
+    const nextVersion = await buildSchemaArtifact({
       pluginVersion: "9.9.9",
       profiles: {
         note: {
@@ -255,7 +258,7 @@ describe("buildSchemaArtifact", () => {
         title: {
           family: "title",
           schemaVersion: UM_SCHEMA_VERSION_TITLE,
-          schema,
+          schema: getProfileSchema("title"),
         },
         plain: {
           family: "plain",

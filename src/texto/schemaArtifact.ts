@@ -249,7 +249,6 @@ function dropUndefined(value: unknown): unknown {
  * pinned by the snapshot test and required by spec §3.11.
  */
 export async function buildSchemaArtifact(
-  schema: Schema,
   options: {
     pluginVersion: string;
     profiles: Record<

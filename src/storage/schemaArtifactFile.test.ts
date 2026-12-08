@@ -91,7 +91,7 @@ const target = {
 };
 
 async function makeArtifact() {
-  return buildSchemaArtifact(getProfileSchema("title"), {
+  return buildSchemaArtifact({
     pluginVersion: "0.0.0-test",
     profiles: {
       note: {

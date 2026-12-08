@@ -14,6 +14,7 @@
 import { JSDOM } from "jsdom";
 import { webcrypto } from "node:crypto";
 import { installBrowserGlobals } from "./browserGlobals";
+export { SCHEMA_VERSION as schemaArtifactVersion } from "../../texto/schemaArtifact";
 import {
   UM_SCHEMA_PLAIN,
   UM_SCHEMA_TITLE,
@@ -41,12 +42,13 @@ export async function generateSchemaArtifact(
       configurable: true,
       get: () => webcrypto,
     });
+
     const [{ getProfileSchema }, { buildSchemaArtifact }] = await Promise.all([
       import("../../texto/editorSchemas"),
       import("../../texto/schemaArtifact"),
     ]);
-    const schema = getProfileSchema("title");
-    return await buildSchemaArtifact(schema, {
+
+    return await buildSchemaArtifact({
       pluginVersion,
       profiles: {
         note: {
@@ -57,7 +59,7 @@ export async function generateSchemaArtifact(
         title: {
           family: UM_SCHEMA_TITLE,
           schemaVersion: UM_SCHEMA_VERSION_TITLE,
-          schema,
+          schema: getProfileSchema("title"),
         },
         plain: {
           family: UM_SCHEMA_PLAIN,
