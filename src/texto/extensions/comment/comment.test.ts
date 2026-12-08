@@ -44,7 +44,7 @@ function paragraphWithAnchor(id: string, text = "anchored"): JSONContent {
 }
 
 const plainDoc = (content: JSONContent[]): JSONContent => ({
-  type: "noteDoc",
+  type: "plainDoc",
   content,
 });
 
@@ -213,7 +213,7 @@ describe("stored-JSON helpers", () => {
 
   it("stripCommentMarkFromJson removes only the given thread's marks", () => {
     const doc: JSONContent = {
-      type: "noteDoc",
+      type: "plainDoc",
       content: [
         {
           type: "paragraph",

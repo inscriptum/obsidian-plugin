@@ -16,7 +16,7 @@ import type { MarkType, NodeType, Schema } from "prosemirror-model";
  */
 
 export const SCHEMA_ID = "inscriptum";
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 export const VALIDATION_CAPABILITY = "partial";
 
 /** Block ID contract (spec §4.4 + um-format dictionary): ids are opaque —
@@ -85,6 +85,19 @@ export interface SchemaArtifact {
   validation_capability: "full" | "partial" | "structural-only";
   validation_limits: string[];
   id_rules: typeof ID_RULES;
+  /** Per-profile schemas, generated from the same live ProseMirror schemas
+   *  used by the editor. `schema_version` is null for the unversioned .note
+   *  profile and the page-family version for .um profiles. */
+  profiles: Record<string, SchemaArtifactProfile>;
+  /** Backward-compatible aliases for the title profile. */
+  nodes: Record<string, SchemaArtifactNode>;
+  marks: Record<string, SchemaArtifactMark>;
+}
+
+export interface SchemaArtifactProfile {
+  family: string | null;
+  schema_version: number | null;
+  top_node: string;
   nodes: Record<string, SchemaArtifactNode>;
   marks: Record<string, SchemaArtifactMark>;
 }
@@ -95,8 +108,7 @@ const SCHEMA_HASH_SCOPE =
 /** Limitations the artifact cannot represent (spec §4.7: the artifact must
  *  list what it describes fully and where it falls short). */
 const VALIDATION_LIMITS = [
-  "The noteDoc content expression recorded here is the title-family rule (title, optional properties, then blocks); it also accepts note-family documents. Legacy plain-family pages without a title node are outside this rule.",
-  "Document families (note, title, plain) and their versions are application semantics and are not represented in this artifact; the schema_hash covers the shared node/mark inventory of the title profile, which is a superset.",
+  "The artifact describes the concrete ProseMirror structure and content expressions of each editor profile. Page-family versions describe compatibility and do not prove document validity.",
   "Attribute value types are not constrained by the ProseMirror schema; only presence, defaults and PM validate rules (none today) are recorded.",
   "Constraints enforced by editor code outside the schema (attachment keys assigned at creation, image/attachment asset state, comment thread ids) are not represented.",
   "validation_capability stays 'partial' until the differential corpus (insum spec §4.8) proves parity with prosemirror-model.",
@@ -116,7 +128,10 @@ export function canonicalJson(value: unknown): string {
     if (Array.isArray(v)) return `[${v.map(walk).join(",")}]`;
     const keys = Object.keys(v).sort();
     const body = keys
-      .map((k) => `${JSON.stringify(k)}:${walk((v as Record<string, unknown>)[k])}`)
+      .map(
+        (k) =>
+          `${JSON.stringify(k)}:${walk((v as Record<string, unknown>)[k])}`,
+      )
       .join(",");
     return `{${body}}`;
   };
@@ -164,7 +179,10 @@ function allowedMarkNames(schema: Schema, type: NodeType): string[] {
     .sort();
 }
 
-function nodeExample(type: NodeType, schema: Schema): Record<string, unknown> | null {
+function nodeExample(
+  type: NodeType,
+  schema: Schema,
+): Record<string, unknown> | null {
   // An empty text node ({type:"text"}) is not a valid example — fromJSON
   // rejects it; the spec allows omitting examples that cannot be safely
   // generated.
@@ -232,28 +250,67 @@ function dropUndefined(value: unknown): unknown {
  */
 export async function buildSchemaArtifact(
   schema: Schema,
-  options: { pluginVersion: string },
+  options: {
+    pluginVersion: string;
+    profiles: Record<
+      string,
+      { family: string | null; schemaVersion: number | null; schema: Schema }
+    >;
+  },
 ): Promise<SchemaArtifact> {
+  const profiles = options.profiles;
+  for (const required of ["note", "title", "plain"]) {
+    if (profiles[required] == null) {
+      throw new Error(
+        `Schema artifact is missing the required "${required}" profile`,
+      );
+    }
+  }
+  const describedProfiles = Object.fromEntries(
+    Object.keys(profiles)
+      .sort()
+      .map((id) => {
+        const profile = profiles[id];
+        const profileSchema = profile.schema;
+        return [
+          id,
+          {
+            family: profile.family,
+            schema_version: profile.schemaVersion,
+            top_node: topNodeName(profileSchema),
+            nodes: Object.fromEntries(
+              Object.keys(profileSchema.nodes)
+                .sort()
+                .map((name) => [
+                  name,
+                  describeNode(profileSchema, profileSchema.nodes[name]),
+                ]),
+            ),
+            marks: Object.fromEntries(
+              Object.keys(profileSchema.marks)
+                .sort()
+                .map((name) => [name, describeMark(profileSchema.marks[name])]),
+            ),
+          } satisfies SchemaArtifactProfile,
+        ];
+      }),
+  );
+  const title = describedProfiles.title;
+  if (title == null)
+    throw new Error("Schema artifact requires a title profile");
   const artifact: SchemaArtifact = {
     schema_id: SCHEMA_ID,
     schema_version: SCHEMA_VERSION,
     schema_hash: "",
     schema_hash_scope: SCHEMA_HASH_SCOPE,
     plugin_version: options.pluginVersion,
-    top_node: topNodeName(schema),
+    top_node: title.top_node,
     validation_capability: VALIDATION_CAPABILITY,
     validation_limits: [...VALIDATION_LIMITS],
     id_rules: { ...ID_RULES },
-    nodes: Object.fromEntries(
-      Object.keys(schema.nodes)
-        .sort()
-        .map((name) => [name, describeNode(schema, schema.nodes[name])]),
-    ),
-    marks: Object.fromEntries(
-      Object.keys(schema.marks)
-        .sort()
-        .map((name) => [name, describeMark(schema.marks[name])]),
-    ),
+    profiles: describedProfiles,
+    nodes: title.nodes,
+    marks: title.marks,
   };
   const safe = dropUndefined(artifact) as SchemaArtifact;
   const hashInput: Record<string, unknown> = { ...safe };

@@ -92,7 +92,10 @@ interface Fixture {
 
 function createFixture(
   content: JSONContent = testContent(),
-  options: { isMobileView?: boolean; profile?: "note" | "title" | "plain" } = {},
+  options: {
+    isMobileView?: boolean;
+    profile?: "note" | "title" | "plain";
+  } = {},
 ): Fixture {
   const el = createDiv();
   document.body.appendChild(el);
@@ -404,7 +407,7 @@ describe("DragHandle extension", () => {
 describe("cover header is not draggable (spec 9.1)", () => {
   function titleDocContent(): JSONContent {
     return {
-      type: "noteDoc",
+      type: "titleDoc",
       content: [
         { type: "noteTitle", content: [{ type: "text", text: "Cover" }] },
         {

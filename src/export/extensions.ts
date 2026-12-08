@@ -46,16 +46,22 @@ import { BlockIdAttributes } from "../texto/extensions/block-ids";
 import { TextAlignAttributes } from "../texto/extensions/text-align/textAlign";
 
 /**
- * The export top node: one schema for both document families. The editor
- * swaps its top node per profile (NoteDoc / TitleDoc / PlainDoc all share
- * the "noteDoc" name); the export serializes every shape through this
- * permissive one — .note (mandatory title), .um title pages (title +
- * summary header or title + properties, spec 9.1) and .um plain pages
- * (content only).
+ * The export schema accepts each document root, including the legacy root,
+ * and serializes their content with a shared set of rendering extensions.
  */
 const ExportDoc = NoteDoc.extend({
   content:
     "noteTitle? noteSummary? (noteProperty | block | attachment | image)+",
+});
+const ExportTitleDoc = ExportDoc.extend({
+  name: "titleDoc",
+  topNode: false,
+  addExtensions: () => [],
+});
+const ExportPlainDoc = ExportDoc.extend({
+  name: "plainDoc",
+  topNode: false,
+  addExtensions: () => [],
 });
 
 /**
@@ -73,6 +79,8 @@ const ExportDoc = NoteDoc.extend({
 export function getExportExtensions(): Extensions {
   return [
     ExportDoc,
+    ExportTitleDoc,
+    ExportPlainDoc,
     // attrs.id must be declared or Node.fromJSON silently drops it from
     // every stored block; it renders as data-id on the exported site.
     BlockIdAttributes,

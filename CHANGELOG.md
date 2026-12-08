@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Notepad page profiles are included in the schema used by the plugin and Node export kit.
 - The Node export kit upgrades older notepad pages to the current format with the plugin's own migrations, so notebooks saved by earlier versions can be exported by insum.
 
 ## [0.20.0] - 2026-12-03

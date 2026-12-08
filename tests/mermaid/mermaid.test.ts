@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  DOMParser as PMDOMParser,
-  DOMSerializer,
-} from "prosemirror-model";
+import { DOMParser as PMDOMParser, DOMSerializer } from "prosemirror-model";
 
 import { buildSchema } from "../helpers/buildSchema";
 import { roundTrip } from "../helpers/roundTrip";
@@ -43,6 +40,7 @@ describe("mermaid node", () => {
     // The title profile (v3) admits property rows between title and content.
     const titleDoc = {
       ...DOC_WITH_MERMAID,
+      type: "titleDoc",
       content: [
         DOC_WITH_MERMAID.content[0],
         {
@@ -62,7 +60,10 @@ describe("mermaid node", () => {
     const title = getProfileSchema("title").nodeFromJSON(titleDoc);
     expect(() => title.check()).not.toThrow();
 
-    const plain = getProfileSchema("plain").nodeFromJSON(DOC_WITH_MERMAID);
+    const plain = getProfileSchema("plain").nodeFromJSON({
+      ...DOC_WITH_MERMAID,
+      type: "plainDoc",
+    });
     expect(() => plain.check()).not.toThrow();
   });
 
@@ -77,7 +78,7 @@ describe("mermaid node", () => {
     el.dataset["code"] = "graph TD\n  A-->B";
     // The parser reads the CONTENT of the given node (as the clipboard does),
     // so the serialized block arrives wrapped. The noteDoc context needs its
-    // required noteTitle before any block, hence the h1.
+    // required noteTitle before any block in the note profile, hence the h1.
     const wrapper = document.createElement("div");
     wrapper.appendChild(document.createElement("h1"));
     wrapper.appendChild(el);
@@ -98,7 +99,8 @@ describe("mermaid node", () => {
       code: DEFAULT_MERMAID_SOURCE,
     });
     const dom = DOMSerializer.fromSchema(schema).serializeNode(node);
-    const el = (dom as HTMLElement).querySelector?.(HTML_TAG) ?? (dom as HTMLElement);
+    const el =
+      (dom as HTMLElement).querySelector?.(HTML_TAG) ?? (dom as HTMLElement);
     expect(el.tagName.toLowerCase()).toBe(HTML_TAG);
     expect(el.getAttribute("data-code")).toBe(DEFAULT_MERMAID_SOURCE);
   });

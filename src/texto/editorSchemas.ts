@@ -30,8 +30,8 @@ export interface EditorProfile {
 
 export const EDITOR_PROFILES: Record<EditorProfileId, EditorProfile> = {
   note: { id: "note", family: null, topNode: "noteDoc" },
-  title: { id: "title", family: "title", topNode: "noteDoc" },
-  plain: { id: "plain", family: "plain", topNode: "noteDoc" },
+  title: { id: "title", family: "title", topNode: "titleDoc" },
+  plain: { id: "plain", family: "plain", topNode: "plainDoc" },
 };
 
 /** Build the extension set of a profile. The "note" profile is the

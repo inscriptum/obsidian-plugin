@@ -82,13 +82,20 @@ function pluginMigration(page: PageFixture) {
   const state = interpretSchema(page);
   if (state.kind !== "openable") throw new Error("fixture must be openable");
   const current = currentSchemaVersion(state.family) ?? state.version;
+  const expectedRoot = state.family === "title" ? "titleDoc" : "plainDoc";
+  if (page.document.type !== "noteDoc" && page.document.type !== expectedRoot) {
+    throw new Error("fixture root conflicts with its profile");
+  }
   if (state.version >= current) {
+    const converted = page.document.type === "noteDoc"
+      ? { ...page.document, type: expectedRoot }
+      : page.document;
     return {
       family: state.family,
       fromVersion: state.version,
       toVersion: current,
-      migrated: false,
-      document: page.document,
+      migrated: converted !== page.document,
+      document: converted,
     };
   }
   const result = migrateNoteDoc(state.family, state.version, page.document);
@@ -98,7 +105,9 @@ function pluginMigration(page: PageFixture) {
     fromVersion: state.version,
     toVersion: result.toVersion,
     migrated: true,
-    document: result.doc,
+    document: result.doc.type === "noteDoc"
+      ? { ...result.doc, type: expectedRoot }
+      : result.doc,
   };
 }
 
@@ -273,26 +282,28 @@ describe("legacy pages that need a migration", () => {
   });
 
   it.each([["plain-v1"], ["plain-v2"]])(
-    "%s keeps its document: plain migrations only mark the version",
+    "%s keeps its content while changing to the profile root",
     (name) => {
       const page = LEGACY[name];
-      expect(successOf(page).document).toEqual(page.document);
+      const result = successOf(page).document;
+      expect({ ...result, type: page.document.type }).toEqual(page.document);
+      expect(result.type).toBe("plainDoc");
     },
   );
 });
 
-describe("pages already at the current version", () => {
-  it.each(Object.keys(CURRENT))("%s is returned untouched", (name) => {
+describe("pages at the previous version", () => {
+  it.each(Object.keys(CURRENT))("%s migrates its legacy root", (name) => {
     const input = migration(CURRENT[name]);
     const result = success(input);
     expect(result).toMatchObject({
       ok: true,
       family: input.schema,
       fromVersion: input.schemaVersion,
-      toVersion: input.schemaVersion,
-      migrated: false,
+      toVersion: input.schema === "title" ? UM_SCHEMA_VERSION_TITLE : UM_SCHEMA_VERSION_PLAIN,
+      migrated: true,
     });
-    expect(result.document).toBe(input.document);
+    expect(result.document.type).toBe(input.schema === "title" ? "titleDoc" : "plainDoc");
   });
 });
 
@@ -363,7 +374,7 @@ describe("pages without schema metadata", () => {
       family: "title",
       fromVersion: UM_SCHEMA_VERSION_TITLE,
       toVersion: UM_SCHEMA_VERSION_TITLE,
-      migrated: false,
+      migrated: CURRENT["title-v4"].document.type === "noteDoc",
     });
     const regular = migration(CURRENT["plain-v3"], {
       schema: undefined,
@@ -375,8 +386,23 @@ describe("pages without schema metadata", () => {
       family: "plain",
       fromVersion: UM_SCHEMA_VERSION_PLAIN,
       toVersion: UM_SCHEMA_VERSION_PLAIN,
-      migrated: false,
+      migrated: CURRENT["plain-v3"].document.type === "noteDoc",
     });
+  });
+
+  it("converts the legacy noteDoc root using the inferred profile and refuses conflicting roots", () => {
+    const legacyTitle = migration(CURRENT["title-v4"], { schema: null, schemaVersion: null, order: 0 });
+    const title = migratePageDocument(legacyTitle);
+    expect(title).toMatchObject({ ok: true, family: "title", migrated: true });
+    if (title.ok) expect(title.document.type).toBe("titleDoc");
+
+    const legacyPlain = migration(CURRENT["plain-v3"], { schema: null, schemaVersion: null, order: 1 });
+    const plain = migratePageDocument(legacyPlain);
+    expect(plain).toMatchObject({ ok: true, family: "plain", migrated: true });
+    if (plain.ok) expect(plain.document.type).toBe("plainDoc");
+
+    const conflict = migratePageDocument({ ...legacyTitle, document: { type: "plainDoc" } as JSONContent });
+    expect(conflict).toMatchObject({ ok: false, reason: "invalid-document" });
   });
 
   it("migrates from the version a page still carries when only the family is missing", () => {
@@ -397,8 +423,8 @@ describe("pages without schema metadata", () => {
       schemaVersion: null,
     });
     const result = success(stamped);
-    expect(result).toMatchObject({ ok: true, migrated: false });
-    expect(result.document).toBe(stamped.document);
+    expect(result).toMatchObject({ ok: true, migrated: true });
+    expect(result.document.type).toBe("titleDoc");
   });
 });
 

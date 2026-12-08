@@ -3,6 +3,7 @@ import type { App } from "obsidian";
 import { writeSchemaArtifact, schemaArtifactPath } from "./schemaArtifactFile";
 import { getProfileSchema } from "../texto/editorSchemas";
 import { buildSchemaArtifact } from "../texto/schemaArtifact";
+import { UM_SCHEMA_VERSION_PLAIN, UM_SCHEMA_VERSION_TITLE } from "./um/umTypes";
 
 /**
  * The artifact file lands in the plugin's install directory and must be
@@ -92,6 +93,23 @@ const target = {
 async function makeArtifact() {
   return buildSchemaArtifact(getProfileSchema("title"), {
     pluginVersion: "0.0.0-test",
+    profiles: {
+      note: {
+        family: null,
+        schemaVersion: null,
+        schema: getProfileSchema("note"),
+      },
+      title: {
+        family: "title",
+        schemaVersion: UM_SCHEMA_VERSION_TITLE,
+        schema: getProfileSchema("title"),
+      },
+      plain: {
+        family: "plain",
+        schemaVersion: UM_SCHEMA_VERSION_PLAIN,
+        schema: getProfileSchema("plain"),
+      },
+    },
   });
 }
 
@@ -240,9 +258,9 @@ describe("writeSchemaArtifact", () => {
     failTargetWrites(new Error("EBUSY: resource busy"));
     const artifact = await makeArtifact();
 
-    await expect(
-      writeSchemaArtifact(app, target, artifact),
-    ).rejects.toThrow(/new content kept in .*\.schema-.+\.tmp/);
+    await expect(writeSchemaArtifact(app, target, artifact)).rejects.toThrow(
+      /new content kept in .*\.schema-.+\.tmp/,
+    );
 
     // The temp copy is still there; the target was not touched.
     const temp = Object.keys(store).find((p) => p.includes(".schema-"));
@@ -256,7 +274,11 @@ describe("writeSchemaArtifact", () => {
     const { app } = makeApp({ basePath: "/vault", configDir: "" });
     const artifact = await makeArtifact();
     await expect(
-      writeSchemaArtifact(app, { ...target, pluginDir: "/elsewhere/x" }, artifact),
+      writeSchemaArtifact(
+        app,
+        { ...target, pluginDir: "/elsewhere/x" },
+        artifact,
+      ),
     ).rejects.toThrow("plugin install directory");
   });
 });

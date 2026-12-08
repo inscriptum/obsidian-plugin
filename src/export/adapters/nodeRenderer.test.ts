@@ -76,6 +76,21 @@ describe("node renderer contract", () => {
 });
 
 describe("node renderer content", () => {
+  it("renders the distinct title and plain document roots", async () => {
+    const result = await render({ images: [{ id: "media/shot.png", data: PNG_1PX }], pages: [
+      { order: 0, title: "Cover", document: { type: "titleDoc", content: [
+        { type: "noteTitle", content: [{ type: "text", text: "Cover" }] },
+        { type: "paragraph", content: [{ type: "text", text: "Title content" }] },
+      ] } },
+      { order: 1, title: "Page", document: { type: "plainDoc", content: [
+        { type: "paragraph", content: [{ type: "text", text: "Plain content" }] },
+        { type: "image", attrs: { data: { id: "media/shot.png", filename: "shot.png" } } },
+      ] } },
+    ] });
+    expect(result.html).toContain("Title content");
+    expect(result.html).toContain("Plain content");
+    expect(result.stats.imageFiles).toBe(1);
+  });
   it("renders tables, code blocks, links, images and notepad navigation", async () => {
     const result = await render({
       options: { showContents: true },

@@ -13,13 +13,18 @@ export const UM_SCHEMA_TITLE = "title";
 /** Note schema family of a regular note (spec 8.6): content blocks only,
  *  a title node is not required (9.2). */
 export const UM_SCHEMA_PLAIN = "plain";
+/** The title page's ProseMirror root node. */
+export const UM_TITLE_DOC = "titleDoc";
+/** A regular page's ProseMirror root node. */
+export const UM_PLAIN_DOC = "plainDoc";
 /** Current version of the `title` family this editor reads/writes (8.6.1).
  *  v2: table cells accept an image node (additive, mirrors the plain
  *  family's bump). v3: the fixed title+summary header became title +
  *  properties — a breaking change; v2 documents migrate lazily
  *  (noteSummary → the `description` property, 8.6.3). v4: the comment
- *  anchor mark (additive, mirrors the plain family's bump). */
-export const UM_SCHEMA_VERSION_TITLE = 4;
+ *  anchor mark (additive, mirrors the plain family's bump). v5: dedicated
+ *  `titleDoc` root; older editors cannot safely parse it. */
+export const UM_SCHEMA_VERSION_TITLE = 5;
 /** Current version of the `plain` family (8.6.1). v2: table cells accept
  *  an image node — the content-expression shape changed
  *  (editorSchemas.test pins it). v1 documents stay valid; older editors
@@ -27,8 +32,9 @@ export const UM_SCHEMA_VERSION_TITLE = 4;
  *  (image-in-cell is unparseable for them). v3: the comment anchor mark —
  *  additive (every v2 document is a valid v3 document), but a page with an
  *  anchor is unparseable for older editors (Mark.fromJSON throws), so the
- *  bump degrades such pages to "unsupported" instead. */
-export const UM_SCHEMA_VERSION_PLAIN = 3;
+ *  bump degrades such pages to "unsupported" instead. v4: dedicated
+ *  `plainDoc` root; older editors cannot safely parse it. */
+export const UM_SCHEMA_VERSION_PLAIN = 4;
 /** Manifest entry point inside the archive (section 5). */
 export const MANIFEST_PATH = "manifest.json";
 /** Recommended location of note documents (section 8.2). */

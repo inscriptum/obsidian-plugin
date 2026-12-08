@@ -60,7 +60,7 @@ describe("editor smoke: content shapes used by NotepadView", () => {
     // The exact shape the v2→v3 migration produces: title + description
     // property + content block.
     const doc: JSONContent = {
-      type: "noteDoc",
+      type: "titleDoc",
       content: [
         { type: "noteTitle", content: [{ type: "text", text: "Cover" }] },
         {
@@ -107,7 +107,7 @@ describe("editor smoke: content shapes used by NotepadView", () => {
   it("builds a title-profile editor for an empty starter title page", () => {
     const r = build(
       {
-        type: "noteDoc",
+        type: "titleDoc",
         content: [{ type: "noteTitle" }, { type: "paragraph" }],
       },
       "title",
