@@ -13,7 +13,9 @@ and a SHA-256 sidecar. The package version comes from the plugin version.
 The npm tarball includes the renderer, page migrations, export schema,
 `MANIFEST.json`, the lockfile and bundled runtime dependencies. Consumers
 need a compatible Node runtime; they do not need npm install or the source
-repository. The browser still needs network access for Mermaid.
+repository. The browser loads the versioned CSS and Mermaid from jsDelivr.
+The manifest includes the exact CSS URL and SHA-384 SRI for the packaged bytes.
+The renderer emits no separate `note.css`.
 
 The build extracts the tarball in a temporary directory and checks its kit
 file checksums, contracts, legacy migrations, and exports with images. CI

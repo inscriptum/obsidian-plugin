@@ -46,8 +46,24 @@ jobs:
       - name: E2E tests
         run: npm run test:e2e
 
+  export-node-kit:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        node: ['22.22.2', '24.15.0', '26']
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run build:export-node-kit
+
   build:
-    needs: test
+    needs: [test, export-node-kit]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -63,6 +79,14 @@ jobs:
           npm ci
           npm run build
           cp dist/main.js dist/styles.css .
+
+      - name: Build and verify npm render kit
+        run: npm run build:export-node-kit
+
+      - name: Verify stylesheet in browser
+        run: |
+          npx playwright install --with-deps chromium
+          node scripts/test-export-css-browser.mjs
 
       - name: Check for optional styles
         id: styles
@@ -90,6 +114,9 @@ jobs:
             echo "::error::No CHANGELOG section for tag $tag in CHANGELOG.md (expected header: ## [$ver])"
             exit 1
           fi
+
+      - name: Publish verified render kit
+        run: node scripts/publish-render-kit.mjs
 
       - name: Create release
         env:

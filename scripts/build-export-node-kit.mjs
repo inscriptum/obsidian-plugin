@@ -20,6 +20,7 @@ import { createRequire } from "node:module";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
+const { transform: minifyCss } = require("lightningcss");
 
 const args = process.argv.slice(2);
 const skipVerify = args.includes("--skip-verify");
@@ -115,7 +116,15 @@ const kitDir = join(repo, "dist", "export-node-kit");
 rmSync(kitDir, { recursive: true, force: true });
 mkdirSync(kitDir, { recursive: true });
 for (const name of bundleFiles) copyFileSync(join(bundleDir, name), join(kitDir, name));
+const cssBytes = minifyCss({ filename: "main.css", code: readFileSync(join(repo, "src/export/assets/note.css")), minify: true }).code;
+mkdirSync(join(kitDir, "assets"));
+writeFileSync(join(kitDir, "assets/main.css"), cssBytes);
+const stylesheet = {
+  url: `https://cdn.jsdelivr.net/npm/@insum/render-kit@${repoPackage.version}/assets/main.css`,
+  integrity: `sha384-${createHash("sha384").update(cssBytes).digest("base64")}`,
+};
 writeFileSync(join(kitDir, "schema.json"), schemaText);
+copyFileSync(join(repo, "LICENSE"), join(kitDir, "LICENSE"));
 
 writeFileSync(
   join(kitDir, "package.json"),
@@ -124,7 +133,8 @@ writeFileSync(
       name: "@insum/render-kit",
       main: "./entry.mjs",
       license: "MIT",
-      files: ["*.mjs", "schema.json", "MANIFEST.json", "npm-shrinkwrap.json", "README.md"],
+      repository: { type: "git", url: "git+https://github.com/inscriptum/obsidian-plugin.git" },
+      files: ["*.mjs", "schema.json", "MANIFEST.json", "npm-shrinkwrap.json", "README.md", "LICENSE", "assets/main.css"],
       bundledDependencies: Object.keys(kitDeps),
       version: repoPackage.version,
       type: "module",
@@ -174,7 +184,16 @@ if (!supported) {
 }
 
 const load = () => import("./renderer.mjs");
-export const renderNodeExport = (...args) => load().then((m) => m.renderNodeExport(...args));
+export const renderNodeExport = async (...args) => {
+  const output = await (await load()).renderNodeExport(...args);
+  const expected = '<link href="note.css" rel="stylesheet">';
+  if (!output.html.includes(expected)) throw new Error("Renderer stylesheet placeholder missing");
+  const link = '<link href="' + MANIFEST.stylesheet.url + '" rel="stylesheet" integrity="' + MANIFEST.stylesheet.integrity + '" crossorigin="anonymous">';
+  output.html = output.html.replace(expected, link);
+  output.files = output.files.filter((file) => file.name !== "note.css").map((file) =>
+    file.name === "index.html" ? { ...file, data: Buffer.from(output.html).toString("base64") } : file);
+  return output;
+};
 export const NODE_RENDERER_INPUT_CONTRACT = MANIFEST.inputContract;
 export const NODE_RENDERER_OUTPUT_CONTRACT = MANIFEST.outputContract;
 export const KIT_MANIFEST = MANIFEST;
@@ -335,6 +354,7 @@ const manifest = {
     inputContract: PAGE_MIGRATIONS_INPUT_CONTRACT,
     outputContract: PAGE_MIGRATIONS_OUTPUT_CONTRACT,
   },
+  stylesheet,
   lockfilePackages: lockVersions,
   dependencyLicenses: Object.fromEntries(lockPackages.map((key) => {
     const pkg = JSON.parse(readFileSync(join(kitDir, key, "package.json"), "utf8"));
@@ -343,9 +363,10 @@ const manifest = {
   checksums: {},
 };
 for (const name of readdirSync(kitDir)) {
-  if (name === "MANIFEST.json" || name === "node_modules" || name === "npm-shrinkwrap.json") continue;
+  if (name === "MANIFEST.json" || name === "node_modules" || name === "npm-shrinkwrap.json" || name === "assets") continue;
   manifest.checksums[name] = `sha256:${sha256(join(kitDir, name))}`;
 }
+manifest.checksums["assets/main.css"] = `sha256:${sha256(join(kitDir, "assets/main.css"))}`;
 manifest.checksums["npm-shrinkwrap.json"] = `sha256:${sha256(join(kitDir, "npm-shrinkwrap.json"))}`;
 writeFileSync(join(kitDir, "MANIFEST.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 
@@ -382,6 +403,10 @@ if (!skipVerify) {
     }
   }
   console.log(`[kit] Tarball checksums verified (${Object.keys(extractedManifest.checksums).length} files).`);
+  const unsupported = spawnSync("node", ["--input-type=module", "-e", 'Object.defineProperty(process.versions, "node", {value:"20.0.0"}); await import("./entry.mjs")'], { cwd: envDir, encoding: "utf8" });
+  if (unsupported.status === 0 || !unsupported.stderr.includes("requires Node.js")) {
+    throw new Error("Unsupported Node version did not produce the expected diagnostic");
+  }
 
   // Page migrations come first, before a single dependency exists: they are
   // plain Node code, and the legacy pages must come out exactly as the
@@ -542,7 +567,8 @@ expect(out.html.includes("function figureFrom"), "lightbox script ships");
 expect(out.html.includes("<table"), "tables render");
 const imageFile = out.files.find((file) => file.name === "images/pic.png");
 expect(imageFile != null && Buffer.from(imageFile.data, "base64").equals(png), "image bytes round-trip");
-expect(out.files.some((file) => file.name === "note.css"), "stylesheet ships");
+expect(!out.files.some((file) => file.name === "note.css"), "stylesheet is not copied into output");
+expect(out.html.includes(KIT_MANIFEST.stylesheet.url) && out.html.includes(KIT_MANIFEST.stylesheet.integrity) && out.html.includes('crossorigin="anonymous"'), "HTML references the exact versioned stylesheet with SRI");
 
 // The legacy cover as the CLI handles it: migrated by the kit first, then
 // rendered. The summary line became the description property and feeds the
