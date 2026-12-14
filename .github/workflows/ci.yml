@@ -34,6 +34,11 @@ jobs:
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium
 
+      - name: Build export kit and check CSS in browser
+        run: |
+          npm run build:export-node-kit
+          node scripts/test-export-css-browser.mjs
+
       - name: Typecheck
         run: npm run typecheck
 

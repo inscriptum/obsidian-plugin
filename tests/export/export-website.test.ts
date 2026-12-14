@@ -510,7 +510,7 @@ describe("buildPageHtml", () => {
     });
 
     expect(html.startsWith("<!DOCTYPE html>")).toBe(true);
-    expect(html).toContain('<link href="note.css" rel="stylesheet">');
+    expect(html).toContain('<link href="main.css" rel="stylesheet">');
     expect(html).toContain('<meta property="og:image" content="images/cover.png">');
     expect(html).toContain(
       '<meta property="article:published_time" content="2026-01-01T00:00:00.000Z">',
@@ -521,7 +521,7 @@ describe("buildPageHtml", () => {
     // assets and links are relative — the page is location-independent
     expect(html).not.toContain('src="/');
     expect(html).not.toContain('href="/');
-    expect(html).toContain('<link href="note.css"');
+    expect(html).toContain('<link href="main.css"');
     // no blog-specific branding in the generic export
     expect(html).not.toContain("inscriptum-footer");
     expect(html).not.toContain("Copyright");
@@ -672,7 +672,7 @@ describe("export serialization", () => {
     expect(html).toContain('<pre><code');
     expect(html).toContain('<div class="l">');
     expect(html).toMatch(/<span class="hljs-[a-z]+">/);
-    // task list markup expected by the note.css styles
+    // task list markup expected by the main.css styles
     expect(html).toContain("ul");
     expect(html).toContain("taskList");
     // no editor-only custom elements leak into the page

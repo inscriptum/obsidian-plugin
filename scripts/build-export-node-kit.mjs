@@ -116,7 +116,7 @@ const kitDir = join(repo, "dist", "export-node-kit");
 rmSync(kitDir, { recursive: true, force: true });
 mkdirSync(kitDir, { recursive: true });
 for (const name of bundleFiles) copyFileSync(join(bundleDir, name), join(kitDir, name));
-const cssBytes = minifyCss({ filename: "main.css", code: readFileSync(join(repo, "src/export/assets/note.css")), minify: true }).code;
+const cssBytes = minifyCss({ filename: "main.css", code: readFileSync(join(repo, "src/export/assets/main.css")), minify: true }).code;
 mkdirSync(join(kitDir, "assets"));
 writeFileSync(join(kitDir, "assets/main.css"), cssBytes);
 const stylesheet = {
@@ -186,11 +186,11 @@ if (!supported) {
 const load = () => import("./renderer.mjs");
 export const renderNodeExport = async (...args) => {
   const output = await (await load()).renderNodeExport(...args);
-  const expected = '<link href="note.css" rel="stylesheet">';
+  const expected = '<link href="main.css" rel="stylesheet">';
   if (!output.html.includes(expected)) throw new Error("Renderer stylesheet placeholder missing");
   const link = '<link href="' + MANIFEST.stylesheet.url + '" rel="stylesheet" integrity="' + MANIFEST.stylesheet.integrity + '" crossorigin="anonymous">';
   output.html = output.html.replace(expected, link);
-  output.files = output.files.filter((file) => file.name !== "note.css").map((file) =>
+  output.files = output.files.filter((file) => file.name !== "main.css").map((file) =>
     file.name === "index.html" ? { ...file, data: Buffer.from(output.html).toString("base64") } : file);
   return output;
 };
@@ -567,7 +567,7 @@ expect(out.html.includes("function figureFrom"), "lightbox script ships");
 expect(out.html.includes("<table"), "tables render");
 const imageFile = out.files.find((file) => file.name === "images/pic.png");
 expect(imageFile != null && Buffer.from(imageFile.data, "base64").equals(png), "image bytes round-trip");
-expect(!out.files.some((file) => file.name === "note.css"), "stylesheet is not copied into output");
+expect(!out.files.some((file) => file.name === "main.css"), "stylesheet is not copied into output");
 expect(out.html.includes(KIT_MANIFEST.stylesheet.url) && out.html.includes(KIT_MANIFEST.stylesheet.integrity) && out.html.includes('crossorigin="anonymous"'), "HTML references the exact versioned stylesheet with SRI");
 
 // The legacy cover as the CLI handles it: migrated by the kit first, then

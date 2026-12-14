@@ -237,9 +237,9 @@ describe("exportNotepadAsWebsite", () => {
     expect(index).toContain('content="2023-11-14T22:13:20.000Z"');
     expect(index).toContain('content="2026-09-21T14:13:20.000Z"');
 
-    // note.css is written next to the page (vitest hands back "" for the
+    // main.css is written next to the page (vitest hands back "" for the
     // ?raw import, so assert the write, not the content)
-    expect(writes.has("export/Moj-bloknot/note.css")).toBe(true);
+    expect(writes.has("export/Moj-bloknot/main.css")).toBe(true);
     const png = writes.get("export/Moj-bloknot/images/image-1.png");
     expect(Array.from(new Uint8Array(png as ArrayBuffer))).toEqual(
       Array.from(TEXT_ENCODER.encode("png-bytes")),
@@ -866,7 +866,7 @@ describe("export resource and concurrency regressions", () => {
     let paused = false;
     adapter.write = async (path, data) => {
       await originalWrite(path, data);
-      if (!paused && path.endsWith("/note.css")) {
+      if (!paused && path.endsWith("/main.css")) {
         paused = true;
         entered.resolve();
         await release.promise;
@@ -1055,7 +1055,7 @@ describe("case-insensitive export destinations", () => {
     let paused = false;
     adapter.write = async (path, data) => {
       await original(path, data);
-      if (!paused && path.endsWith("/note.css")) { paused = true; enter(); await gate; }
+      if (!paused && path.endsWith("/main.css")) { paused = true; enter(); await gate; }
     };
     const first = exportNotepadAsWebsite(app as never, makeFile(), notepad, "export", { pageId: page.id });
     await entered;

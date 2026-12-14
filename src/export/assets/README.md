@@ -1,6 +1,6 @@
 # Export stylesheet
 
-`note.css` is a generated, self-contained stylesheet written next to
+`main.css` is a generated, self-contained stylesheet written next to
 `index.html` by the "Export as website" feature. It embeds the page fonts
 (Inter, JetBrains Mono) as base64 data URIs, so an export folder needs no
 `fonts/` directory and renders identically from `file://` or any static host.
@@ -32,7 +32,7 @@ node scripts/generate-note-css.mjs --from old.css  # offline: use a local copy
 ```
 
 `--from` expects the **deployed stylesheet** (the part 3 source), not a
-generated note.css — a local copy saved with curl or a browser works, UTF-8
+generated main.css — a local copy saved with curl or a browser works, UTF-8
 BOM included (the generator strips it). The script reuses the embedded
 `@font-face` rules and the `Export additions` section from the current file
 and fails loudly if the regenerated output would still contain a
@@ -40,7 +40,7 @@ review-bot-flagged construction. When the source design (blog) changes,
 re-fetch; when the fonts change, re-derive the `@font-face` block manually:
 extract the `@font-face` rules from any exported note in
 `blog/src/public/note/*.html`, inline the four font files from
-`blog/src/public/fonts/` as data URIs, and replace part 2 in `note.css`
+`blog/src/public/fonts/` as data URIs, and replace part 2 in `main.css`
 before regenerating.
 
 Full-notepad exports keep the cover open and start with other pages collapsed

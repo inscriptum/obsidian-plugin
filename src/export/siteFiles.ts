@@ -7,7 +7,7 @@
  * because `exportWebsite.ts` is coupled to the obsidian API.
  */
 
-import noteCss from "./assets/note.css?raw";
+import noteCss from "./assets/main.css?raw";
 
 /** The stylesheet written next to index.html (fonts embedded as data URIs). */
 export { noteCss as EXPORT_NOTE_CSS };

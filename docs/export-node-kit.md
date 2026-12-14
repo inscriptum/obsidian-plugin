@@ -15,7 +15,7 @@ The npm tarball includes the renderer, page migrations, export schema,
 need a compatible Node runtime; they do not need npm install or the source
 repository. The browser loads the versioned CSS and Mermaid from jsDelivr.
 The manifest includes the exact CSS URL and SHA-384 SRI for the packaged bytes.
-The renderer emits no separate `note.css`.
+The renderer references the packaged `main.css` through that URL.
 
 The build extracts the tarball in a temporary directory and checks its kit
 file checksums, contracts, legacy migrations, and exports with images. CI

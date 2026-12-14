@@ -24,11 +24,12 @@ try {
   await page.addInitScript(() => { window.blockedStyles = []; document.addEventListener('securitypolicyviolation', (event) => window.blockedStyles.push(event.blockedURI)); });
   await page.goto(`http://127.0.0.1:${server.address().port}/`, { waitUntil: 'networkidle' });
   const status = await page.evaluate(async () => {
+    await document.fonts.load("600 32px Inter", "CSS test");
     await document.fonts.ready;
     const image = document.querySelector('article img');
-    return { css: !!document.querySelector('link[rel=stylesheet]')?.sheet, image: !!image && image.complete && image.naturalWidth > 0, fonts: document.fonts.status };
+    return { css: !!document.querySelector('link[rel=stylesheet]')?.sheet, image: !!image && image.complete && image.naturalWidth > 0, fonts: [...document.fonts].some((font) => font.family.replace(/["']/g, "") === "Inter" && font.status === "loaded") };
   });
-  if (!status.css || !status.image || status.fonts !== 'loaded') throw Error(`Export appearance failed: ${JSON.stringify(status)}`);
+  if (!status.css || !status.image || !status.fonts) throw Error(`Export appearance failed: ${JSON.stringify(status)}`);
   const blocked = await page.evaluate(async (allowed) => {
     for (const url of [allowed.replace('@insum/render-kit@', '@insum/other@'), allowed.replace(/render-kit@[^/]+/, 'render-kit@0.0.0')]) {
       const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = url; document.head.appendChild(link);

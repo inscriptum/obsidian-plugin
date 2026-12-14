@@ -85,7 +85,7 @@ export interface ExportWebsiteResult {
  * Exports a note as a self-contained static page into the vault:
  *
  *   <exportFolder>/<slug>/index.html
- *   <exportFolder>/<slug>/note.css        (stylesheet with embedded fonts)
+ *   <exportFolder>/<slug>/main.css        (stylesheet with embedded fonts)
  *   <exportFolder>/<slug>/images/<file>   (relative references)
  *
  * Re-exporting the same note overwrites the folder's files in place.
@@ -115,7 +115,7 @@ export async function exportNoteAsWebsite(
   const folder = normalizePath(`${exportFolder}/${slug}`);
   await ensureFolder(app, folder);
   await app.vault.adapter.write(`${folder}/index.html`, pageHtml);
-  await app.vault.adapter.write(`${folder}/note.css`, EXPORT_NOTE_CSS);
+  await app.vault.adapter.write(`${folder}/main.css`, EXPORT_NOTE_CSS);
 
   if (mapped.images.length > 0 || mapped.diagrams.length > 0) {
     const imagesFolder = `${folder}/images`;
