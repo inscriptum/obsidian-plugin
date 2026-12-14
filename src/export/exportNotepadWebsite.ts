@@ -230,7 +230,7 @@ export async function exportNotepadAsWebsite(
   await withExportFolderLock(app.vault.adapter, folder, async () => {
     await ensureFolder(app, folder);
     await app.vault.adapter.write(`${folder}/index.html`, pageHtml);
-    await app.vault.adapter.write(`${folder}/note.css`, noteCss);
+    await app.vault.adapter.write(`${folder}/main.css`, noteCss);
 
     if (usedAssets.size > 0 || diagrams.length > 0) {
       const imagesFolder = `${folder}/images`;

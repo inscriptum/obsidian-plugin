@@ -67,7 +67,7 @@ const LANGUAGE_CLASS_PREFIX = "language-";
  * width to the image host via `element.style.width`, overriding the layout
  * default). Layout itself (align / float) is carried by `data-align` and
  * styled in the export stylesheet — see the "Export additions" section of
- * assets/note.css, a port of texto/image style.css.
+ * assets/main.css, a port of texto/image style.css.
  */
 function figureWidthStyle(width: string | null): string {
   return width != null && width !== "" ? `width: ${width};` : "";

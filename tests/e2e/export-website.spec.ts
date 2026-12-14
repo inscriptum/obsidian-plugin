@@ -93,10 +93,10 @@ test.describe("notepad website export", () => {
     // load the exported page with its real stylesheet and images served
     // from the capture — the checks below then cover the rendered page,
     // not just strings
-    await page.route("**/note.css", (route) =>
+    await page.route("**/main.css", (route) =>
       route.fulfill({
         body: Buffer.from(
-          payload.files["export/E2E-export/note.css"],
+          payload.files["export/E2E-export/main.css"],
           "base64",
         ),
         contentType: "text/css",
@@ -220,10 +220,10 @@ test("full notepad folding respects navigation, saved state and URL overrides", 
     ] });
   });
   const html = decodeB64(payload.files[`${payload.folder}/index.html`]);
-  const css = Buffer.from(payload.files[`${payload.folder}/note.css`], "base64");
+  const css = Buffer.from(payload.files[`${payload.folder}/main.css`], "base64");
   const url = "/fold-export/index.html";
   await page.route("**/fold-export/index.html*", (route) => route.fulfill({ body: html, contentType: "text/html" }));
-  await page.route("**/fold-export/note.css", (route) => route.fulfill({ body: css, contentType: "text/css" }));
+  await page.route("**/fold-export/main.css", (route) => route.fulfill({ body: css, contentType: "text/css" }));
   await page.goto(url);
   const pages = page.locator(".export-page");
   await expect(pages).toHaveCount(2);

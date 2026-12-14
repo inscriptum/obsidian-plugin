@@ -51,7 +51,7 @@ describe("node renderer contract", () => {
     expect(result.contract).toBe(NODE_RENDERER_OUTPUT_CONTRACT);
     expect(result.stats).toEqual({ pages: 1, skippedPages: 0, imageFiles: 0, missingImages: 0, removedAttachments: 0 });
     const html = fileByName(result, "index.html");
-    const css = fileByName(result, "note.css");
+    const css = fileByName(result, "main.css");
     expect(html?.mime).toContain("text/html");
     expect(css?.mime).toContain("text/css");
     expect(atob(css!.data)).toContain("font-face");

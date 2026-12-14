@@ -1,34 +1,8 @@
 #!/usr/bin/env node
-/**
- * build-export-node-kit.mjs — the reproducible Node renderer kit
- * (issue export-node-release).
- *
- * Assembles dist/export-node-kit/: the built renderer and page-migrations
- * bundles, a pinned dependency manifest (package.json + generated
- * package-lock.json), a schema artifact for the consuming CLI, a
- * version-checking entry point, a README, and MANIFEST.json with per-file
- * SHA-256 checksums. The kit never contains node_modules or a full Mermaid
- * bundle — dependencies are installed from the lockfile by the consumer
- * (insum CI).
- *
- * Unless --skip-verify, the script then proves the kit in a clean
- * environment: a fresh temp directory OUTSIDE this repository, `npm ci`
- * from the kit's own lockfile, and a test export (images + Mermaid source
- * fallback + a legacy-shape page) run through the kit entry point. Before
- * the dependencies exist, the page migrations already have to migrate the
- * legacy pages of tests/fixtures/legacy-pages to the plugin's pinned
- * results, in plain Node with code generation from strings disabled.
- *
- * Finally packs the kit into dist/inscriptum-export-node-kit-<version>.tar.gz
- * (the compressed form insum CI attaches to a release) and writes its
- * SHA-256 next to it.
- *
- * Usage: node scripts/build-export-node-kit.mjs [--skip-verify] [--schema <path>]
- */
+/** Build and verify the self-contained @insum/render-kit npm tarball. */
 
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { gzipSync } from "node:zlib";
 import {
   copyFileSync,
   existsSync,
@@ -46,6 +20,7 @@ import { createRequire } from "node:module";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
+const { transform: minifyCss } = require("lightningcss");
 
 const args = process.argv.slice(2);
 const skipVerify = args.includes("--skip-verify");
@@ -67,10 +42,12 @@ for (const [name, version] of Object.entries(kitDeps)) {
 const NODE_ENGINES = "^22.22.2 || ^24.15.0 || >=26.0.0";
 
 function run(command, args, options = {}) {
-  const result = spawnSync(command, args, {
+  const result = spawnSync(process.platform === "win32" && command === "npm" ? "npm.cmd" : command, args, {
+    shell: process.platform === "win32" && command === "npm",
     cwd: options.cwd ?? repo,
     stdio: options.capture ? ["ignore", "pipe", "pipe"] : "inherit",
     encoding: "utf8",
+    env: options.env ?? process.env,
   });
   if (result.status !== 0) {
     throw new Error(`${command} ${args.join(" ")} failed${options.capture ? `:\n${result.stderr}` : ""}`);
@@ -139,19 +116,30 @@ const kitDir = join(repo, "dist", "export-node-kit");
 rmSync(kitDir, { recursive: true, force: true });
 mkdirSync(kitDir, { recursive: true });
 for (const name of bundleFiles) copyFileSync(join(bundleDir, name), join(kitDir, name));
+const cssBytes = minifyCss({ filename: "main.css", code: readFileSync(join(repo, "src/export/assets/main.css")), minify: true }).code;
+mkdirSync(join(kitDir, "assets"));
+writeFileSync(join(kitDir, "assets/main.css"), cssBytes);
+const stylesheet = {
+  url: `https://cdn.jsdelivr.net/npm/@insum/render-kit@${repoPackage.version}/assets/main.css`,
+  integrity: `sha384-${createHash("sha384").update(cssBytes).digest("base64")}`,
+};
 writeFileSync(join(kitDir, "schema.json"), schemaText);
+copyFileSync(join(repo, "LICENSE"), join(kitDir, "LICENSE"));
 
 writeFileSync(
   join(kitDir, "package.json"),
   `${JSON.stringify(
     {
-      name: "inscriptum-export-node",
-      private: true,
+      name: "@insum/render-kit",
+      main: "./entry.mjs",
+      license: "MIT",
+      repository: { type: "git", url: "git+https://github.com/inscriptum/obsidian-plugin.git" },
+      files: ["*.mjs", "schema.json", "MANIFEST.json", "npm-shrinkwrap.json", "README.md", "LICENSE", "assets/main.css"],
+      bundledDependencies: Object.keys(kitDeps),
       version: repoPackage.version,
       type: "module",
       engines: { node: NODE_ENGINES },
-      // Pinned exact versions, mirrored from the repo's own devDependencies:
-      // the kit installs only these two packages and nothing else.
+      // Runtime packages are included in the published tarball.
       dependencies: kitDeps,
     },
     null,
@@ -196,7 +184,16 @@ if (!supported) {
 }
 
 const load = () => import("./renderer.mjs");
-export const renderNodeExport = (...args) => load().then((m) => m.renderNodeExport(...args));
+export const renderNodeExport = async (...args) => {
+  const output = await (await load()).renderNodeExport(...args);
+  const expected = '<link href="main.css" rel="stylesheet">';
+  if (!output.html.includes(expected)) throw new Error("Renderer stylesheet placeholder missing");
+  const link = '<link href="' + MANIFEST.stylesheet.url + '" rel="stylesheet" integrity="' + MANIFEST.stylesheet.integrity + '" crossorigin="anonymous">';
+  output.html = output.html.replace(expected, link);
+  output.files = output.files.filter((file) => file.name !== "main.css").map((file) =>
+    file.name === "index.html" ? { ...file, data: Buffer.from(output.html).toString("base64") } : file);
+  return output;
+};
 export const NODE_RENDERER_INPUT_CONTRACT = MANIFEST.inputContract;
 export const NODE_RENDERER_OUTPUT_CONTRACT = MANIFEST.outputContract;
 export const KIT_MANIFEST = MANIFEST;
@@ -220,10 +217,7 @@ revision \`${"${MANIFEST.sourceRevision}"}\`.
 ## Requirements
 
 - Node.js ${"${MANIFEST.nodeEngines.range}"} (checked by entry.mjs with a clear diagnostic).
-- Network access for \`npm ci\` (installs exactly the lockfile tree —
-  jsdom ${kitDeps.jsdom} and dompurify ${kitDeps.dompurify} with their
-  pinned transitives, derived from the repository lockfile) and, at render
-  time, for the reader's browser to load Mermaid from the pinned CDN
+- At reader time, network access for the browser to load Mermaid from the pinned CDN
   (documents render as readable source text without it — no Mermaid
   bundle ships inside the kit).
 
@@ -284,8 +278,8 @@ validating it against schema.json, remain the caller's steps.
 ## Reproducibility
 
 MANIFEST.json pins the source revision, dependency versions with licenses,
-and the SHA-256 of every shipped file. \`npm ci\` + the checksums reproduce
-the exact dependency tree; the kit itself never ships node_modules.
+and SHA-256 checksums for the kit files. The npm tarball includes its runtime
+dependency tree, derived from the repository lockfile.
 `,
 );
 
@@ -298,14 +292,14 @@ const rootLock = JSON.parse(readFileSync(join(repo, "package-lock.json"), "utf8"
 function buildKitLockfile() {
   const lockPackages = rootLock.packages ?? {};
   const out = {
-    name: "inscriptum-export-node",
+    name: "@insum/render-kit",
     version: repoPackage.version,
     lockfileVersion: rootLock.lockfileVersion,
     requires: true,
     packages: {
       // npm ci validates the kit package.json against this root entry.
       "": {
-        name: "inscriptum-export-node",
+        name: "@insum/render-kit",
         version: repoPackage.version,
         dependencies: { ...kitDeps },
       },
@@ -332,7 +326,8 @@ function buildKitLockfile() {
   return out;
 }
 const lockfile = buildKitLockfile();
-writeFileSync(join(kitDir, "package-lock.json"), `${JSON.stringify(lockfile, null, 2)}\n`);
+writeFileSync(join(kitDir, "npm-shrinkwrap.json"), `${JSON.stringify(lockfile, null, 2)}\n`);
+run("npm", ["ci", "--ignore-scripts", "--no-audit", "--no-fund"], { cwd: kitDir });
 const lockPackages = Object.keys(lockfile.packages ?? {}).filter((key) => key.startsWith("node_modules/"));
 const lockVersions = {};
 for (const key of lockPackages) {
@@ -359,60 +354,38 @@ const manifest = {
     inputContract: PAGE_MIGRATIONS_INPUT_CONTRACT,
     outputContract: PAGE_MIGRATIONS_OUTPUT_CONTRACT,
   },
+  stylesheet,
   lockfilePackages: lockVersions,
+  dependencyLicenses: Object.fromEntries(lockPackages.map((key) => {
+    const pkg = JSON.parse(readFileSync(join(kitDir, key, "package.json"), "utf8"));
+    return [key, { version: pkg.version, license: pkg.license ?? "UNKNOWN" }];
+  })),
   checksums: {},
 };
 for (const name of readdirSync(kitDir)) {
-  if (name === "MANIFEST.json" || name === "node_modules" || name === "package-lock.json") continue;
+  if (name === "MANIFEST.json" || name === "node_modules" || name === "npm-shrinkwrap.json" || name === "assets") continue;
   manifest.checksums[name] = `sha256:${sha256(join(kitDir, name))}`;
 }
-manifest.checksums["package-lock.json"] = `sha256:${sha256(join(kitDir, "package-lock.json"))}`;
+manifest.checksums["assets/main.css"] = `sha256:${sha256(join(kitDir, "assets/main.css"))}`;
+manifest.checksums["npm-shrinkwrap.json"] = `sha256:${sha256(join(kitDir, "npm-shrinkwrap.json"))}`;
 writeFileSync(join(kitDir, "MANIFEST.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 
-// 6. Pack deterministically: a minimal ustar writer pins every header
-// field (mtime epoch, uid/gid 0, mode 0644, sorted entries) and the gzip
-// stream carries no timestamp — the same revision produces a byte-identical
-// tarball on any machine. The sidecar uses the standard checksum format
-// shasum -a 256 -c accepts.
-function ustarHeader(name, size, typeflag, mode) {
-  const header = Buffer.alloc(512);
-  header.write(name.slice(0, 100), 0, 100, "utf8");
-  header.write(`${mode}\0`, 100, 8, "utf8");
-  header.write("0000000\0", 108, 8, "utf8"); // uid
-  header.write("0000000\0", 116, 8, "utf8"); // gid
-  header.write(`${size.toString(8).padStart(11, "0")}\0`, 124, 12, "utf8");
-  header.write("00000000000\0", 136, 12, "utf8"); // mtime = epoch
-  header.write("        ", 148, 8, "utf8"); // checksum placeholder (spaces)
-  header.write(typeflag, 156, 1, "utf8");
-  header.write("ustar\0", 257, 6, "utf8");
-  header.write("00", 263, 2, "utf8");
-  let sum = 0;
-  for (const byte of header) sum += byte;
-  header.write(`${sum.toString(8).padStart(6, "0")}\0 `, 148, 8, "utf8");
-  return header;
-}
-function packTarGz(dir, outPath) {
-  // Every entry carries the export-node-kit/ prefix so unpacking stays
-  // inside one directory; the directory itself is traversable (0755).
-  const names = readdirSync(dir).sort();
-  const chunks = [ustarHeader("export-node-kit/", 0, "5", "0000755")];
-  for (const name of names) {
-    const data = readFileSync(join(dir, name));
-    chunks.push(ustarHeader(`export-node-kit/${name}`, data.length, "0", "0000644"), data);
-    const padding = (512 - (data.length % 512)) % 512;
-    if (padding > 0) chunks.push(Buffer.alloc(padding));
+// npm packs the exact bundled runtime dependencies installed from the lockfile.
+const pack = () => JSON.parse(run("npm", ["pack", "--ignore-scripts", "--json", "--pack-destination", join(repo, "dist")], { cwd: kitDir, capture: true, env: { ...process.env, npm_config_cache: join(tmpdir(), "insum-pack-cache") } }).stdout);
+const firstPack = pack();
+for (const file of firstPack[0].files) {
+  if (file.path.startsWith("node_modules/")) {
+    manifest.checksums[file.path] = `sha256:${sha256(join(kitDir, file.path))}`;
   }
-  chunks.push(Buffer.alloc(1024)); // two zero blocks terminate the archive
-  const gzipped = gzipSync(Buffer.concat(chunks), { mtime: 0 });
-  writeFileSync(outPath, gzipped);
 }
-const tarball = join(repo, "dist", `inscriptum-export-node-kit-${repoPackage.version}.tar.gz`);
-packTarGz(kitDir, tarball);
+writeFileSync(join(kitDir, "MANIFEST.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+const packed = pack();
+const tarball = join(repo, "dist", packed[0].filename);
 const tarballHash = sha256(tarball);
-writeFileSync(`${tarball}.sha256`, `${tarballHash}  inscriptum-export-node-kit-${repoPackage.version}.tar.gz\n`);
+writeFileSync(`${tarball}.sha256`, `${tarballHash}  ${packed[0].filename}\n`);
 // 7. End-to-end verification: the PACKED TARBALL is extracted into a temp
-// directory outside this repository, dependencies installed strictly from
-// the kit lockfile, then a real export runs from the extracted kit — what
+// directory outside this repository, then a real export runs without installing
+// dependencies — what
 // ships is what gets tested, not a pre-pack copy.
 if (!skipVerify) {
   console.log("[kit] Verifying in a clean environment…");
@@ -430,6 +403,10 @@ if (!skipVerify) {
     }
   }
   console.log(`[kit] Tarball checksums verified (${Object.keys(extractedManifest.checksums).length} files).`);
+  const unsupported = spawnSync("node", ["--input-type=module", "-e", 'Object.defineProperty(process.versions, "node", {value:"20.0.0"}); await import("./entry.mjs")'], { cwd: envDir, encoding: "utf8" });
+  if (unsupported.status === 0 || !unsupported.stderr.includes("requires Node.js")) {
+    throw new Error("Unsupported Node version did not produce the expected diagnostic");
+  }
 
   // Page migrations come first, before a single dependency exists: they are
   // plain Node code, and the legacy pages must come out exactly as the
@@ -514,7 +491,6 @@ console.log("[kit-verify] MIGRATIONS PASS");
   );
   run("node", ["--disallow-code-generation-from-strings", "verify-migrations.mjs"], { cwd: envDir });
 
-  run("npm", ["ci", "--ignore-scripts", "--no-audit", "--no-fund"], { cwd: envDir });
 
   writeFileSync(
     join(envDir, "verify.mjs"),
@@ -591,7 +567,8 @@ expect(out.html.includes("function figureFrom"), "lightbox script ships");
 expect(out.html.includes("<table"), "tables render");
 const imageFile = out.files.find((file) => file.name === "images/pic.png");
 expect(imageFile != null && Buffer.from(imageFile.data, "base64").equals(png), "image bytes round-trip");
-expect(out.files.some((file) => file.name === "note.css"), "stylesheet ships");
+expect(!out.files.some((file) => file.name === "main.css"), "stylesheet is not copied into output");
+expect(out.html.includes(KIT_MANIFEST.stylesheet.url) && out.html.includes(KIT_MANIFEST.stylesheet.integrity) && out.html.includes('crossorigin="anonymous"'), "HTML references the exact versioned stylesheet with SRI");
 
 // The legacy cover as the CLI handles it: migrated by the kit first, then
 // rendered. The summary line became the description property and feeds the

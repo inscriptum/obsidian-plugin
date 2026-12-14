@@ -5,7 +5,7 @@
  * (blog/src/components/draft/draft.service.ts, publishDraft): same body
  * structure (`article > section+`) and meta set so an exported page can be
  * dropped into that blog unchanged. Differences: the stylesheet is a local
- * relative `note.css` with fonts embedded (no inline style, no site
+ * relative `main.css` with fonts embedded (no inline style, no site
  * absolute paths). Small standalone scripts add navigation and controls.
  */
 
@@ -362,7 +362,7 @@ ${meta.toc
     <meta name="twitter:card" content="summary">
     <meta name="twitter:title" content="${meta.title}">
     <meta name="twitter:description" content="${meta.description}">
-    <link href="note.css" rel="stylesheet">
+    <link href="main.css" rel="stylesheet">
   </head>
   <body>${toc}
     <article>

@@ -213,7 +213,7 @@ export function assertNoFlaggedFeatures(css) {
   }
   if (offenders.length > 0) {
     throw new Error(
-      "generated note.css still contains review-bot-flagged CSS — " +
+      "generated main.css still contains review-bot-flagged CSS — " +
         "extend stripFlaggedFeatures or fix the upstream: " +
         offenders.join("; "),
     );

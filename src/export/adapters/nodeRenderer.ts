@@ -98,7 +98,7 @@ export interface NodeRendererInput {
 }
 
 export interface NodeRendererOutputFile {
-  /** Path relative to the site root (`index.html`, `note.css`,
+  /** Path relative to the site root (`index.html`, `main.css`,
    *  `images/<name>`). */
   name: string;
   mime: string;
@@ -422,7 +422,7 @@ export async function renderNodeExport(input: NodeRendererInput): Promise<NodeRe
 
     const files: NodeRendererOutputFile[] = [
       { name: "index.html", mime: "text/html; charset=utf-8", data: encodeBase64(result.html) },
-      { name: "note.css", mime: "text/css; charset=utf-8", data: encodeBase64(EXPORT_NOTE_CSS) },
+      { name: "main.css", mime: "text/css; charset=utf-8", data: encodeBase64(EXPORT_NOTE_CSS) },
       ...filesById.values(),
     ];
 

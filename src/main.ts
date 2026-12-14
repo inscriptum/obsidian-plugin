@@ -571,7 +571,7 @@ export default class NotesPlugin extends Plugin {
   }
 
   /** "Export as website": serialize the note into a self-contained static
-   *  page (index.html + note.css + images) inside the vault. */
+   *  page (index.html + main.css + images) inside the vault. */
   refreshSpellcheck(): void {
     for (const leaf of this.app.workspace.getLeavesOfType(NOTE_VIEW_TYPE))
       if (leaf.view instanceof NoteView) leaf.view.updateSpellcheck();
@@ -611,7 +611,7 @@ export default class NotesPlugin extends Plugin {
   }
 
   /** "Export as website" for a notepad: every page flows into one static
-   *  page (index.html + note.css + images), meta from the title page. */
+   *  page (index.html + main.css + images), meta from the title page. */
   private async exportNotepadAsWebsite(
     view: NotepadView,
     pageId?: string,
@@ -831,7 +831,7 @@ class InscriptumSettingTab extends PluginSettingTab {
           defaultValue: DEFAULT_SETTINGS.exportFolder,
         },
         name: "Export folder",
-        desc: "Vault folder where the 'export as website' command writes its output. Each note becomes a self-contained subfolder (index.html, note.css, images) that can be hosted anywhere or opened directly from disk.",
+        desc: "Vault folder where the 'export as website' command writes its output. Each note becomes a self-contained subfolder (index.html, main.css, images) that can be hosted anywhere or opened directly from disk.",
       },
       {
         control: {
@@ -911,7 +911,7 @@ class InscriptumSettingTab extends PluginSettingTab {
     new Setting(containerEl)
       .setName("Export folder")
       .setDesc(
-        "Vault folder where the 'export as website' command writes its output. Each note becomes a self-contained subfolder (index.html, note.css, images) that can be hosted anywhere or opened directly from disk.",
+        "Vault folder where the 'export as website' command writes its output. Each note becomes a self-contained subfolder (index.html, main.css, images) that can be hosted anywhere or opened directly from disk.",
       )
       .addText((text) =>
         text
