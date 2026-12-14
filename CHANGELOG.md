@@ -11,11 +11,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Website exports now name their local stylesheet `main.css`.
 
-### Added
-
-- The Node export kit now includes its runtime dependencies for use without an installation step.
-- Published exports load the stylesheet from a versioned, integrity-checked URL.
-
 ## [0.21.0] - 2026-12-11
 
 ### Fixed
