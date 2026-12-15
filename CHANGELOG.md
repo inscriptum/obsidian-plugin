@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Select All inside a code block now selects its text for copying.
+
 ### Changed
 
 - Website exports now name their local stylesheet `main.css`.
