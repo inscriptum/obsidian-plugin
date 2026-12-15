@@ -27,7 +27,7 @@ fs.mkdirSync(path.dirname(obsidianShim), { recursive: true });
 fs.writeFileSync(
   obsidianShim,
   [
-    "export const Platform = { isIosApp: false, isMacOS: true, isMobile: false, isMobileApp: false, isPhone: false, isTablet: false };",
+    "export const Platform = { isIosApp: false, isMacOS: /^Mac/.test(navigator.platform), isMobile: false, isMobileApp: false, isPhone: false, isTablet: false };",
     // Minimal moment: NotepadView's folded-row meta formats stamps with
     // "L LT" and "YYYY-MM-DD HH:mm:ss" (um-page-updated-at). Only the token
     // shapes those formats use are supported.

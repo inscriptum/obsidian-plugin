@@ -8,11 +8,7 @@ import {
 import type { ExtendedRegExpMatchArray } from "../../core/@types";
 import { elTag } from "../../../tags";
 import { type Node as PMNode, Slice } from "prosemirror-model";
-import {
-  type EditorState,
-  Plugin,
-  TextSelection,
-} from "prosemirror-state";
+import { type EditorState, Plugin, TextSelection } from "prosemirror-state";
 
 import { addCommands } from "./commands";
 import { carryRowBlockIds } from "./utils/carryRowBlockIds";
@@ -186,9 +182,21 @@ export const HljsCodeBlock = Node.create<HljsCodeBlockOptions>({
           return false;
         }
 
-        const parentNodePos = editor.state.doc.resolve($anchor.pos).before(1);
+        const depth = $anchor.depth - 1;
+        if ($anchor.node(depth).type.name !== "hljsCodeBlock") {
+          return false;
+        }
 
-        return editor.commands.setNodeSelection(parentNodePos);
+        const block = $anchor.node(depth);
+        const start = $anchor.start(depth);
+        const first = start + 1;
+        const last = start + block.content.size - 1;
+        editor.view.dispatch(
+          editor.state.tr.setSelection(
+            TextSelection.create(editor.state.doc, first, last),
+          ),
+        );
+        return true;
       },
 
       // Replace a Shift+Enter to an Enter
@@ -467,7 +475,7 @@ export const HljsCodeBlock = Node.create<HljsCodeBlockOptions>({
 
       const language = findLanguageByCssClass(
         (node.attrs as HljsCodeBlockAttrs).class,
-        (this.options).languageClassPrefix,
+        this.options.languageClassPrefix,
       );
 
       if (isString(language)) {
@@ -601,7 +609,7 @@ export const HljsCodeBlock = Node.create<HljsCodeBlockOptions>({
 
           const language = findLanguageByCssClass(
             (updatedNode.attrs as HljsCodeBlockAttrs).class,
-            (this.options).languageClassPrefix,
+            this.options.languageClassPrefix,
           );
 
           // Coarse-pointer UI: keep the language button label in sync (the
