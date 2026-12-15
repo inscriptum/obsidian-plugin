@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { resolve } from 'node:path';
 
 const npmVersion = spawnSync('npm', ['--version'], { encoding: 'utf8' });
 const [npmMajor, npmMinor, npmPatch] = npmVersion.stdout.trim().split('.').map(Number);
@@ -9,7 +10,7 @@ if (npmVersion.status !== 0 || !(npmMajor > 11 || (npmMajor === 11 && (npmMinor 
 const version = JSON.parse(readFileSync('package.json', 'utf8')).version;
 const tag = process.env.GITHUB_REF_NAME?.replace(/^v/, '');
 if (tag !== version) throw new Error(`Release tag ${tag} does not match package version ${version}`);
-const tarball = `dist/insum-render-kit-${version}.tgz`;
+const tarball = resolve(`dist/insum-render-kit-${version}.tgz`);
 const integrity = `sha512-${createHash('sha512').update(readFileSync(tarball)).digest('base64')}`;
 const registry = await fetch(`https://registry.npmjs.org/@insum%2frender-kit/${encodeURIComponent(version)}`, { redirect: 'error' });
 if (registry.status === 200) {
