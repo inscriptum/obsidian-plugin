@@ -103,41 +103,52 @@ test("empty blocks and repeated selection do not throw", async ({ page }) => {
   ).toContain("after");
 });
 
-test("document selection outside code keeps folded sections folded", async ({
-  page,
-}) => {
-  await openHarness(page);
-  await mount(
+for (const [platform, shortcut] of [
+  ["Linux x86_64", "Control+a"],
+  ["MacIntel", "Meta+a"],
+] as const) {
+  test(`document selection outside code keeps folded sections folded on ${platform}`, async ({
     page,
-    noteDoc(
-      heading(2, "Section"),
-      p("hidden"),
-      heading(2, "Next"),
-      p("visible"),
-      code(["code"]),
-    ),
-  );
-  await page.evaluate(() => {
-    const editor = window.__e2e.editor!;
-    let headingPos = -1;
-    editor.state.doc.descendants((node, pos) => {
-      if (node.type.name === "heading" && headingPos < 0) headingPos = pos;
+  }) => {
+    await page.addInitScript((value) => {
+      Object.defineProperty(navigator, "platform", {
+        value,
+        configurable: true,
+      });
+    }, platform);
+    await openHarness(page);
+    await mount(
+      page,
+      noteDoc(
+        heading(2, "Section"),
+        p("hidden"),
+        heading(2, "Next"),
+        p("visible"),
+        code(["code"]),
+      ),
+    );
+    await page.evaluate(() => {
+      const editor = window.__e2e.editor!;
+      let headingPos = -1;
+      editor.state.doc.descendants((node, pos) => {
+        if (node.type.name === "heading" && headingPos < 0) headingPos = pos;
+      });
+      editor.commands.foldHeading(headingPos);
+      editor.view.focus();
+      editor.commands.setTextSelection(headingPos + 2);
     });
-    editor.commands.foldHeading(headingPos);
-    editor.view.focus();
-    editor.commands.setTextSelection(headingPos + 2);
+    expect(await page.evaluate(() => window.__e2e.headingFolds())).toHaveLength(
+      1,
+    );
+    await page.keyboard.press(shortcut);
+    expect(await page.evaluate(() => window.__e2e.headingFolds())).toHaveLength(
+      1,
+    );
+    const selected = await page.evaluate(() => {
+      const { selection, doc } = window.__e2e.editor!.state;
+      return { from: selection.from, to: selection.to, size: doc.content.size };
+    });
+    expect(selected.from).toBeLessThan(4);
+    expect(selected.to).toBeGreaterThan(selected.size - 4);
   });
-  expect(await page.evaluate(() => window.__e2e.headingFolds())).toHaveLength(
-    1,
-  );
-  await page.keyboard.press("ControlOrMeta+a");
-  expect(await page.evaluate(() => window.__e2e.headingFolds())).toHaveLength(
-    1,
-  );
-  const selected = await page.evaluate(() => {
-    const { selection, doc } = window.__e2e.editor!.state;
-    return { from: selection.from, to: selection.to, size: doc.content.size };
-  });
-  expect(selected.from).toBeLessThan(4);
-  expect(selected.to).toBeGreaterThan(selected.size - 4);
-});
+}
