@@ -1,4 +1,4 @@
-# <img src="assets/identity/D1.1-character.svg" width="48" height="48" alt=""> Inscriptum
+# <picture><source media="(prefers-color-scheme: dark)" srcset="assets/identity/D1.1-character-dark.svg"><img src="assets/identity/D1.1-character.svg" width="48" height="48" align="absmiddle" alt=""></picture> Inscriptum
 
 **A comfortable editor for creating structured documents.**
 
