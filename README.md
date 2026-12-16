@@ -1,13 +1,12 @@
-<div align="center">
-  <img src="assets/identity/D1.1-character.svg" width="88" height="88" alt="Inscriptum logo">
-  <h1>Inscriptum</h1>
-  <p><strong>A comfortable editor for creating structured documents.</strong><br>Local-first rich text editing for Obsidian.</p>
-  <p>
-    <a href="https://community.obsidian.md/plugins/inscriptum"><img src="https://img.shields.io/badge/Obsidian-plugin-blueviolet?logo=obsidian&amp;logoColor=white" alt="Obsidian plugin"></a>
-    <a href="https://github.com/inscriptum/obsidian-plugin/releases/latest"><img src="https://img.shields.io/github/v/release/inscriptum/obsidian-plugin?logo=github" alt="Latest release"></a>
-    <a href="LICENSE"><img src="https://img.shields.io/github/license/inscriptum/obsidian-plugin" alt="MIT license"></a>
-  </p>
-</div>
+# <img src="assets/identity/D1.1-character.svg" width="48" height="48" alt=""> Inscriptum
+
+**A comfortable editor for creating structured documents.**
+
+Local-first rich text editing for Obsidian.
+
+[![Obsidian plugin](https://img.shields.io/badge/Obsidian-plugin-blueviolet?logo=obsidian&logoColor=white)](https://community.obsidian.md/plugins/inscriptum)
+[![Latest release](https://img.shields.io/github/v/release/inscriptum/obsidian-plugin?logo=github)](https://github.com/inscriptum/obsidian-plugin/releases/latest)
+[![License](https://img.shields.io/github/license/inscriptum/obsidian-plugin)](LICENSE)
 
 Inscriptum lets you create and edit rich documents without having to write Markdown. Work in notebooks — one file that keeps many related pages together. Your documents stay local and under your control: no cloud, no account, no lock-in.
 
