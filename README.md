@@ -1,8 +1,8 @@
 # <img src="assets/identity/D1-notebook.svg" width="48" height="48" align="absmiddle" alt=""> Inscriptum
 
-**A comfortable editor for creating structured documents.**
+**Multi-page documents for Obsidian.**
 
-Local-first rich text editing for Obsidian.
+One file. Many pages. Local-first rich text editing for Obsidian.
 
 [![Obsidian plugin](https://img.shields.io/badge/Obsidian-plugin-blueviolet?logo=obsidian&logoColor=white)](https://community.obsidian.md/plugins/inscriptum)
 [![Latest release](https://img.shields.io/github/v/release/inscriptum/obsidian-plugin?logo=github)](https://github.com/inscriptum/obsidian-plugin/releases/latest)
@@ -11,9 +11,17 @@ Local-first rich text editing for Obsidian.
 Inscriptum lets you create and edit rich documents without having to write Markdown. Work in notebooks — one file that keeps many related pages together. Your documents stay local and under your control: no cloud, no account, no lock-in.
 
 
-![Rich text editing example](demo/hero.webp)
+![Project notebook with an overview and related pages on desktop](demo/project-desktop.png)
+
+![Project notebook with the text menu open on mobile](demo/project-mobile.png)
 
 The Obsidian plugin brings Inscriptum to your Obsidian vault, allowing you to use the editor alongside your existing notes and workflow.
+
+If Inscriptum is useful to you, consider [starring it on GitHub](https://github.com/inscriptum/obsidian-plugin) or leaving a [rating and review](https://www.obsidianstats.com/plugins/inscriptum). Questions and feedback are welcome in [Issues](https://github.com/inscriptum/obsidian-plugin/issues).
+
+Inscriptum notebooks use the `.um` format, a ZIP container with pages and embedded assets; they are not Markdown files and require Inscriptum to edit. Your existing `.md` notes continue to work in Obsidian as usual. You can also export a notebook as a self-contained website.
+
+Try it: [download Project.um](demo/Project.um?raw=1), save it in your vault, and open it after enabling Inscriptum. It contains a sample project with a plan, meeting notes, decisions, and resources.
 
 ## Getting started
 
@@ -26,31 +34,19 @@ The Obsidian plugin brings Inscriptum to your Obsidian vault, allowing you to us
 
 * **WYSIWYG rich text editing** — headings, lists, quotes, highlights, text alignment (left, center, right) and code blocks, all without Markdown syntax
 
-  ![Rich text editing in Inscriptum: formatted document with a task checklist, a colored table and the formatting bubble menu](demo/editing.png)
-
 * **Bubble menu** for quick formatting right above your selection
 * **Notebooks** (`.um`): many pages in one file, with a cover page, a pages drawer and notebook-wide search
-
-  ![Notebook: cover with properties and the pages drawer](demo/notepad.png)
 
 * **Cover properties**: add fields (description, tags, status, any name) to a notebook's cover, as text or lists
 * **Headings and structured documents**, with foldable sections
 * **Comments** (in notebooks): select text, hit «Comment» and discuss it in a side panel — threads with replies, resolve/unresolve and an Open/Resolved filter
 
-  ![Comments panel with two threads beside the highlighted anchors](demo/comments.png)
-
 * **Internal links**: type «[[» and pick a file from the suggestion popup to link files and notebooks together; links open on click and survive edits
-
-  ![Internal link suggestion popup over typed text](demo/links.png)
 
 * **Tables**: cell selection, cell fill colors, Word-style borders and images inside cells; duplicate rows and columns with one click
 
-  ![Table with selected cells and the cell fill palette open](demo/tables.png)
-
 * **Spreadsheet exchange**: table cells copied from Inscriptum paste into Excel and Google Sheets as proper cells — and spreadsheet data pastes into your tables cell by cell
 * **Search that reaches folded sections** — in a page or across a whole notebook; jumping to a match hidden in a folded section unfolds just that section, so the hit is on screen
-
-  ![Notebook search: jumping to a match unfolded the Notes page and highlighted the hit](demo/search.png)
 
 * **Images**: resizing, text wrap layouts, and a gallery viewer with zoom and pan
 * **Mermaid diagrams**: insert from the toolbar, edit the source with live syntax checks, render as theme-aware images
