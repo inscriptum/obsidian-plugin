@@ -21,7 +21,7 @@ vi.mock("../storage/noteStorage", async (importOriginal) => {
 
 const { NoteView } = await import("../NoteView");
 const { writeNote } = await import("../storage/noteStorage");
-import { UmDocument } from "../storage/um/umNotepad";
+import { UmDocument } from "../storage/um/umDocument";
 
 const req = createRequire(import.meta.url);
 const shimStore = new Map<string, string>();

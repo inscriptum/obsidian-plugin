@@ -1,11 +1,11 @@
-/* NotepadView (.um) — flat document of collapsible note sections.
+/* UmView (.um) — flat document of collapsible note sections.
    Layout follows the blog draft view: page order + fold chevron in the left
    margin, content column with a thin rule, light separators between pages,
    ghost add/delete controls under each section. */
 
 /* The selector must outrank Obsidian's `.workspace-leaf-content .view-content`
    (0,2,0) — its 12px side padding would steal width from the content column
-   and skew the nav drawer's push/overlay fit (see navFits in NotepadView). */
+   and skew the nav drawer's push/overlay fit (see navFits in UmView). */
 .view-content.notepad-view-container {
   position: relative;
   display: flex;
@@ -61,7 +61,7 @@
 
 /* ── Push vs overlay ──
    When the whole column fits right of the drawer (.notepad-nav-push on the
-   container, kept live by NotepadView), an open drawer takes the left strip
+   container, kept live by UmView), an open drawer takes the left strip
    and the column re-anchors right after it: a fixed padding gap, the column
    at its FULL width — the scroller's right padding is dropped while pushed
    (an empty padding must not shrink the column; the fit check in navFits()
@@ -71,10 +71,10 @@
    (rule below) so the drawer covers as little of it as the width allows.
    The column never shrinks for the drawer's sake. The closed state centers
    the column in both modes, so the re-anchor cannot be interpolated in CSS
-   (auto margin → 0) — NotepadView flips it with a transform (FLIP) while
+   (auto margin → 0) — UmView flips it with a transform (FLIP) while
    the scroller's margin snaps underneath. */
 .notepad-view-container.notepad-nav-push.notepad-nav-open .notepad-scroller {
-  margin-left: 300px; /* NAV_WIDTH in NotepadView.ts */
+  margin-left: 300px; /* NAV_WIDTH in UmView.ts */
   padding-right: 0;
 }
 
@@ -325,14 +325,14 @@ button.notepad-nav-toggle:hover svg {
 }
 
 /* Flip guard: present for as long as the FLIP transform animates the
-   column (NotepadView.flipContentLayout adds/removes it around the
+   column (UmView.flipContentLayout adds/removes it around the
    transition) — the translated column pokes past the scroller edge
    mid-animation and must not scroll horizontally while doing so. */
 .notepad-scroller.is-flipping {
   overflow-x: hidden;
 }
 
-/* Hidden measuring probe (NotepadView.scrollbarWidth): sized content with
+/* Hidden measuring probe (UmView.scrollbarWidth): sized content with
    forced scrollbar, mounted briefly inside the live scroller so any scoped
    scrollbar styling is inherited by the measurement. */
 .notepad-scrollbar-probe {
@@ -347,7 +347,7 @@ button.notepad-nav-toggle:hover svg {
 }
 
 .notepad-sections {
-  /* Containing block for the drag reorder drop line (NotepadView.
+  /* Containing block for the drag reorder drop line (UmView.
      updateDropLine positions it in this box's coordinates) — without it
      the line resolves against the positioned view container above the
      scroller and ignores the scroller's scroll offset. */
@@ -371,7 +371,7 @@ button.notepad-nav-toggle:hover svg {
   min-width: 918px;
 }
 
-/* FLIP helper (NotepadView.flipContentLayout): present only for one forced
+/* FLIP helper (UmView.flipContentLayout): present only for one forced
    reflow, painting the column at its pre-layout spot with the transition
    suspended; removing the class releases it into the transition above. */
 .notepad-sections.nav-flip {
@@ -496,7 +496,7 @@ button.notepad-section-gutter:hover {
 
 .notepad-section-body {
   min-width: 0;
-  /* Fold-morph pin (see pinFoldMorph in NotepadView): while the body's
+  /* Fold-morph pin (see pinFoldMorph in UmView): while the body's
      height is pinned for the row ↔ page swap, these carry the pinned
      height and the clipped overflow. Unset they are inert — height auto,
      overflow visible — so the page always lays out naturally. */
@@ -561,7 +561,7 @@ button.notepad-section-gutter:hover {
 }
 
 /* Measuring callers (nav jump) suppress the rhythm transition so scroll
-   math sees the final layout — see settleFoldLayout() in NotepadView. */
+   math sees the final layout — see settleFoldLayout() in UmView. */
 .notepad-view-container.is-jumping .notepad-section + .notepad-section {
   transition: none;
 }
@@ -1325,7 +1325,7 @@ button.notepad-section-control:focus {
   left: 10px;
   right: 10px;
   bottom: 10px;
-  /* Live drag offset (set by the swipe-down gesture in NotepadView). */
+  /* Live drag offset (set by the swipe-down gesture in UmView). */
   transform: translateY(var(--sheet-drag-y, 0px));
   z-index: 60; /* over the toolbar host (50) if the keyboard lingers */
   /* Short screens (landscape, small phones): content taller than the view
@@ -1472,7 +1472,7 @@ button.notepad-sheet-row.is-danger svg {
   max-width: none;
 }
 
-/* Edge fades track the can-scroll-* classes (synced from NotepadView via
+/* Edge fades track the can-scroll-* classes (synced from UmView via
    the toolbar scroll-shadow helper). */
 .notepad-view-container.is-phone
   .ProseMirror

@@ -39,7 +39,7 @@ beforeAll(() => {
 });
 
 interface FakePluginThis {
-  createQuickNotepad: () => unknown;
+  createQuickUm: () => unknown;
   createNewNote: () => unknown;
 }
 
@@ -78,14 +78,14 @@ describe("NotesPlugin.ensureFileExplorerButton", () => {
     row.className = "nav-file-title";
     row.dataset.path = "book.um";
     container.parentElement!.append(row);
-    ensureFileExplorerButton.call({ createQuickNotepad: vi.fn(), createNewNote: vi.fn() });
+    ensureFileExplorerButton.call({ createQuickUm: vi.fn(), createNewNote: vi.fn() });
     expect(row.children).toHaveLength(0);
   });
 
   it("inserts a single notebook action after the native New note action", () => {
     const container = buildExplorer();
-    const createQuickNotepad = vi.fn();
-    const callbacks = { createQuickNotepad, createNewNote: vi.fn() };
+    const createQuickUm = vi.fn();
+    const callbacks = { createQuickUm, createNewNote: vi.fn() };
     ensureFileExplorerButton.call(callbacks);
     ensureFileExplorerButton.call(callbacks);
     expect(labelsOf(container)).toEqual(["New note", "New notebook"]);
@@ -93,13 +93,13 @@ describe("NotesPlugin.ensureFileExplorerButton", () => {
     expect(button.getAttribute("type")).toBe("button");
     expect(container.querySelector(".inscriptum-nav-new-note")).toBeNull();
     button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    expect(createQuickNotepad).toHaveBeenCalledTimes(1);
+    expect(createQuickUm).toHaveBeenCalledTimes(1);
     expect(callbacks.createNewNote).not.toHaveBeenCalled();
   });
 
   it("restores the notebook action after Obsidian rearranges the toolbar", () => {
     const container = buildExplorer();
-    const callbacks = { createQuickNotepad: vi.fn(), createNewNote: vi.fn() };
+    const callbacks = { createQuickUm: vi.fn(), createNewNote: vi.fn() };
     ensureFileExplorerButton.call(callbacks);
     container.insertBefore(container.lastElementChild!, container.firstChild);
     ensureFileExplorerButton.call(callbacks);

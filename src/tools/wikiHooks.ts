@@ -2,11 +2,11 @@ import { Notice, type App } from "obsidian";
 import type { WikiHooks } from "../texto/extensions/wikilink";
 import { wikiFiles } from "./wikiFiles";
 import { ConfirmModal } from "../ui/ConfirmModal";
-import { UmDocument } from "../storage/um/umNotepad";
+import { UmDocument } from "../storage/um/umDocument";
 import { UM_MAX_FILE_BYTES } from "../storage/um/umTypes";
 import type { WikiFile } from "../texto/extensions/wikilink";
 
-interface WikiNotepadView {
+interface WikiUmView {
   file?: { path: string } | null;
   wikiPages(): { id: string; title: string; order: number }[];
   openWikiPage(id: string): Promise<boolean>;
@@ -21,16 +21,16 @@ function isVaultPath(path: string): boolean {
  * use the operating system's associated application as a minimal fallback. */
 export function createWikiHooks(app: App, sourcePath: () => string): WikiHooks {
   const cache = wikiFiles(app.vault);
-  const openNotepads = () => (app.workspace.getLeavesOfType?.("notepad-view") ?? [])
-    .filter((leaf) => typeof (leaf.view as unknown as WikiNotepadView).wikiPages === "function");
+  const openUms = () => (app.workspace.getLeavesOfType?.("notepad-view") ?? [])
+    .filter((leaf) => typeof (leaf.view as unknown as WikiUmView).wikiPages === "function");
   const isHiddenFile = (path: string) =>
     path.split("/").some((part) => part.startsWith(".")) &&
     cache.hasHiddenFile(path);
   return {
     listFiles: () => {
       const path = sourcePath();
-      const live = openNotepads().find((leaf) => (leaf.view as unknown as WikiNotepadView).file?.path === path);
-      const pages = live ? (live.view as unknown as WikiNotepadView).wikiPages().map((page): WikiFile => ({
+      const live = openUms().find((leaf) => (leaf.view as unknown as WikiUmView).file?.path === path);
+      const pages = live ? (live.view as unknown as WikiUmView).wikiPages().map((page): WikiFile => ({
         path, pageId: page.id, name: page.title || "Untitled",
         detail: `${path} · ${page.order + 1}`,
       })) : [];
@@ -40,10 +40,10 @@ export function createWikiHooks(app: App, sourcePath: () => string): WikiHooks {
     listPages: async (path) => {
       try {
       if (!isVaultPath(path)) throw new Error("Invalid vault path");
-      const live = openNotepads().find((leaf) => (leaf.view as unknown as WikiNotepadView).file?.path === path);
+      const live = openUms().find((leaf) => (leaf.view as unknown as WikiUmView).file?.path === path);
       let descriptors: { id: string; title: string; order: number }[];
       if (live) {
-        descriptors = (live.view as unknown as WikiNotepadView).wikiPages();
+        descriptors = (live.view as unknown as WikiUmView).wikiPages();
       } else {
         const stat = await app.vault.adapter.stat(path);
         if (stat?.type !== "file") throw new Error("File not found");
@@ -80,17 +80,17 @@ export function createWikiHooks(app: App, sourcePath: () => string): WikiHooks {
         const supported = !registry?.getTypeByExtension || !!registry.getTypeByExtension(extension);
         if (indexed && supported) {
           if (pageId) {
-            let leaf = openNotepads().find((item) => (item.view as unknown as WikiNotepadView).file?.path === path);
+            let leaf = openUms().find((item) => (item.view as unknown as WikiUmView).file?.path === path);
             if (!leaf) {
               await app.workspace.openLinkText(path, sourcePath(), false);
-              leaf = openNotepads().find((item) => (item.view as unknown as WikiNotepadView).file?.path === path);
+              leaf = openUms().find((item) => (item.view as unknown as WikiUmView).file?.path === path);
             }
             if (!leaf) {
               new Notice(`Page is missing or unavailable: ${pageId}`);
               return;
             }
             app.workspace.setActiveLeaf(leaf, { focus: true });
-            if (!await (leaf.view as unknown as WikiNotepadView).openWikiPage(pageId)) {
+            if (!await (leaf.view as unknown as WikiUmView).openWikiPage(pageId)) {
               new Notice(`Page is missing or unavailable: ${pageId}`);
               return;
             }

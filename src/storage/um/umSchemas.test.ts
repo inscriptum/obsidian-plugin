@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { unzipSync, zipSync } from "fflate";
 import type { JSONContent } from "../../texto/core/@types";
-import { UmDocument, noteDisplayTitle } from "./umNotepad";
+import { UmDocument, noteDisplayTitle } from "./umDocument";
 import {
   DESCRIPTION_PROPERTY_NAME,
   createNoteProperty,

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { TFile, Vault } from "obsidian";
-import { UmDocument } from "./umNotepad";
+import { UmDocument } from "./umDocument";
 import { prepareUmPublicationKey } from "./umVault";
 
 function fixture() {

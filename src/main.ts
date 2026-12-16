@@ -15,7 +15,7 @@ import {
   WorkspaceLeaf,
 } from "obsidian";
 import { NoteView, NOTE_VIEW_TYPE } from "./NoteView";
-import { UmView, NOTEPAD_VIEW_TYPE } from "./NotepadView";
+import { UmView, UM_VIEW_TYPE } from "./UmView";
 import {
   installIconSprite,
   NEW_UM_ICON_NAME,
@@ -27,14 +27,14 @@ import {
   ensureEmptyTabActions,
   removeEmptyTabActions,
 } from "./ui/emptyTabActions";
-import { nextFreeNotepadName } from "./storage/fileNaming";
+import { nextFreeUmName } from "./storage/fileNaming";
 import { setWriteLogEnabled } from "./storage/noteStorage";
 import {
   clearCommentAuthorProvider,
   setCommentAuthorProvider,
-} from "./notepad/commentAuthor";
+} from "./um-editor/commentAuthor";
 import { createUmFile } from "./storage/um/umVault";
-import { UmDocument } from "./storage/um/umNotepad";
+import { UmDocument } from "./storage/um/umDocument";
 import { writeSchemaArtifact } from "./storage/schemaArtifactFile";
 import {
   findCommandsCollidingWith,
@@ -43,7 +43,7 @@ import {
 } from "./tools/isPressedCommand";
 import type { JSONContent } from "./texto/core/@types";
 import { exportNoteAsWebsite } from "./export/exportWebsite";
-import { exportNotepadAsWebsite } from "./export/exportNotepadWebsite";
+import { exportUmAsWebsite } from "./export/exportUmWebsite";
 import { getProfileSchema } from "./texto/editorSchemas";
 import { buildSchemaArtifact } from "./texto/schemaArtifact";
 import {
@@ -139,10 +139,10 @@ export default class NotesPlugin extends Plugin {
       (leaf: WorkspaceLeaf) => new NoteView(leaf),
     );
 
-    this.registerExtensions(["um"], NOTEPAD_VIEW_TYPE);
+    this.registerExtensions(["um"], UM_VIEW_TYPE);
 
     this.registerView(
-      NOTEPAD_VIEW_TYPE,
+      UM_VIEW_TYPE,
       (leaf: WorkspaceLeaf) => new UmView(leaf),
     );
 
@@ -181,22 +181,22 @@ export default class NotesPlugin extends Plugin {
     });
 
     UmView.onExportRequested = (view) =>
-      void this.exportNotepadAsWebsite(view);
+      void this.exportUmAsWebsite(view);
     UmView.onPageExportRequested = (view, pageId) =>
-      void this.exportNotepadAsWebsite(view, pageId);
+      void this.exportUmAsWebsite(view, pageId);
     this.register(() => {
       UmView.onExportRequested = null;
       UmView.onPageExportRequested = null;
     });
 
     this.addRibbonIcon(NEW_UM_ICON_NAME, textForLocale("New notebook", "Новый блокнот"), () => {
-      void this.createQuickNotepad();
+      void this.createQuickUm();
     });
 
     this.addCommand({
       id: "new-um",
       name: textForLocale("New notebook", "Новый блокнот"),
-      callback: () => { void this.createQuickNotepad(); },
+      callback: () => { void this.createQuickUm(); },
     });
 
     this.addCommand({
@@ -216,7 +216,7 @@ export default class NotesPlugin extends Plugin {
       checkCallback: (checking) => {
         const view = this.app.workspace.getActiveViewOfType(UmView);
         if (!view) return false;
-        if (!checking) view.openNotepadSearch();
+        if (!checking) view.openUmSearch();
         return true;
       },
     });
@@ -252,7 +252,7 @@ export default class NotesPlugin extends Plugin {
       checkCallback: (checking) => {
         const view = this.app.workspace.getActiveViewOfType(UmView);
         if (!view) return false;
-        if (!checking) void this.exportNotepadAsWebsite(view);
+        if (!checking) void this.exportUmAsWebsite(view);
         return true;
       },
     });
@@ -276,7 +276,7 @@ export default class NotesPlugin extends Plugin {
           item
             .setTitle(textForLocale("New notebook", "Новый блокнот"))
             .setIcon(NEW_UM_ICON_NAME)
-            .onClick(() => void this.createQuickNotepad(file.path)),
+            .onClick(() => void this.createQuickUm(file.path)),
         );
 
       }),
@@ -402,12 +402,12 @@ export default class NotesPlugin extends Plugin {
       }
       return true;
     }
-    const notepad = this.app.workspace.getActiveViewOfType(UmView);
-    if (notepad?.focusedEditor) {
+    const um = this.app.workspace.getActiveViewOfType(UmView);
+    if (um?.focusedEditor) {
       if (checking) return true;
       for (const name of ownedNames) {
         const event = nameToKeyboardEvent(name);
-        if (event) notepad.handleEditorShortcut(event);
+        if (event) um.handleEditorShortcut(event);
       }
       return true;
     }
@@ -440,7 +440,7 @@ export default class NotesPlugin extends Plugin {
       setIcon(button, NEW_UM_ICON_NAME);
       button.addEventListener("click", (event) => {
         event.preventDefault();
-        void this.createQuickNotepad();
+        void this.createQuickUm();
       });
     }
 
@@ -487,7 +487,7 @@ export default class NotesPlugin extends Plugin {
         cls: "inscriptum-empty-new-um",
         label: textForLocale("New notebook", "Новый блокнот"),
         icon: NEW_UM_ICON_NAME,
-        onClick: () => void this.createQuickNotepad(),
+        onClick: () => void this.createQuickUm(),
       },
     ]);
   }
@@ -534,7 +534,7 @@ export default class NotesPlugin extends Plugin {
   refreshSpellcheck(): void {
     for (const leaf of this.app.workspace.getLeavesOfType(NOTE_VIEW_TYPE))
       if (leaf.view instanceof NoteView) leaf.view.updateSpellcheck();
-    for (const leaf of this.app.workspace.getLeavesOfType(NOTEPAD_VIEW_TYPE))
+    for (const leaf of this.app.workspace.getLeavesOfType(UM_VIEW_TYPE))
       if (leaf.view instanceof UmView) leaf.view.updateSpellcheck();
   }
 
@@ -571,24 +571,24 @@ export default class NotesPlugin extends Plugin {
 
   /** "Export as website" for a notepad: every page flows into one static
    *  page (index.html + main.css + images), meta from the title page. */
-  private async exportNotepadAsWebsite(
+  private async exportUmAsWebsite(
     view: UmView,
     pageId?: string,
   ): Promise<void> {
     const file = view.file;
     if (!file) return;
 
-    const notepad = view.getNotepadForExport();
-    if (notepad == null) {
+    const um = view.getUmForExport();
+    if (um == null) {
       new Notice(textForLocale("Nothing to export: the notebook could not be read.", "Нечего экспортировать: не удалось прочитать блокнот."));
       return;
     }
 
     try {
-      const result = await exportNotepadAsWebsite(
+      const result = await exportUmAsWebsite(
         this.app,
         file,
-        notepad,
+        um,
         this.settings.exportFolder,
         { pageId },
       );
@@ -608,18 +608,18 @@ export default class NotesPlugin extends Plugin {
    *  file name is the first free "Untitled", "Untitled 1", … — an existing
    *  file is never overwritten. Rapid repeated invocations are serialized,
    *  so each press sees the previous file and picks the next free name. */
-  private async createQuickNotepad(initialFolderPath?: string): Promise<void> {
+  private async createQuickUm(initialFolderPath?: string): Promise<void> {
     this.quickCreateQueue = this.quickCreateQueue
       .catch(() => {
         /* a failed earlier creation must not block the next one */
       })
-      .then(() => this.createQuickNotepadInner(initialFolderPath));
+      .then(() => this.createQuickUmInner(initialFolderPath));
     await this.quickCreateQueue;
   }
 
   private quickCreateQueue: Promise<void> = Promise.resolve();
 
-  private async createQuickNotepadInner(
+  private async createQuickUmInner(
     initialFolderPath?: string,
   ): Promise<void> {
     try {
@@ -639,13 +639,13 @@ export default class NotesPlugin extends Plugin {
       // getNewFileParent reports the vault root as "/" — keep "" as the
       // root marker so the path building below stays single-slash.
       const folderPath = folder?.path && folder.path !== "/" ? folder.path : "";
-      const name = nextFreeNotepadName(
+      const name = nextFreeUmName(
         (candidate) =>
           this.app.vault.getAbstractFileByPath(
             folderPath ? `${folderPath}/${candidate}.um` : `${candidate}.um`,
           ) != null,
       );
-      await this.createNotepadFile(name, folderPath, { focusTitle: true });
+      await this.createUmFile(name, folderPath, { focusTitle: true });
     } catch (error) {
       new Notice(
         `Failed to create: ${error instanceof Error ? error.message : String(error)}`,
@@ -656,19 +656,19 @@ export default class NotesPlugin extends Plugin {
 
   /** Create a `.um` container with one starter note whose manifest title
    *  matches the notebook name, then open it. */
-  private async createNotepadFile(
+  private async createUmFile(
     name: string,
     folderPath: string,
     options?: { focusTitle?: boolean },
   ): Promise<void> {
-    const notepad = UmDocument.empty();
-    notepad.addNote(undefined, name);
+    const um = UmDocument.empty();
+    um.addNote(undefined, name);
     // The starter page lands expanded (persisted in the manifest).
-    notepad.setExpanded(notepad.notes()[0]?.id, true);
+    um.setExpanded(um.notes()[0]?.id, true);
     const path = normalizePath(
       folderPath ? `${folderPath}/${name}.um` : `${name}.um`,
     );
-    const file = await createUmFile(this.app.vault, path, notepad);
+    const file = await createUmFile(this.app.vault, path, um);
     await this.app.workspace.getLeaf("tab").openFile(file);
     if (options?.focusTitle) {
       const view = this.app.workspace.getActiveViewOfType(UmView);

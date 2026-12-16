@@ -252,7 +252,7 @@ article pre.mermaid-source {
 }
 
 /* 6. Contents drawer — a port of the notepad's own pages navigator
-      (src/styles/notepad.css .notepad-nav): a bare ☰ that morphs into ✕,
+      (src/styles/um.css .notepad-nav): a bare ☰ that morphs into ✕,
       a 300px drawer on the secondary background, page rows with a number
       gutter and a hover pill, "Untitled" rows muted-italic. Static
       light-theme values — the exported page ships no Obsidian variables. */

@@ -19,7 +19,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 // globals (createDiv etc.), injected by the harness entry. Generated into
 // .harness/ (gitignored scratch), NOT src/ — eslint/tsc scan src/**.
 // The notepad harness (window.__e2eNotepad) additionally mounts the real
-// NotepadView, whose import graph needs the storage-facing classes too —
+// UmView, whose import graph needs the storage-facing classes too —
 // stubs are enough: construct+render only, onOpen's vault wiring is not
 // exercised and save timers land in the no-op fake adapter.
 const obsidianShim = path.join(root, ".harness/obsidian-shim.js");
@@ -28,7 +28,7 @@ fs.writeFileSync(
   obsidianShim,
   [
     "export const Platform = { isIosApp: false, isMacOS: /^Mac/.test(navigator.platform), isMobile: false, isMobileApp: false, isPhone: false, isTablet: false };",
-    // Minimal moment: NotepadView's folded-row meta formats stamps with
+    // Minimal moment: UmView's folded-row meta formats stamps with
     // "L LT" and "YYYY-MM-DD HH:mm:ss" (um-page-updated-at). Only the token
     // shapes those formats use are supported.
     `export function moment(epochMs) {
@@ -100,14 +100,14 @@ await build({
 
 // The harness CSS: build the same import chain vite uses for the plugin
 // (editor.css pulls the rest) so @imports get inlined with correct paths,
-// plus the TS-imported stylesheets — notepad.css (NotepadView) and
+// plus the TS-imported stylesheets — notepad.css (UmView) and
 // bubble-menu.css (NoteView, loaded app-wide in the real plugin) — which
 // the CSS-only entry chain never reaches.
 import { readFileSync } from "node:fs";
 const cssEntry = path.join(root, ".harness/harness.css");
 fs.writeFileSync(
   cssEntry,
-  '@import "../src/styles/editor.css";\n@import "../src/styles/notepad.css";\n@import "../src/styles/bubble-menu.css";\n',
+  '@import "../src/styles/editor.css";\n@import "../src/styles/um.css";\n@import "../src/styles/bubble-menu.css";\n',
 );
 await build({
   configFile: false,

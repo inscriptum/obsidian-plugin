@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import type { JSONContent } from "../../src/texto/core/@types";
-import { UmDocument } from "../../src/storage/um/umNotepad";
+import { UmDocument } from "../../src/storage/um/umDocument";
 import {
   currentSchemaVersion,
   interpretSchema,

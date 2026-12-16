@@ -12,7 +12,7 @@ import { Decoration, DecorationSet } from "prosemirror-view";
 import { wikiSuggestKey, wikiSuggestPlugin } from "./wikilinkSuggest";
 
 /**
- * Hooks to the Obsidian vault, injected per host (NoteView / NotepadView)
+ * Hooks to the Obsidian vault, injected per host (NoteView / UmView)
  * through ExtensionHooks — src/texto stays Obsidian-independent. Absent
  * hooks switch the whole feature off: «[[» stays plain text.
  */

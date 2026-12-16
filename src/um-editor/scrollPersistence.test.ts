@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { UmView } from "../NotepadView";
+import { UmView } from "../UmView";
 
 describe("notepad scroll teardown", () => {
   it("saves the last observed position when Obsidian detaches the scroller", () => {

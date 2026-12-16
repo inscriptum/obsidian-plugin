@@ -12,7 +12,7 @@ import {
   sortNoteDescriptors,
 } from "./umContainer";
 import { generateUmId, isUmId } from "./umIds";
-import { noteDocTitle, createTitleNoteDoc, UmDocument } from "./umNotepad";
+import { noteDocTitle, createTitleNoteDoc, UmDocument } from "./umDocument";
 import {
   FROZEN_MTIME,
   MANIFEST_PATH,
@@ -33,7 +33,7 @@ function helloDoc(text: string): JSONContent {
   };
 }
 
-function notepadWithTwoNotes(): UmDocument {
+function umWithTwoNotes(): UmDocument {
   const nb = UmDocument.empty();
   const a = nb.addNote(undefined, "First");
   nb.setNoteContent(a.id, helloDoc("First"));
@@ -73,7 +73,7 @@ describe("umIds", () => {
 
 describe("parseUmContainer / serializeUmContainer", () => {
   it("round-trips notes, titles and order", () => {
-    const nb = notepadWithTwoNotes();
+    const nb = umWithTwoNotes();
     const parsed = parseUmContainer(nb.serialize());
 
     expect(parsed.manifest.format).toBe("um");
@@ -89,7 +89,7 @@ describe("parseUmContainer / serializeUmContainer", () => {
   });
 
   it("round-trips assets byte-for-byte", () => {
-    const nb = notepadWithTwoNotes();
+    const nb = umWithTwoNotes();
     const png = new Uint8Array([137, 80, 78, 71, 1, 2, 3]);
     const asset = nb.addAsset(png, "shot.png", "image/png");
     const doc = helloDoc("with image");
@@ -110,7 +110,7 @@ describe("parseUmContainer / serializeUmContainer", () => {
   });
 
   it("preserves unknown manifest fields (spec 12.1)", () => {
-    const nb = notepadWithTwoNotes();
+    const nb = umWithTwoNotes();
     const parsedOnce = parseUmContainer(nb.serialize());
     (parsedOnce.manifest as Record<string, unknown>)["customFeature"] = {
       whatever: [1, 2, 3],
@@ -123,7 +123,7 @@ describe("parseUmContainer / serializeUmContainer", () => {
   });
 
   it("preserves unknown archive entries (spec 3, 12)", () => {
-    const nb = notepadWithTwoNotes();
+    const nb = umWithTwoNotes();
     const bytes = nb.serialize();
     // Hand-craft a container with a foreign directory by rebuilding the zip
     // via the parsed data: inject into unknownEntries.
@@ -139,7 +139,7 @@ describe("parseUmContainer / serializeUmContainer", () => {
   });
 
   it("treats unlisted files under notes/ and assets/ as unknown, not fatal", () => {
-    const nb = notepadWithTwoNotes();
+    const nb = umWithTwoNotes();
     const parsed = parseUmContainer(nb.serialize());
     parsed.unknownEntries.set("notes/orphan.json", ENC.encode("{}"));
     parsed.unknownEntries.set("assets/orphan.png", new Uint8Array([1]));
@@ -148,7 +148,7 @@ describe("parseUmContainer / serializeUmContainer", () => {
   });
 
   it("serializes deterministically", () => {
-    const nb = notepadWithTwoNotes();
+    const nb = umWithTwoNotes();
     const png = new Uint8Array([9, 8, 7, 6]);
     const asset = nb.addAsset(png, "a.jpg", "image/jpeg");
     const doc = helloDoc("x");
@@ -166,7 +166,7 @@ describe("parseUmContainer / serializeUmContainer", () => {
   });
 
   it("reindexes non-contiguous orders while preserving relative order (spec 8.3)", () => {
-    const nb = notepadWithTwoNotes();
+    const nb = umWithTwoNotes();
     const parsed = parseUmContainer(nb.serialize());
     const notes = parsed.manifest.notes;
     notes[0].order = 5;
@@ -179,7 +179,7 @@ describe("parseUmContainer / serializeUmContainer", () => {
   });
 
   it("writes note documents at the recommended path", () => {
-    const nb = notepadWithTwoNotes();
+    const nb = umWithTwoNotes();
     const files = unzipSync(nb.serialize());
     for (const descriptor of parseUmContainer(nb.serialize()).manifest.notes) {
       expect(descriptor.path).toBe(notePathForId(descriptor.id));
@@ -237,7 +237,7 @@ describe("parseUmContainer / serializeUmContainer", () => {
   });
 
   it("rejects duplicate note ids and missing note documents", () => {
-    const nb = notepadWithTwoNotes();
+    const nb = umWithTwoNotes();
     const data = parseUmContainer(nb.serialize());
     const [a, b] = data.manifest.notes;
     b.id = a.id;
@@ -269,7 +269,7 @@ describe("parseUmContainer / serializeUmContainer", () => {
 
 describe("UmNotepad", () => {
   it("adds a note after a given note with contiguous orders", () => {
-    const nb = notepadWithTwoNotes();
+    const nb = umWithTwoNotes();
     const first = nb.notes()[0];
     const added = nb.addNote(first.id, "Inserted");
     expect(nb.notes().map((n) => n.title)).toEqual([
@@ -282,7 +282,7 @@ describe("UmNotepad", () => {
   });
 
   it("stamps modifiedAt at creation, duplication and content change", async () => {
-    const nb = notepadWithTwoNotes();
+    const nb = umWithTwoNotes();
     const before = nb.note(nb.notes()[0].id)?.modifiedAt;
     expect(typeof before).toBe("number");
 
@@ -300,14 +300,14 @@ describe("UmNotepad", () => {
   });
 
   it("preserves modifiedAt across a serialize/load round trip", () => {
-    const nb = notepadWithTwoNotes();
+    const nb = umWithTwoNotes();
     const expected = nb.notes().map((n) => n.modifiedAt);
     const parsed = parseUmContainer(nb.serialize());
     expect(parsed.manifest.notes.map((n) => n.modifiedAt)).toEqual(expected);
   });
 
   it("loads a legacy manifest without modifiedAt (absent, not fatal)", () => {
-    const nb = notepadWithTwoNotes();
+    const nb = umWithTwoNotes();
     const parsed = parseUmContainer(nb.serialize());
     for (const note of parsed.manifest.notes) delete note.modifiedAt;
     const reparsed = parseUmContainer(serializeUmContainer(parsed));
@@ -318,7 +318,7 @@ describe("UmNotepad", () => {
   });
 
   it("gc keeps referenced assets across notes and drops the rest", () => {
-    const nb = notepadWithTwoNotes();
+    const nb = umWithTwoNotes();
     const kept = nb.addAsset(new Uint8Array([1]), "kept.png", "image/png");
     const dropped = nb.addAsset(
       new Uint8Array([2]),
@@ -337,7 +337,7 @@ describe("UmNotepad", () => {
   });
 
   it("collects only asset references, not external vault links", () => {
-    const nb = notepadWithTwoNotes();
+    const nb = umWithTwoNotes();
     const asset = nb.addAsset(new Uint8Array([1]), "in.png", "image/png");
 
     const doc = helloDoc("mixed");
@@ -358,7 +358,7 @@ describe("UmNotepad", () => {
   });
 
   it("tracks dirty notes", () => {
-    const nb = notepadWithTwoNotes();
+    const nb = umWithTwoNotes();
     expect(nb.dirtyNotes.size).toBe(0);
     const id = nb.notes()[0].id;
     nb.setNoteContent(id, helloDoc("changed"));
@@ -366,7 +366,7 @@ describe("UmNotepad", () => {
   });
 
   it("adopts the document's first line as the title on load (spec 8.4)", () => {
-    const nb = notepadWithTwoNotes();
+    const nb = umWithTwoNotes();
     const data = parseUmContainer(nb.serialize());
     const first = data.manifest.notes[0];
     first.title = "Stale manifest title";
@@ -382,7 +382,7 @@ describe("UmNotepad", () => {
   });
 
   it("mirrors title changes from setNoteContent", () => {
-    const nb = notepadWithTwoNotes();
+    const nb = umWithTwoNotes();
     const id = nb.notes()[0].id;
     nb.setNoteContent(id, helloDoc("New first line"));
     expect(nb.note(id)?.title).toBe("New first line");
@@ -399,7 +399,7 @@ describe("UmNotepad", () => {
   });
 
   it("derives an empty title from a note without title text", () => {
-    const nb = notepadWithTwoNotes();
+    const nb = umWithTwoNotes();
     const id = nb.notes()[0].id;
     const doc = helloDoc("");
     doc.content = doc.content?.map((n) =>
@@ -411,7 +411,7 @@ describe("UmNotepad", () => {
   });
 
   it("removeNote drops the note and reindexes; restoreNote puts it back", () => {
-    const nb = notepadWithTwoNotes();
+    const nb = umWithTwoNotes();
     const second = nb.notes()[1];
     const removed = nb.removeNote(second.id);
     expect(removed).not.toBeNull();
@@ -426,7 +426,7 @@ describe("UmNotepad", () => {
   });
 
   it("removeNote of the first note restores at the original index", () => {
-    const nb = notepadWithTwoNotes();
+    const nb = umWithTwoNotes();
     const first = nb.notes()[0];
     const removed = nb.removeNote(first.id);
     nb.restoreNote(removed!);
@@ -434,12 +434,12 @@ describe("UmNotepad", () => {
   });
 
   it("removeNote returns null for an unknown id", () => {
-    const nb = notepadWithTwoNotes();
+    const nb = umWithTwoNotes();
     expect(nb.removeNote("missing")).toBeNull();
   });
 
   it("duplicateNote copies the document after the original with a fresh id", () => {
-    const nb = notepadWithTwoNotes();
+    const nb = umWithTwoNotes();
     const first = nb.notes()[0];
     const copy = nb.duplicateNote(first.id);
 
@@ -466,7 +466,7 @@ describe("UmNotepad", () => {
   });
 
   it("duplicateNote of an untitled note stays untitled", () => {
-    const nb = notepadWithTwoNotes();
+    const nb = umWithTwoNotes();
     const copy = nb.duplicateNote(nb.notes()[1].id);
     expect(copy?.title).toBe("Second (copy)");
     const empty = UmDocument.empty();
@@ -476,7 +476,7 @@ describe("UmNotepad", () => {
   });
 
   it("moveNote reorders without touching ids or content", () => {
-    const nb = notepadWithTwoNotes();
+    const nb = umWithTwoNotes();
     const first = nb.notes()[0];
     expect(nb.moveNote(first.id, 1)).toBe(true);
     expect(nb.notes().map((n) => n.title)).toEqual(["Second", "First"]);
@@ -491,7 +491,7 @@ describe("UmNotepad", () => {
   });
 
   it("moveNote clamps out-of-range indexes", () => {
-    const nb = notepadWithTwoNotes();
+    const nb = umWithTwoNotes();
     const first = nb.notes()[0];
     nb.moveNote(first.id, 99);
     expect(nb.notes().map((n) => n.title)).toEqual(["Second", "First"]);
@@ -506,7 +506,7 @@ describe("UmNotepad", () => {
 
     // The drag view computes "drop before Page 2" as toIndex 2: the title
     // occupies slot 0 and page 1 slot 1. Not offsetting for the title slot
-    // landed the page one boundary too high (NotepadView.computeDropIndex).
+    // landed the page one boundary too high (UmView.computeDropIndex).
     expect(nb.moveNote(p3.id, 2)).toBe(true);
     expect(nb.notes().map((n) => n.title)).toEqual([
       "Title",
@@ -518,7 +518,7 @@ describe("UmNotepad", () => {
   });
 
   it("persists the expanded flag and defaults to collapsed", () => {
-    const nb = notepadWithTwoNotes();
+    const nb = umWithTwoNotes();
     expect(nb.isExpanded(nb.notes()[0].id)).toBe(false); // absent = collapsed
     nb.setExpanded(nb.notes()[0].id, true);
 
@@ -534,7 +534,7 @@ describe("UmNotepad", () => {
   });
 
   it("restores the expanded flag together with a removed note", () => {
-    const nb = notepadWithTwoNotes();
+    const nb = umWithTwoNotes();
     const first = nb.notes()[0];
     nb.setExpanded(first.id, true);
     const removed = nb.removeNote(first.id);
@@ -588,7 +588,7 @@ describe("size limits (zip-bomb guard)", () => {
   });
 
   it("rejects an archive over the compressed input limit", () => {
-    const bytes = serializeUmContainer(notepadWithTwoNotes().data);
+    const bytes = serializeUmContainer(umWithTwoNotes().data);
     expect(bytes.byteLength).toBeGreaterThan(10);
     try {
       parseUmContainer(bytes, { maxFileBytes: 10 });
@@ -618,7 +618,7 @@ describe("size limits (zip-bomb guard)", () => {
   });
 
   it("parses a normal container under the default limits", () => {
-    const bytes = serializeUmContainer(notepadWithTwoNotes().data);
+    const bytes = serializeUmContainer(umWithTwoNotes().data);
     const parsed = parseUmContainer(bytes);
     expect(parsed.notes.size).toBe(2);
   });
@@ -626,7 +626,7 @@ describe("size limits (zip-bomb guard)", () => {
 
 describe("hostile asset descriptors (write guard)", () => {
   it("asset paths cannot overwrite the manifest or a note document", () => {
-    const parsed = parseUmContainer(notepadWithTwoNotes().serialize());
+    const parsed = parseUmContainer(umWithTwoNotes().serialize());
     const notePath = parsed.manifest.notes[0].path;
     parsed.manifest.assets = [
       { id: "01JHACK1", path: MANIFEST_PATH, type: "image/png" },
@@ -657,12 +657,12 @@ describe("asset GC vs uninterpretable pages", () => {
   };
 
   it("collects an unreferenced asset when every page is openable", () => {
-    const nb = withPackedAsset(notepadWithTwoNotes().serialize());
+    const nb = withPackedAsset(umWithTwoNotes().serialize());
     expect(nb.gcAssets()).toBe(1);
   });
 
   it("never collects while an uninterpretable page exists (spec 8.6.2)", () => {
-    const parsed = parseUmContainer(notepadWithTwoNotes().serialize());
+    const parsed = parseUmContainer(umWithTwoNotes().serialize());
     // A page from a newer editor version: its asset references are shapes
     // this editor cannot read, so it must pin the registry.
     parsed.manifest.notes[1].schemaVersion = UM_SCHEMA_VERSION_PLAIN + 1;

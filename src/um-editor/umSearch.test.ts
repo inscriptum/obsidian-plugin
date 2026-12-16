@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Editor } from "../texto/core";
 import { getExtensions } from "../texto/getExtensions";
-import { buildNoteTextIndex, findMatchesInIndex } from "./notepadSearch";
+import { buildNoteTextIndex, findMatchesInIndex } from "./umSearch";
 import { findDocumentMatches } from "../search/documentSearch";
 import type { JSONContent } from "../texto/core/@types";
 
@@ -39,7 +39,7 @@ const docWithMarks: JSONContent = {
   ],
 };
 
-describe("notepadSearch index", () => {
+describe("umSearch index", () => {
   it("matches the PM document's own search ranges", () => {
     const editor = editorFor(docWithMarks);
     const index = buildNoteTextIndex(editor.getJSON());
@@ -189,7 +189,7 @@ function expectIndexMatchesDoc(content: JSONContent, query: string): void {
   editor.destroy();
 }
 
-describe("notepadSearch node sizes", () => {
+describe("umSearch node sizes", () => {
   it("empty containers before text do not drift the positions", () => {
     expectIndexMatchesDoc(emptyContainersDoc, "needle");
   });

@@ -5,7 +5,7 @@ import {
   parseThreads,
   serializeThreads,
 } from "./umComments";
-import { UmDocument } from "./umNotepad";
+import { UmDocument } from "./umDocument";
 import type { CommentThread } from "../../texto/extensions/comment/model";
 import type { UmManifest } from "./umTypes";
 
@@ -111,33 +111,33 @@ describe("UmNotepad thread store", () => {
     const bytes = containerWith({
       [UM_COMMENTS_ENTRY]: serializeThreads([thread("T1")]),
     });
-    const notepad = UmDocument.fromBytes(bytes);
-    expect(notepad.readThreads().map((t) => t.id)).toEqual(["T1"]);
+    const um = UmDocument.fromBytes(bytes);
+    expect(um.readThreads().map((t) => t.id)).toEqual(["T1"]);
 
-    notepad.writeThreads([thread("T1"), thread("T2", "note1")]);
-    expect(notepad.structureChanged).toBe(true);
+    um.writeThreads([thread("T1"), thread("T2", "note1")]);
+    expect(um.structureChanged).toBe(true);
 
-    const round = UmDocument.fromBytes(notepad.serialize());
+    const round = UmDocument.fromBytes(um.serialize());
     expect(round.readThreads().map((t) => t.id)).toEqual(["T1", "T2"]);
     expect(round.readThreads()[1].comments[1].content).toBe("second");
   });
 
   it("a container without the entry reads as no threads", () => {
-    const notepad = UmDocument.fromBytes(containerWith({}));
-    expect(notepad.readThreads()).toEqual([]);
+    const um = UmDocument.fromBytes(containerWith({}));
+    expect(um.readThreads()).toEqual([]);
     // Writing nothing does not dirty the container.
-    notepad.writeThreads([]);
-    expect(notepad.structureChanged).toBe(false);
+    um.writeThreads([]);
+    expect(um.structureChanged).toBe(false);
   });
 
   it("writing no threads removes the entry from the archive", () => {
     const bytes = containerWith({
       [UM_COMMENTS_ENTRY]: serializeThreads([thread("T1")]),
     });
-    const notepad = UmDocument.fromBytes(bytes);
-    notepad.writeThreads([]);
-    expect(notepad.structureChanged).toBe(true);
-    const data = parseUmContainer(notepad.serialize());
+    const um = UmDocument.fromBytes(bytes);
+    um.writeThreads([]);
+    expect(um.structureChanged).toBe(true);
+    const data = parseUmContainer(um.serialize());
     expect(data.unknownEntries.has(UM_COMMENTS_ENTRY)).toBe(false);
   });
 

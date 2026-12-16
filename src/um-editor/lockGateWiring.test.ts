@@ -1,9 +1,9 @@
 import { createRequire } from "node:module";
 import os from "node:os";
 import { describe, expect, it, vi } from "vitest";
-import { UmView } from "../NotepadView";
+import { UmView } from "../UmView";
 import { LEASE_SUFFIX, LOCK_SUFFIX } from "../storage/umLock";
-import { UmDocument } from "../storage/um/umNotepad";
+import { UmDocument } from "../storage/um/umDocument";
 
 /**
  * Wiring of the lock-protocol gate (issues/um-lock-lease) into the
@@ -86,7 +86,7 @@ interface Harness {
   files: Map<string, string>;
   openModal: ReturnType<typeof vi.fn>;
   scheduleSave: ReturnType<typeof vi.fn>;
-  notepad: { dirtyNotes: Set<string>; structureChanged: boolean; savedFingerprint: string | null };
+  um: { dirtyNotes: Set<string>; structureChanged: boolean; savedFingerprint: string | null };
 }
 
 function build(sidecars: Record<string, string> = {}): Harness {
@@ -112,7 +112,7 @@ function build(sidecars: Record<string, string> = {}): Harness {
   const rename = vi.fn(async () => {});
   const openModal = vi.fn();
   const scheduleSave = vi.fn();
-  const notepad = {
+  const um = {
     dirtyNotes: new Set<string>(["p1"]),
     structureChanged: false,
     savedFingerprint: "100:10",
@@ -124,7 +124,7 @@ function build(sidecars: Record<string, string> = {}): Harness {
   };
   const view = Object.create(UmView.prototype) as AnyView;
   Object.assign(view, {
-    notepad,
+    um,
     file: { path: "local/x.um", name: "x.um", stat: { size: 10 } },
     app: {
       vault: {
@@ -142,7 +142,7 @@ function build(sidecars: Record<string, string> = {}): Harness {
     refreshCommentsUI: () => {},
     destroyAllSections: () => {},
     render: () => {},
-    restoreNotepadUiState: async () => {},
+    restoreUmUiState: async () => {},
     openConflictModal: openModal,
     scheduleSave,
   });
@@ -156,7 +156,7 @@ function build(sidecars: Record<string, string> = {}): Harness {
     files: shimStore,
     openModal,
     scheduleSave,
-    notepad: notepad as Harness["notepad"],
+    um: um as Harness["um"],
   };
 }
 
@@ -172,7 +172,7 @@ describe("writePendingChanges wiring of the lock gate", () => {
     expect(h.scheduleSave).toHaveBeenCalledTimes(1);
     expect(h.openModal).not.toHaveBeenCalled();
     // The flush stays retriable: dirty flags intact.
-    expect(h.notepad.dirtyNotes.size).toBe(1);
+    expect(h.um.dirtyNotes.size).toBe(1);
   });
 
   it("raises the conflict dialog on a live foreign dirty lease", async () => {
@@ -181,7 +181,7 @@ describe("writePendingChanges wiring of the lock gate", () => {
     expect(h.writeBinary).not.toHaveBeenCalled();
     expect(h.openModal).toHaveBeenCalledTimes(1);
     expect(h.scheduleSave).not.toHaveBeenCalled();
-    expect(h.notepad.dirtyNotes.size).toBe(1);
+    expect(h.um.dirtyNotes.size).toBe(1);
   });
 
   it("breaks a stale (dead-holder) lease and proceeds with the write", async () => {
@@ -189,7 +189,7 @@ describe("writePendingChanges wiring of the lock gate", () => {
     await h.view.writePendingChanges("autosave");
     expect(h.remove).toHaveBeenCalledWith(LEASE_PATH);
     expect(h.writeBinary).toHaveBeenCalledTimes(1);
-    expect(h.notepad.dirtyNotes.size).toBe(0);
+    expect(h.um.dirtyNotes.size).toBe(0);
   });
 
   it("never bypasses the lock gate, even with the keep-local external bypass", async () => {
@@ -209,12 +209,12 @@ describe("writePendingChanges wiring of the lock gate", () => {
     expect(h.rename).not.toHaveBeenCalled();
     expect(h.openModal).not.toHaveBeenCalled();
     expect(h.scheduleSave).not.toHaveBeenCalled();
-    expect(h.notepad.dirtyNotes.size).toBe(1);
+    expect(h.um.dirtyNotes.size).toBe(1);
   }, 10_000);
 
   it("does not consult the gate when there is nothing to write", async () => {
     const h = build({ [LEASE_PATH]: sidecarJson(LIVE_HOLDER, "lease") });
-    h.notepad.dirtyNotes.clear();
+    h.um.dirtyNotes.clear();
     await h.view.writePendingChanges("autosave");
     expect(h.read).not.toHaveBeenCalled();
     expect(h.writeBinary).not.toHaveBeenCalled();
@@ -238,12 +238,12 @@ describe("writePendingChanges wiring of the lock gate", () => {
     await h.view.lease.sync();
     expect(h.files.has(LEASE_PATH)).toBe(true);
     h.writeBinary.mockImplementationOnce(async () => {
-      h.notepad.dirtyNotes.add("p2"); // an edit lands during the disk wait
+      h.um.dirtyNotes.add("p2"); // an edit lands during the disk wait
     });
     await h.view.writePendingChanges("autosave");
     // The newer edits are unsaved — the lease must stay.
     expect(h.files.has(LEASE_PATH)).toBe(true);
-    h.notepad.dirtyNotes.clear();
+    h.um.dirtyNotes.clear();
     await h.view.writePendingChanges("autosave"); // the follow-up flush, clean
     expect(h.files.has(LEASE_PATH)).toBe(false);
   });
