@@ -19,6 +19,8 @@ import {
   installIconSprite,
   NEW_UM_ICON_NAME,
   NEW_UM_ICON_SVG,
+  UM_ICON_NAME,
+  UM_ICON_SVG,
   NOTE_ICON_NAME,
 } from "./components/icons/iconSprite";
 import {
@@ -131,6 +133,7 @@ export default class NotesPlugin extends Plugin {
     // The quick "New um" icon is owner-approved artwork (issues/.quick-new-um),
     // registered under a plugin-scoped public addIcon id.
     addIcon(NEW_UM_ICON_NAME, NEW_UM_ICON_SVG);
+    addIcon(UM_ICON_NAME, UM_ICON_SVG);
 
     this.registerExtensions(["note"], NOTE_VIEW_TYPE);
 
@@ -444,6 +447,19 @@ export default class NotesPlugin extends Plugin {
    *  (native New note, New um, New inscriptum). Re-adds itself if Obsidian
    *  re-renders the bar. */
   private ensureFileExplorerButton(): void {
+    document.querySelectorAll<HTMLElement>(".inscriptum-um-file-icon").forEach((icon) => {
+      if (!icon.parentElement?.matches('.nav-file-title[data-path$=".um"]')) icon.remove();
+    });
+    document.querySelectorAll<HTMLElement>(
+      '.workspace-leaf-content[data-type="file-explorer"] .nav-file-title[data-path$=".um"]',
+    ).forEach((title) => {
+      if (title.querySelector(":scope > .inscriptum-um-file-icon")) return;
+      const icon = title.createSpan();
+      icon.className = "inscriptum-um-file-icon";
+      icon.setAttribute("aria-hidden", "true");
+      setIcon(icon, UM_ICON_NAME);
+      title.prepend(icon);
+    });
     const container = document.querySelector<HTMLElement>(
       '.workspace-leaf-content[data-type="file-explorer"] .nav-buttons-container',
     );
@@ -513,6 +529,8 @@ export default class NotesPlugin extends Plugin {
     this.fileExplorerObserver.observe(document.body, {
       childList: true,
       subtree: true,
+      attributes: true,
+      attributeFilter: ["data-path"],
     });
   }
 
@@ -562,6 +580,7 @@ export default class NotesPlugin extends Plugin {
     this.unloadFlags = [];
     this.fileExplorerObserver?.disconnect();
     this.fileExplorerObserver = null;
+    document.querySelectorAll(".inscriptum-um-file-icon").forEach((icon) => icon.remove());
     document.querySelector(".inscriptum-nav-new-note")?.remove();
     document.querySelector(".inscriptum-nav-new-um")?.remove();
     removeEmptyTabActions(document);

@@ -12,7 +12,7 @@ import {
 } from "obsidian";
 import { CellSelection, isInTable } from "prosemirror-tables";
 import { countPageWords, formatPageDate, formatPageWordCount } from "./notepad/pageMetadata";
-import { NOTE_ICON_NAME } from "./components/icons/iconSprite";
+import { UM_ICON_NAME } from "./components/icons/iconSprite";
 import { Editor, isTextSelection } from "./texto/core";
 import {
   createPhysicalShortcutPlugin,
@@ -544,7 +544,7 @@ export class NotepadView extends FileView {
   }
 
   getIcon(): string {
-    return NOTE_ICON_NAME;
+    return UM_ICON_NAME;
   }
 
   canAcceptExtension(extension: string): boolean {

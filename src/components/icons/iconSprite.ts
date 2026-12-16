@@ -24,16 +24,20 @@ const SPRITE_ID = "inscriptum-icon-sprite";
  *  exists there, "notepad-pen" does not — so domain renames must not touch it. */
 export const NOTE_ICON_NAME = "notebook-pen";
 
-/** Owner-approved icon for the quick "New um" entry points (issues/.quick-new-um):
- *  an outlined notepad with a spine and a plus. Registered through the public
- *  addIcon under a plugin-scoped id so it cannot collide with other plugins.
- *  The path data lives in the 0–100 space setIcon's wrapper assumes
- *  (scaled from the 24×24 owner SVG: 1 unit ≈ 4.1667, stroke 1.7 → 7.083);
- *  carrying a full <svg> here would nest and render as a dot. */
-export const NEW_UM_ICON_NAME = "inscriptum-new-um";
+// Obsidian addIcon wraps the artwork in a 0–100 viewBox.
+const NOTEBOOK_16_PATHS = `<path d="M17.250,4.500 20.750,4.500 20.750,10.500 17.250,10.500" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M17.250,13.500 20.750,13.500 20.750,19.500 17.250,19.500" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M16.150,2.250 16.435,2.287 16.700,2.397 16.928,2.572 17.103,2.800 17.213,3.065 17.250,3.350 17.250,20.650 17.213,20.935 17.103,21.200 16.928,21.428 16.700,21.603 16.435,21.713 16.150,21.750 3.350,21.750 3.065,21.713 2.800,21.603 2.572,21.428 2.397,21.200 2.287,20.935 2.250,20.650 2.250,3.350 2.287,3.065 2.397,2.800 2.572,2.572 2.800,2.397 3.065,2.287 3.350,2.250 16.150,2.250" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"/><path d="M6.750,2.250 6.750,21.750" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+const NOTEBOOK_20_PATHS = `<path d="M17.000,3.500 20.000,3.500 20.000,7.500 17.000,7.500" fill="none" stroke="currentColor" stroke-width="1.4189999999999998" stroke-linejoin="round" stroke-linecap="round"/><path d="M17.000,9.500 20.000,9.500 20.000,13.500 17.000,13.500" fill="none" stroke="currentColor" stroke-width="1.4189999999999998" stroke-linejoin="round" stroke-linecap="round"/><path d="M17.000,15.500 20.000,15.500 20.000,19.500 17.000,19.500" fill="none" stroke="currentColor" stroke-width="1.4189999999999998" stroke-linejoin="round" stroke-linecap="round"/><path d="M16.000,2.000 16.259,2.034 16.500,2.134 16.707,2.293 16.866,2.500 16.966,2.741 17.000,3.000 17.000,21.000 16.966,21.259 16.866,21.500 16.707,21.707 16.500,21.866 16.259,21.966 16.000,22.000 3.000,22.000 2.741,21.966 2.500,21.866 2.293,21.707 2.134,21.500 2.034,21.259 2.000,21.000 2.000,3.000 2.034,2.741 2.134,2.500 2.293,2.293 2.500,2.134 2.741,2.034 3.000,2.000 16.000,2.000" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"/><path d="M5.500,2.400 5.500,21.600" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"/><path d="M8.500,9.000 14.000,9.000" fill="none" stroke="currentColor" stroke-width="1.4189999999999998" stroke-linejoin="round" stroke-linecap="round"/><path d="M8.500,12.500 12.100,12.500" fill="none" stroke="currentColor" stroke-width="1.4189999999999998" stroke-linejoin="round" stroke-linecap="round"/>`;
+const NOTEBOOK_24_PATHS = `<path d="M17.000,3.500 20.000,3.500 20.000,7.500 17.000,7.500" fill="none" stroke="currentColor" stroke-width="1.3760000000000001" stroke-linejoin="round" stroke-linecap="round"/><path d="M17.000,9.500 20.000,9.500 20.000,13.500 17.000,13.500" fill="none" stroke="currentColor" stroke-width="1.3760000000000001" stroke-linejoin="round" stroke-linecap="round"/><path d="M17.000,15.500 20.000,15.500 20.000,19.500 17.000,19.500" fill="none" stroke="currentColor" stroke-width="1.3760000000000001" stroke-linejoin="round" stroke-linecap="round"/><path d="M16.000,2.000 16.259,2.034 16.500,2.134 16.707,2.293 16.866,2.500 16.966,2.741 17.000,3.000 17.000,21.000 16.966,21.259 16.866,21.500 16.707,21.707 16.500,21.866 16.259,21.966 16.000,22.000 3.000,22.000 2.741,21.966 2.500,21.866 2.293,21.707 2.134,21.500 2.034,21.259 2.000,21.000 2.000,3.000 2.034,2.741 2.134,2.500 2.293,2.293 2.500,2.134 2.741,2.034 3.000,2.000 16.000,2.000" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M5.500,2.400 5.500,21.600" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M8.500,9.000 14.000,9.000" fill="none" stroke="currentColor" stroke-width="1.3760000000000001" stroke-linejoin="round" stroke-linecap="round"/><path d="M8.500,12.500 12.100,12.500" fill="none" stroke="currentColor" stroke-width="1.3760000000000001" stroke-linejoin="round" stroke-linecap="round"/>`;
 
-export const NEW_UM_ICON_SVG =
-  '<path fill="none" stroke="currentColor" stroke-width="7.083" stroke-linecap="round" stroke-linejoin="round" d="M58.333 12.5H25a8.333 8.333 0 0 0-8.333 8.333v58.333A8.333 8.333 0 0 0 25 87.5h50a8.333 8.333 0 0 0 8.333-8.333V29.167M33.333 12.5v75M70.833 20.833h25M83.333 8.333v25"/>';
+const notebookVariants = (transform: string) => [16, 20, 24]
+  .map((size) => `<g class="inscriptum-notebook-${size}" transform="${transform}">${size === 16 ? NOTEBOOK_16_PATHS : size === 20 ? NOTEBOOK_20_PATHS : NOTEBOOK_24_PATHS}</g>`)
+  .join("");
+
+export const UM_ICON_NAME = "inscriptum-notebook";
+export const UM_ICON_SVG = notebookVariants("scale(4.166667)");
+export const NEW_UM_ICON_NAME = "inscriptum-new-um";
+export const NEW_UM_ICON_SVG = `${notebookVariants("translate(0 15) scale(3.4)")}<path d="M76 18h20M86 8v20" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>`;
+
 
 const ICON_PATHS: Record<string, string> = {
   file: `<path stroke="none" d="M0 0h24v24H0z" fill="none" /><path d="M14 3v4a1 1 0 0 0 1 1h4" /><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2" />`,
