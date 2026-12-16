@@ -12,7 +12,7 @@
 
 Turn a collection of related notes into a notebook you can actually navigate. Keep the plan, meeting notes, decisions, and resources together; fold away what you don't need and search the whole project when you do.
 
-**[Install Inscriptum](https://community.obsidian.md/plugins/inscriptum)** · **[Try the sample notebook](demo/Project.um?raw=1)** · **[Share feedback](https://github.com/inscriptum/obsidian-plugin/issues)**
+**[Install Inscriptum](https://community.obsidian.md/plugins/inscriptum)** · **[Explore the sample notebook](#try-it-in-a-minute)** · **[Share feedback](https://github.com/inscriptum/obsidian-plugin/issues)**
 
 ## A notebook that grows with your ideas
 
