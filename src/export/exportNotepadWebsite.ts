@@ -3,7 +3,7 @@ import { Notice, normalizePath, type App, type TFile } from "obsidian";
 import { countPageWords, formatPageDate, formatPageWordCount } from "../notepad/pageMetadata";
 import type { JSONContent } from "../texto/core/@types";
 import { extractNoteTitle } from "../storage/fileNaming";
-import type { UmNotepad } from "../storage/um/umNotepad";
+import type { UmDocument } from "../storage/um/umNotepad";
 import type { UmNoteDescriptor } from "../storage/um/umTypes";
 import { readAssetDescriptors } from "../storage/um/umContainer";
 import { titleToSlug } from "./slug";
@@ -67,7 +67,7 @@ export interface ExportNotepadWebsiteResult {
 export async function exportNotepadAsWebsite(
   app: App,
   file: TFile,
-  notepad: UmNotepad,
+  notepad: UmDocument,
   exportFolder: string,
   options?: ExportNotepadWebsiteOptions,
 ): Promise<ExportNotepadWebsiteResult> {

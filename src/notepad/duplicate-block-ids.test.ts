@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 // obsidian.d.ts declares a 0-arg constructor).
 import { TFile, WorkspaceLeaf } from "../__mocks__/obsidian";
 
-import { NotepadView } from "../NotepadView";
-import { UmNotepad } from "../storage/um/umNotepad";
+import { UmView } from "../NotepadView";
+import { UmDocument } from "../storage/um/umNotepad";
 import { assignBlockIds, isBlockId } from "../texto/extensions/block-ids";
 import type { JSONContent } from "../texto/core/@types";
 import { Editor } from "../texto/core/Editor";
@@ -29,7 +29,7 @@ function walkIds(node: JSONContent, out: string[]): void {
  */
 describe("NotepadView duplicateNote — block ids wiring", () => {
   it("gives the page copy a disjoint, grammar-valid id set", () => {
-    const notepad = UmNotepad.empty();
+    const notepad = UmDocument.empty();
     const title = notepad.addNote(undefined, "Title");
     const page = notepad.addNote(title.id, "Page");
     notepad.setNoteContent(page.id, assignBlockIds({
@@ -54,7 +54,7 @@ describe("NotepadView duplicateNote — block ids wiring", () => {
 
     // Field injection, mirroring the e2e harness mount: onOpen's vault
     // wiring is not exercised, and render/flushSave are separate concerns.
-    const view = new NotepadView(new WorkspaceLeaf() as never);
+    const view = new UmView(new WorkspaceLeaf() as never);
     const v = view as unknown as Record<string, unknown>;
     v.app = { vault: {}, workspace: { on: () => () => {} } };
     v.file = new TFile("test.um");
@@ -94,7 +94,7 @@ describe("NotepadView duplicateNote — block ids wiring", () => {
  */
 describe("NotepadView getNotepadForExport — block id net wiring", () => {
   it("repairs duplicate ids in the live editor before flushing the model", () => {
-    const notepad = UmNotepad.empty();
+    const notepad = UmDocument.empty();
     const title = notepad.addNote(undefined, "Title");
     const page = notepad.addNote(title.id, "Page");
     // The model carries a self-consistent page; the LIVE editor holds a
@@ -123,7 +123,7 @@ describe("NotepadView getNotepadForExport — block id net wiring", () => {
       editable: true,
     });
 
-    const view = new NotepadView(new WorkspaceLeaf() as never);
+    const view = new UmView(new WorkspaceLeaf() as never);
     const v = view as unknown as Record<string, unknown>;
     v.app = { vault: {}, workspace: { on: () => () => {} } };
     v.file = new TFile("test.um");
@@ -131,7 +131,7 @@ describe("NotepadView getNotepadForExport — block id net wiring", () => {
     v.sections = new Map([["page-under-test", { id: page.id, editor }]]);
 
     const returned = (
-      view as unknown as { getNotepadForExport(): UmNotepad | null }
+      view as unknown as { getNotepadForExport(): UmDocument | null }
     ).getNotepadForExport();
     expect(returned).not.toBeNull();
 
@@ -163,7 +163,7 @@ describe("NotepadView getNotepadForExport — block id net wiring", () => {
  */
 describe("NotepadView writePendingChanges — block id net wiring (disk)", () => {
   it("repairs defective editors before the container is serialized", async () => {
-    const notepad = UmNotepad.empty();
+    const notepad = UmDocument.empty();
     const title = notepad.addNote(undefined, "Title");
     const page = notepad.addNote(title.id, "Page");
     notepad.setNoteContent(page.id, {
@@ -191,7 +191,7 @@ describe("NotepadView writePendingChanges — block id net wiring (disk)", () =>
     });
 
     const tmpWrites: Uint8Array[] = [];
-    const view = new NotepadView(new WorkspaceLeaf() as never);
+    const view = new UmView(new WorkspaceLeaf() as never);
     const v = view as unknown as Record<string, unknown>;
     v.app = {
       vault: {
@@ -233,7 +233,7 @@ describe("NotepadView writePendingChanges — block id net wiring (disk)", () =>
 
     // ...and the serialized container bytes are duplicate-free too.
     expect(tmpWrites.length).toBeGreaterThan(0);
-    const reparsed = UmNotepad.fromBytes(tmpWrites[0]);
+    const reparsed = UmDocument.fromBytes(tmpWrites[0]);
     const writtenIds: string[] = [];
     walkIds(reparsed.noteContent(page.id)!, writtenIds);
     expect(writtenIds).toHaveLength(3);
@@ -251,7 +251,7 @@ describe("NotepadView writePendingChanges — block id net wiring (disk)", () =>
  */
 describe("NotepadView fixBlockIdConflicts — stored pages without editors", () => {
   it("repairs a collapsed page's stored ids on the write path", async () => {
-    const notepad = UmNotepad.empty();
+    const notepad = UmDocument.empty();
     const title = notepad.addNote(undefined, "Title");
     const page = notepad.addNote(title.id, "Open");
     const collapsed = notepad.addNote(title.id, "Collapsed");
@@ -286,7 +286,7 @@ describe("NotepadView fixBlockIdConflicts — stored pages without editors", () 
       editable: true,
     });
 
-    const view = new NotepadView(new WorkspaceLeaf() as never);
+    const view = new UmView(new WorkspaceLeaf() as never);
     const v = view as unknown as Record<string, unknown>;
     v.app = { vault: {}, workspace: { on: () => () => {} } };
     v.file = new TFile("test.um");
@@ -294,7 +294,7 @@ describe("NotepadView fixBlockIdConflicts — stored pages without editors", () 
     v.sections = new Map([["open", { id: page.id, editor }]]);
 
     const returned = (
-      view as unknown as { getNotepadForExport(): UmNotepad | null }
+      view as unknown as { getNotepadForExport(): UmDocument | null }
     ).getNotepadForExport();
     expect(returned).not.toBeNull();
 

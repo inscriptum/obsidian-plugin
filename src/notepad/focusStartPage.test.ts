@@ -1,5 +1,5 @@
 import { describe, expect, it, afterEach, vi } from "vitest";
-import { NotepadView } from "../NotepadView";
+import { UmView } from "../NotepadView";
 
 /**
  * focusStartPage without mounting the view: the method only touches
@@ -20,8 +20,8 @@ type NotepadStub = {
 function fakeView(
   notepad: NotepadStub | null,
   sections: Map<string, SectionStub>,
-): NotepadView {
-  const view = Object.create(NotepadView.prototype) as NotepadView & {
+): UmView {
+  const view = Object.create(UmView.prototype) as UmView & {
     notepad: NotepadStub | null;
     sections: Map<string, SectionStub>;
   };

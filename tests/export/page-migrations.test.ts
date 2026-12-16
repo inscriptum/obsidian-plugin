@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import type { JSONContent } from "../../src/texto/core/@types";
-import { UmNotepad } from "../../src/storage/um/umNotepad";
+import { UmDocument } from "../../src/storage/um/umNotepad";
 import {
   currentSchemaVersion,
   interpretSchema,
@@ -133,7 +133,7 @@ function pluginOpenedPage(page: PageFixture): JSONContent | undefined {
     }),
     [path]: encode(page.document),
   });
-  return UmNotepad.fromBytes(bytes).noteContent("page");
+  return UmDocument.fromBytes(bytes).noteContent("page");
 }
 
 function opensUnderCurrentProfile(family: string, doc: JSONContent): boolean {

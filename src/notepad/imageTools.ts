@@ -8,7 +8,7 @@ import type { ImageToolContext } from "../tools/image";
 import { findPosByKey } from "../texto/extensions/state";
 import { openImageGallery, type GalleryItem } from "../ui/imageLightbox";
 import { imageOnSetViewProps } from "../tools/image";
-import type { UmNotepad } from "../storage/um/umNotepad";
+import type { UmDocument } from "../storage/um/umNotepad";
 
 /**
  * Container variants of the image tools (src/tools/image.ts): image bytes
@@ -21,7 +21,7 @@ import type { UmNotepad } from "../storage/um/umNotepad";
 
 async function packImage(
   file: File,
-  notepad: UmNotepad,
+  notepad: UmDocument,
   apply: (attrs: Partial<ImageOptionsAttrs>) => void,
 ): Promise<void> {
   try {
@@ -51,7 +51,7 @@ async function packImage(
 export function handleAddImgContainer(
   attrs: ImageOptionsAttrs,
   editorRef: { current: Editor | null },
-  notepad: UmNotepad,
+  notepad: UmDocument,
 ): void {
   window.requestAnimationFrame(() => {
     const editor = editorRef.current;
@@ -87,7 +87,7 @@ export function imageOnSetViewPropsContainer(
   props: ImageElementPublicProps,
   update: UpdateFn,
   ctx: ImageToolContext,
-  notepad: UmNotepad,
+  notepad: UmDocument,
 ): ImageElementPublicProps | undefined {
   const data = props.data as { id?: string; filename?: string | null } | null;
   const id = data?.id;

@@ -12,7 +12,7 @@ import {
   sortNoteDescriptors,
 } from "./umContainer";
 import { generateUmId, isUmId } from "./umIds";
-import { noteDocTitle, createTitleNoteDoc, UmNotepad } from "./umNotepad";
+import { noteDocTitle, createTitleNoteDoc, UmDocument } from "./umNotepad";
 import {
   FROZEN_MTIME,
   MANIFEST_PATH,
@@ -33,8 +33,8 @@ function helloDoc(text: string): JSONContent {
   };
 }
 
-function notepadWithTwoNotes(): UmNotepad {
-  const nb = UmNotepad.empty();
+function notepadWithTwoNotes(): UmDocument {
+  const nb = UmDocument.empty();
   const a = nb.addNote(undefined, "First");
   nb.setNoteContent(a.id, helloDoc("First"));
   const b = nb.addNote(a.id, "Second");
@@ -208,7 +208,7 @@ describe("parseUmContainer / serializeUmContainer", () => {
     // Zip a broken manifest directly: serializeUmContainer must stay a
     // total function over parsed data, validation lives in parse.
     const makeBytes = (override: Record<string, unknown>): Uint8Array => {
-      const base = UmNotepad.empty();
+      const base = UmDocument.empty();
       const manifest = {
         ...parseUmContainer(base.serialize()).manifest,
         ...override,
@@ -260,7 +260,7 @@ describe("parseUmContainer / serializeUmContainer", () => {
   });
 
   it("accepts an empty notepad (spec 21)", () => {
-    const nb = UmNotepad.empty();
+    const nb = UmDocument.empty();
     const parsed = parseUmContainer(nb.serialize());
     expect(parsed.manifest.notes).toEqual([]);
     expect(sortNoteDescriptors(parsed.manifest.notes)).toEqual([]);
@@ -377,7 +377,7 @@ describe("UmNotepad", () => {
       content: [{ type: "text", text: "hhhhh" }],
     };
 
-    const reopened = UmNotepad.fromBytes(serializeUmContainer(data));
+    const reopened = UmDocument.fromBytes(serializeUmContainer(data));
     expect(reopened.note(first.id)?.title).toBe("hhhhh");
   });
 
@@ -389,7 +389,7 @@ describe("UmNotepad", () => {
   });
 
   it("addNote with a title writes it into the document's first line", () => {
-    const nb = UmNotepad.empty();
+    const nb = UmDocument.empty();
     const added = nb.addNote(undefined, "Starter");
     const titleNode = nb
       .noteContent(added.id)
@@ -469,7 +469,7 @@ describe("UmNotepad", () => {
     const nb = notepadWithTwoNotes();
     const copy = nb.duplicateNote(nb.notes()[1].id);
     expect(copy?.title).toBe("Second (copy)");
-    const empty = UmNotepad.empty();
+    const empty = UmDocument.empty();
     const added = empty.addNote();
     const copy2 = empty.duplicateNote(added.id);
     expect(copy2?.title ?? "").toBe("");
@@ -498,7 +498,7 @@ describe("UmNotepad", () => {
   });
 
   it("moveNote toIndex spans the full list including the title slot", () => {
-    const nb = UmNotepad.empty();
+    const nb = UmDocument.empty();
     const title = nb.addNote(undefined, "Title");
     const p1 = nb.addNote(title.id, "Page 1");
     const p2 = nb.addNote(p1.id, "Page 2");
@@ -522,13 +522,13 @@ describe("UmNotepad", () => {
     expect(nb.isExpanded(nb.notes()[0].id)).toBe(false); // absent = collapsed
     nb.setExpanded(nb.notes()[0].id, true);
 
-    const reopened = UmNotepad.fromBytes(nb.serialize());
+    const reopened = UmDocument.fromBytes(nb.serialize());
     expect(reopened.isExpanded(nb.notes()[0].id)).toBe(true);
     expect(reopened.isExpanded(nb.notes()[1].id)).toBe(false);
 
     // Collapsing removes the flag from the manifest.
     reopened.setExpanded(reopened.notes()[0].id, false);
-    const final = UmNotepad.fromBytes(reopened.serialize());
+    const final = UmDocument.fromBytes(reopened.serialize());
     expect(final.notes()[0].expanded).toBeUndefined();
     expect(final.notes()[0].expanded === undefined).toBe(true);
   });
@@ -556,7 +556,7 @@ describe("path helpers", () => {
 
 describe("createEmptyNote compatibility", () => {
   it("a plain .note document is a valid note payload (spec 9)", () => {
-    const nb = UmNotepad.empty();
+    const nb = UmDocument.empty();
     // A page added into an empty notepad becomes the title page (order 0):
     // its starter document carries the title/summary header (spec 9.1).
     const added = nb.addNote();
@@ -647,13 +647,13 @@ describe("hostile asset descriptors (write guard)", () => {
 });
 
 describe("asset GC vs uninterpretable pages", () => {
-  const withPackedAsset = (bytes: Uint8Array): UmNotepad => {
+  const withPackedAsset = (bytes: Uint8Array): UmDocument => {
     const parsed = parseUmContainer(bytes);
     parsed.manifest.assets = [
       { id: "01JASSET", path: "assets/01JASSET.png", type: "image/png" },
     ];
     parsed.assets.set("01JASSET", new Uint8Array([1, 2, 3]));
-    return new UmNotepad(parsed);
+    return new UmDocument(parsed);
   };
 
   it("collects an unreferenced asset when every page is openable", () => {

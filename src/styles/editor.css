@@ -484,18 +484,3 @@ body.texto-table__cell-drag-select .ProseMirror th {
   color: #f8a0a0;
   background-color: rgba(248, 113, 113, 0.12);
 }
-
-/* Match the supplied notebook artwork to the icon's rendered size. */
-svg:has(> .inscriptum-notebook-16) { container-type: inline-size; }
-.inscriptum-notebook-20, .inscriptum-notebook-24 { display: none; }
-@container (min-width: 18px) {
-  .inscriptum-notebook-16 { display: none; }
-  .inscriptum-notebook-20 { display: inline; }
-}
-@container (min-width: 22px) {
-  .inscriptum-notebook-20 { display: none; }
-  .inscriptum-notebook-24 { display: inline; }
-}
-
-.inscriptum-um-file-icon { display: inline-flex; flex: 0 0 auto; margin-inline-end: 6px; }
-.inscriptum-um-file-icon svg { width: 16px; height: 16px; }

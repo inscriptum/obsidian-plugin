@@ -72,21 +72,14 @@ function labelsOf(container: HTMLElement): string[] {
 }
 
 describe("NotesPlugin.ensureFileExplorerButton", () => {
-  it("adds one icon to .um files and removes it when a file is renamed", () => {
+  it("leaves notebook file rows without plugin icons", () => {
     const container = buildExplorer();
-    const leaf = container.parentElement!;
     const row = document.createElement("div");
     row.className = "nav-file-title";
     row.dataset.path = "book.um";
-    leaf.append(row);
-    const callbacks = { createQuickNotepad: vi.fn(), createNewNote: vi.fn() };
-    ensureFileExplorerButton.call(callbacks);
-    ensureFileExplorerButton.call(callbacks);
-    expect(row.querySelectorAll(".inscriptum-um-file-icon")).toHaveLength(1);
-    expect(row.querySelector(".inscriptum-um-file-icon")?.getAttribute("aria-hidden")).toBe("true");
-    row.dataset.path = "book.md";
-    ensureFileExplorerButton.call(callbacks);
-    expect(row.querySelector(".inscriptum-um-file-icon")).toBeNull();
+    container.parentElement!.append(row);
+    ensureFileExplorerButton.call({ createQuickNotepad: vi.fn(), createNewNote: vi.fn() });
+    expect(row.children).toHaveLength(0);
   });
 
   it("inserts a single notebook action after the native New note action", () => {

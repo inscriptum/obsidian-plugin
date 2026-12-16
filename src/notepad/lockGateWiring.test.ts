@@ -1,9 +1,9 @@
 import { createRequire } from "node:module";
 import os from "node:os";
 import { describe, expect, it, vi } from "vitest";
-import { NotepadView } from "../NotepadView";
+import { UmView } from "../NotepadView";
 import { LEASE_SUFFIX, LOCK_SUFFIX } from "../storage/umLock";
-import { UmNotepad } from "../storage/um/umNotepad";
+import { UmDocument } from "../storage/um/umNotepad";
 
 /**
  * Wiring of the lock-protocol gate (issues/um-lock-lease) into the
@@ -122,14 +122,14 @@ function build(sidecars: Record<string, string> = {}): Harness {
     noteContent: () => null,
     destroy: () => {},
   };
-  const view = Object.create(NotepadView.prototype) as AnyView;
+  const view = Object.create(UmView.prototype) as AnyView;
   Object.assign(view, {
     notepad,
     file: { path: "local/x.um", name: "x.um", stat: { size: 10 } },
     app: {
       vault: {
         adapter: { stat, read, remove, writeBinary, rename, getFullPath: (p: string) => p },
-        readBinary: async () => UmNotepad.empty().serialize().slice().buffer,
+        readBinary: async () => UmDocument.empty().serialize().slice().buffer,
       },
     },
     saveChain: Promise.resolve(),

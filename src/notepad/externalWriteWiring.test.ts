@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { NotepadView } from "../NotepadView";
+import { UmView } from "../NotepadView";
 
 /**
  * Wiring of the pre-write external-change gate (issues/um-external-change-
@@ -56,7 +56,7 @@ function build(harness?: Partial<Harness>): Harness {
     isNoteOpenable: () => false,
     noteContent: () => null,
   };
-  const view = Object.create(NotepadView.prototype) as AnyView;
+  const view = Object.create(UmView.prototype) as AnyView;
   Object.assign(view, {
     notepad,
     file: { path: "local/x.um", name: "x.um", stat: { size: 10 } },

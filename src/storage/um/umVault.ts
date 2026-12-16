@@ -1,7 +1,7 @@
 import type { TFile, Vault } from "obsidian";
 import { logDiagEvent, logNoteWrite } from "../noteStorage";
 import type { AdapterWithFullPath } from "../noteStorage";
-import { generateDocumentKey, UmNotepad } from "./umNotepad";
+import { generateDocumentKey, UmDocument } from "./umNotepad";
 import { UM_MAX_FILE_BYTES, UmError } from "./umTypes";
 
 /**
@@ -15,7 +15,7 @@ import { UM_MAX_FILE_BYTES, UmError } from "./umTypes";
 export async function readUmFile(
   file: TFile,
   vault: Vault,
-): Promise<UmNotepad> {
+): Promise<UmDocument> {
   // Size guard before readBinary: a hostile oversized file is rejected
   // without loading it into memory at all (parseUmContainer re-checks).
   if (file.stat.size > UM_MAX_FILE_BYTES) {
@@ -25,14 +25,14 @@ export async function readUmFile(
     );
   }
   const buffer = await vault.readBinary(file);
-  return UmNotepad.fromBytes(new Uint8Array(buffer));
+  return UmDocument.fromBytes(new Uint8Array(buffer));
 }
 
 /** Create a new `.um` file from an in-memory notepad. */
 export async function createUmFile(
   vault: Vault,
   path: string,
-  notepad: UmNotepad,
+  notepad: UmDocument,
 ): Promise<TFile> {
   const bytes = notepad.serialize();
   const tfile = await vault.createBinary(path, bufferFrom(bytes));
@@ -43,7 +43,7 @@ export async function createUmFile(
 export async function writeUmFile(
   file: TFile,
   vault: Vault,
-  notepad: UmNotepad,
+  notepad: UmDocument,
   trigger = "unknown",
 ): Promise<void> {
   const started = Date.now();
@@ -97,7 +97,7 @@ export async function writeUmFile(
 export async function prepareUmPublicationKey(
   file: TFile,
   vault: Vault,
-  notepad: UmNotepad,
+  notepad: UmDocument,
 ): Promise<string> {
   const manifest = notepad.data.manifest;
   if (!Object.hasOwn(manifest, "key")) manifest.key = generateDocumentKey();

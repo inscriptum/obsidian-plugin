@@ -15,7 +15,7 @@ import {
   WorkspaceLeaf,
 } from "obsidian";
 import { NoteView, NOTE_VIEW_TYPE } from "./NoteView";
-import { NotepadView, NOTEPAD_VIEW_TYPE } from "./NotepadView";
+import { UmView, NOTEPAD_VIEW_TYPE } from "./NotepadView";
 import {
   installIconSprite,
   NEW_UM_ICON_NAME,
@@ -34,7 +34,7 @@ import {
   setCommentAuthorProvider,
 } from "./notepad/commentAuthor";
 import { createUmFile } from "./storage/um/umVault";
-import { UmNotepad } from "./storage/um/umNotepad";
+import { UmDocument } from "./storage/um/umNotepad";
 import { writeSchemaArtifact } from "./storage/schemaArtifactFile";
 import {
   findCommandsCollidingWith,
@@ -105,13 +105,13 @@ export default class NotesPlugin extends Plugin {
     void this.regenerateSchemaArtifact();
 
     installIconSprite();
-    NoteView.readSpellcheck = NotepadView.readSpellcheck = () =>
+    NoteView.readSpellcheck = UmView.readSpellcheck = () =>
       this.settings.spellcheck;
-    NoteView.refreshSpellcheck = NotepadView.refreshSpellcheck = () =>
+    NoteView.refreshSpellcheck = UmView.refreshSpellcheck = () =>
       this.refreshSpellcheck();
     this.register(() => {
-      NoteView.readSpellcheck = NotepadView.readSpellcheck = null;
-      NoteView.refreshSpellcheck = NotepadView.refreshSpellcheck = null;
+      NoteView.readSpellcheck = UmView.readSpellcheck = null;
+      NoteView.refreshSpellcheck = UmView.refreshSpellcheck = null;
     });
     this.registerEvent(
       this.app.vault.on("rename", (file, oldPath) => {
@@ -143,7 +143,7 @@ export default class NotesPlugin extends Plugin {
 
     this.registerView(
       NOTEPAD_VIEW_TYPE,
-      (leaf: WorkspaceLeaf) => new NotepadView(leaf),
+      (leaf: WorkspaceLeaf) => new UmView(leaf),
     );
 
     // Obsidian's own command hotkeys (e.g. "Toggle bold" on Mod+b) match by
@@ -166,13 +166,13 @@ export default class NotesPlugin extends Plugin {
     });
 
     // Notepad page editors participate in the same hotkey routing.
-    NotepadView.onEditorCreated = (editor) => {
+    UmView.onEditorCreated = (editor) => {
       this.patchCollidingCommands(editor.registeredShortcuts);
     };
-    NotepadView.readDependentSubtasks = () => this.settings.dependentSubtasks;
+    UmView.readDependentSubtasks = () => this.settings.dependentSubtasks;
     this.register(() => {
-      NotepadView.onEditorCreated = null;
-      NotepadView.readDependentSubtasks = null;
+      UmView.onEditorCreated = null;
+      UmView.readDependentSubtasks = null;
     });
 
     NoteView.onExportRequested = (view) => void this.exportNoteAsWebsite(view);
@@ -180,13 +180,13 @@ export default class NotesPlugin extends Plugin {
       NoteView.onExportRequested = null;
     });
 
-    NotepadView.onExportRequested = (view) =>
+    UmView.onExportRequested = (view) =>
       void this.exportNotepadAsWebsite(view);
-    NotepadView.onPageExportRequested = (view, pageId) =>
+    UmView.onPageExportRequested = (view, pageId) =>
       void this.exportNotepadAsWebsite(view, pageId);
     this.register(() => {
-      NotepadView.onExportRequested = null;
-      NotepadView.onPageExportRequested = null;
+      UmView.onExportRequested = null;
+      UmView.onPageExportRequested = null;
     });
 
     this.addRibbonIcon(NEW_UM_ICON_NAME, textForLocale("New notebook", "Новый блокнот"), () => {
@@ -203,7 +203,7 @@ export default class NotesPlugin extends Plugin {
       id: "notepad-new-page",
       name: textForLocale("New page", "Новая страница"),
       checkCallback: (checking) => {
-        const view = this.app.workspace.getActiveViewOfType(NotepadView);
+        const view = this.app.workspace.getActiveViewOfType(UmView);
         if (!view) return false;
         if (!checking) view.addNote();
         return true;
@@ -212,9 +212,9 @@ export default class NotesPlugin extends Plugin {
 
     this.addCommand({
       id: "notepad-search",
-      name: textForLocale("Search in notebook", "Поиск в блокноте"),
+      name: textForLocale("Search in document", "Поиск в документе"),
       checkCallback: (checking) => {
-        const view = this.app.workspace.getActiveViewOfType(NotepadView);
+        const view = this.app.workspace.getActiveViewOfType(UmView);
         if (!view) return false;
         if (!checking) view.openNotepadSearch();
         return true;
@@ -250,7 +250,7 @@ export default class NotesPlugin extends Plugin {
       name: textForLocale("Export notebook", "Экспортировать блокнот"),
       icon: "globe",
       checkCallback: (checking) => {
-        const view = this.app.workspace.getActiveViewOfType(NotepadView);
+        const view = this.app.workspace.getActiveViewOfType(UmView);
         if (!view) return false;
         if (!checking) void this.exportNotepadAsWebsite(view);
         return true;
@@ -261,7 +261,7 @@ export default class NotesPlugin extends Plugin {
       id: "notepad-add-comment",
       name: "Add comment to selection",
       checkCallback: (checking) => {
-        const view = this.app.workspace.getActiveViewOfType(NotepadView);
+        const view = this.app.workspace.getActiveViewOfType(UmView);
         if (!view) return false;
         if (!checking) view.requestComment();
         return true;
@@ -402,7 +402,7 @@ export default class NotesPlugin extends Plugin {
       }
       return true;
     }
-    const notepad = this.app.workspace.getActiveViewOfType(NotepadView);
+    const notepad = this.app.workspace.getActiveViewOfType(UmView);
     if (notepad?.focusedEditor) {
       if (checking) return true;
       for (const name of ownedNames) {
@@ -427,19 +427,6 @@ export default class NotesPlugin extends Plugin {
   }
 
   private ensureFileExplorerButton(): void {
-    document.querySelectorAll<HTMLElement>(".inscriptum-um-file-icon").forEach((icon) => {
-      if (!icon.parentElement?.matches('.nav-file-title[data-path$=".um"]')) icon.remove();
-    });
-    document.querySelectorAll<HTMLElement>(
-      '.workspace-leaf-content[data-type="file-explorer"] .nav-file-title[data-path$=".um"]',
-    ).forEach((title) => {
-      if (title.querySelector(":scope > .inscriptum-um-file-icon")) return;
-      const icon = title.createSpan();
-      icon.className = "inscriptum-um-file-icon";
-      icon.setAttribute("aria-hidden", "true");
-      setIcon(icon, UM_ICON_NAME);
-      title.prepend(icon);
-    });
     const container = document.querySelector<HTMLElement>(
       '.workspace-leaf-content[data-type="file-explorer"] .nav-buttons-container',
     );
@@ -490,8 +477,6 @@ export default class NotesPlugin extends Plugin {
     this.fileExplorerObserver.observe(document.body, {
       childList: true,
       subtree: true,
-      attributes: true,
-      attributeFilter: ["data-path"],
     });
   }
 
@@ -550,7 +535,7 @@ export default class NotesPlugin extends Plugin {
     for (const leaf of this.app.workspace.getLeavesOfType(NOTE_VIEW_TYPE))
       if (leaf.view instanceof NoteView) leaf.view.updateSpellcheck();
     for (const leaf of this.app.workspace.getLeavesOfType(NOTEPAD_VIEW_TYPE))
-      if (leaf.view instanceof NotepadView) leaf.view.updateSpellcheck();
+      if (leaf.view instanceof UmView) leaf.view.updateSpellcheck();
   }
 
   private async exportNoteAsWebsite(view: NoteView): Promise<void> {
@@ -587,7 +572,7 @@ export default class NotesPlugin extends Plugin {
   /** "Export as website" for a notepad: every page flows into one static
    *  page (index.html + main.css + images), meta from the title page. */
   private async exportNotepadAsWebsite(
-    view: NotepadView,
+    view: UmView,
     pageId?: string,
   ): Promise<void> {
     const file = view.file;
@@ -676,7 +661,7 @@ export default class NotesPlugin extends Plugin {
     folderPath: string,
     options?: { focusTitle?: boolean },
   ): Promise<void> {
-    const notepad = UmNotepad.empty();
+    const notepad = UmDocument.empty();
     notepad.addNote(undefined, name);
     // The starter page lands expanded (persisted in the manifest).
     notepad.setExpanded(notepad.notes()[0]?.id, true);
@@ -686,7 +671,7 @@ export default class NotesPlugin extends Plugin {
     const file = await createUmFile(this.app.vault, path, notepad);
     await this.app.workspace.getLeaf("tab").openFile(file);
     if (options?.focusTitle) {
-      const view = this.app.workspace.getActiveViewOfType(NotepadView);
+      const view = this.app.workspace.getActiveViewOfType(UmView);
       if (view) await view.focusStartPage();
     }
   }

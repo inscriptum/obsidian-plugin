@@ -7,12 +7,12 @@ import { getExtensions } from "../texto/getExtensions";
 import { openImageGallery, type GalleryItem } from "../ui/imageLightbox";
 import { headingFoldingKey } from "../texto/extensions/heading/folding";
 import { taskFoldingKey } from "../texto/extensions/task-item-folding/taskFoldingPlugin";
-import { NotepadView } from "../NotepadView";
+import { UmView } from "../NotepadView";
 import { installIconSprite } from "../components/icons/iconSprite";
 import { ToolbarElement } from "../components/toolbar/toolbar.element";
 import { MenuDockElement } from "../components/toolbar/menu-dock.element";
 import { BubbleMenuBarElement } from "../components/bubble-menu-bar/bubble-menu-bar.element";
-import { UmNotepad } from "../storage/um/umNotepad";
+import { UmDocument } from "../storage/um/umNotepad";
 import { exportNotepadAsWebsite } from "../export/exportNotepadWebsite";
 import type { UmContainerData, UmNoteDescriptor } from "../storage/um/umTypes";
 import type { WorkspaceLeaf } from "obsidian";
@@ -511,7 +511,7 @@ export interface NotepadPageSpec {
 interface NotepadViewInternals {
   app: unknown;
   file: unknown;
-  notepad: UmNotepad | null;
+  notepad: UmDocument | null;
   toolbarHost: HTMLElement | null;
   scrollerEl: HTMLElement | null;
   sectionsEl: HTMLElement | null;
@@ -641,7 +641,7 @@ function mountNotepad(
   // toolbar/bubble-menu buttons reference it via <use> and render empty
   // without it.
   installIconSprite();
-  const view = new NotepadView({} as unknown as WorkspaceLeaf);
+  const view = new UmView({} as unknown as WorkspaceLeaf);
   const v = view as unknown as NotepadViewInternals;
   // Obsidian gives a view's contentEl the .view-content class; the harness
   // must mirror it for the .view-content.notepad-view-container rules. The
@@ -669,7 +669,7 @@ function mountNotepad(
   v.toolbarHost = view.contentEl.createDiv("notepad-toolbar-host");
   v.scrollerEl = view.contentEl.createDiv("notepad-scroller");
   v.sectionsEl = v.scrollerEl.createDiv("notepad-sections");
-  v.notepad = new UmNotepad(data);
+  v.notepad = new UmDocument(data);
   v.render();
   mountedNotepad = v;
   appContainer().replaceChildren(view.contentEl);
@@ -753,7 +753,7 @@ async function exportUmWebsite(spec: ExportUmWebsiteSpec): Promise<{
   };
   files: Record<string, string>;
 }> {
-  const notepad = UmNotepad.empty();
+  const notepad = UmDocument.empty();
   const titleDescriptor = notepad.addNote(undefined, spec.title);
   notepad.setNoteContent(titleDescriptor.id, {
     type: "noteDoc",

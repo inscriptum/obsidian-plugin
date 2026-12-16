@@ -46,7 +46,7 @@ import {
 } from "./storage/foldPersistence";
 import { readUmFile, umFingerprint, writeUmFile } from "./storage/um/umVault";
 import { generateUmId } from "./storage/um/umIds";
-import { UmNotepad } from "./storage/um/umNotepad";
+import { UmDocument } from "./storage/um/umNotepad";
 import { UmError, UM_SCHEMA_TITLE } from "./storage/um/umTypes";
 import { FileChangedModal } from "./ui/FileChangedModal";
 import { ConfirmModal } from "./ui/ConfirmModal";
@@ -300,7 +300,7 @@ interface SectionHandle {
  * save. Images inside notepad notes are packed into the container as
  * assets; other attachments stay external vault files.
  */
-export class NotepadView extends FileView {
+export class UmView extends FileView {
   /** Called whenever a page editor is created; lets the plugin host sync
    *  the set of physically intercepted shortcut keys (see main.ts and
    *  src/tools/isPressedCommand.ts). */
@@ -316,13 +316,13 @@ export class NotepadView extends FileView {
 
   /** Called by the "Export as website" pane-menu item; the plugin host
    *  installs the actual export action (see main.ts). */
-  static onExportRequested: ((view: NotepadView) => void) | null = null;
+  static onExportRequested: ((view: UmView) => void) | null = null;
 
   static onPageExportRequested:
-    | ((view: NotepadView, pageId: string) => void)
+    | ((view: UmView, pageId: string) => void)
     | null = null;
 
-  private notepad: UmNotepad | null = null;
+  private notepad: UmDocument | null = null;
   private sections = new Map<string, SectionHandle>();
   /** Expansion state lives on the note descriptors in the manifest
    *  (`expanded`, persisted with the container); a note without the flag is
@@ -383,7 +383,7 @@ export class NotepadView extends FileView {
     if (cursorHandle?.editor) {
       this.restoringCursor = true;
       try {
-        if (!Platform.isMobile && this.app.workspace.getActiveViewOfType(NotepadView) === this) {
+        if (!Platform.isMobile && this.app.workspace.getActiveViewOfType(UmView) === this) {
           cursorHandle.editor.view.dom.focus({ preventScroll: true });
         }
         this.restoreCursor(cursorHandle, cursorHandle.editor);
@@ -554,7 +554,7 @@ export class NotepadView extends FileView {
 
   onPaneMenu(menu: Menu, source: string): void {
     super.onPaneMenu(menu, source);
-    if (this.file) addSpellcheckMenu(menu, this.app, this.file.path, NotepadView.readSpellcheck?.() ?? true, () => NotepadView.refreshSpellcheck?.());
+    if (this.file) addSpellcheckMenu(menu, this.app, this.file.path, UmView.readSpellcheck?.() ?? true, () => UmView.refreshSpellcheck?.());
     // Undo/redo for the section editor currently bound to the bottom toolbar
     // (owner decision in the mobile-editor-menu-dock design, IMPLEMENTATION.md
     // :20 — moved here from the mobile toolbar row). The menu is built at
@@ -578,7 +578,7 @@ export class NotepadView extends FileView {
     }
     menu.addItem((item) =>
       item
-        .setTitle(textForLocale("Search in notebook", "Поиск в блокноте"))
+        .setTitle(textForLocale("Search in document", "Поиск в документе"))
         .setIcon("search")
         .onClick(() => this.openNotepadSearch()),
     );
@@ -592,7 +592,7 @@ export class NotepadView extends FileView {
       item
         .setTitle("Export as website")
         .setIcon("globe")
-        .onClick(() => NotepadView.onExportRequested?.(this)),
+        .onClick(() => UmView.onExportRequested?.(this)),
     );
     menu.addItem((item) =>
       item
@@ -604,7 +604,7 @@ export class NotepadView extends FileView {
 
   public updateSpellcheck(): void {
     if (!this.file) return;
-    const enabled = readSpellcheckOverride(this.app, this.file.path) ?? (NotepadView.readSpellcheck?.() ?? true);
+    const enabled = readSpellcheckOverride(this.app, this.file.path) ?? (UmView.readSpellcheck?.() ?? true);
     for (const section of this.sections.values()) if (section.editor?.view) applySpellcheck(section.editor, enabled);
   }
 
@@ -612,7 +612,7 @@ export class NotepadView extends FileView {
    *  the in-memory model first (fresher than disk by up to the autosave
    *  delay), mirroring NoteView.getDocForExport. Nothing is written to
    *  disk. Null when the view has no notepad open. */
-  public getNotepadForExport(): UmNotepad | null {
+  public getNotepadForExport(): UmDocument | null {
     if (!this.notepad) return null;
     this.fixBlockIdConflicts("export");
     for (const handle of this.sections.values()) {
@@ -624,7 +624,7 @@ export class NotepadView extends FileView {
   /** Hotkey routing into the focused page's editor (see main.ts and
    *  tools/isPressedCommand). Returns false when the event was consumed. */
   handleEditorShortcut(event: KeyboardEvent): false | undefined {
-    if (this.app.workspace.getActiveViewOfType(NotepadView) !== this) return;
+    if (this.app.workspace.getActiveViewOfType(UmView) !== this) return;
     if (isForwardedShortcut(event)) return;
     if (dispatchingEditorShortcut) return;
     const editor = this.focusedEditorValue;
@@ -701,7 +701,7 @@ export class NotepadView extends FileView {
         .some((modal) => modal.getClientRects().length > 0)) return;
       if (this.contentEl.querySelector(".is-dragging")) return;
       if (this.drag || this.sheetEl || this.moveModeId || this.commentsScrimEl) return;
-      if (this.app.workspace.getActiveViewOfType(NotepadView) !== this) return;
+      if (this.app.workspace.getActiveViewOfType(UmView) !== this) return;
       const target = event.target;
       if (!(target instanceof HTMLElement) || !target.closest(".ProseMirror")) return;
       event.preventDefault();
@@ -950,7 +950,7 @@ export class NotepadView extends FileView {
     file: TFile,
     attempts = 3,
     delayMs = 400,
-  ): Promise<UmNotepad | null> {
+  ): Promise<UmDocument | null> {
     for (let i = 0; i < attempts; i++) {
       try {
         return await readUmFile(file, this.app.vault);
@@ -1156,7 +1156,7 @@ export class NotepadView extends FileView {
   /** The notice replacing a page this editor cannot open (spec 8.6.2). */
   private renderUnsupportedNotice(
     handle: SectionHandle,
-    state: NonNullable<ReturnType<UmNotepad["noteSchemaState"]>>,
+    state: NonNullable<ReturnType<UmDocument["noteSchemaState"]>>,
   ): void {
     handle.content.empty();
     const box = handle.content.createDiv("notepad-section-unsupported");
@@ -1372,7 +1372,7 @@ export class NotepadView extends FileView {
     const anim = body.animate(
       [{ height: `${fromH}px` }, { height: `${toH}px` }],
       {
-        duration: NotepadView.FOLD_MORPH_MS,
+        duration: UmView.FOLD_MORPH_MS,
         easing: "cubic-bezier(0.25, 0.8, 0.25, 1)",
       },
     );
@@ -1384,7 +1384,7 @@ export class NotepadView extends FileView {
         { opacity: 0, transform: "translateY(6px)" },
         { opacity: 1, transform: "none" },
       ],
-      { duration: NotepadView.FOLD_MORPH_MS, easing: "ease-out" },
+      { duration: UmView.FOLD_MORPH_MS, easing: "ease-out" },
     );
     handle.morphAnim = anim;
     const finishMorph = () => {
@@ -1419,7 +1419,7 @@ export class NotepadView extends FileView {
     // Hidden panes freeze WAAPI: never let the pin outlive the morph by
     // more than a grace period — the fold then completes without the
     // animation instead of never (same reasoning as the collapse race).
-    window.setTimeout(finishMorph, NotepadView.FOLD_MORPH_MS + 400);
+    window.setTimeout(finishMorph, UmView.FOLD_MORPH_MS + 400);
   }
 
   /** Resolve once the section's height-affecting assets are laid out:
@@ -1455,7 +1455,7 @@ export class NotepadView extends FileView {
     this.contentEl.addClass("is-jumping");
     window.setTimeout(
       () => this.contentEl.removeClass("is-jumping"),
-      NotepadView.FOLD_MORPH_MS + 70,
+      UmView.FOLD_MORPH_MS + 70,
     );
   }
 
@@ -1576,7 +1576,7 @@ export class NotepadView extends FileView {
         else
           window.setTimeout(() => {
             if (!editor.isDestroyed) editor.view.focus();
-          }, NotepadView.FOLD_MORPH_MS + 20);
+          }, UmView.FOLD_MORPH_MS + 20);
       }
     } finally {
       this.pendingExpansions.delete(id);
@@ -1607,7 +1607,7 @@ export class NotepadView extends FileView {
         await Promise.race([
           fade.finished.catch(() => {}),
           new Promise<void>((resolve) =>
-            window.setTimeout(resolve, NotepadView.FOLD_MORPH_MS),
+            window.setTimeout(resolve, UmView.FOLD_MORPH_MS),
           ),
         ]);
       }
@@ -1816,7 +1816,7 @@ export class NotepadView extends FileView {
         {
           isMobileView: isMobile,
           profile,
-          dependentSubtasks: NotepadView.readDependentSubtasks?.() === true,
+          dependentSubtasks: UmView.readDependentSubtasks?.() === true,
         },
       ),
       // Search jumps mount pages in the background and must not steal
@@ -1828,7 +1828,7 @@ export class NotepadView extends FileView {
       console.error("Notepad editor init failed for note", handle.id);
       return null;
     }
-    if (this.file) applySpellcheck(editor, readSpellcheckOverride(this.app, this.file.path) ?? (NotepadView.readSpellcheck?.() ?? true));
+    if (this.file) applySpellcheck(editor, readSpellcheckOverride(this.app, this.file.path) ?? (UmView.readSpellcheck?.() ?? true));
     editorRef.current = editor;
     // NoteElement's cleanup destroys props.editor when the host element is
     // removed (collapse, page removal, view close) — without this the
@@ -1897,7 +1897,7 @@ export class NotepadView extends FileView {
       window.requestAnimationFrame(() => this.syncPhoneTableWrappers(handle));
       window.setTimeout(() => this.syncPhoneTableWrappers(handle), 1200);
     }
-    NotepadView.onEditorCreated?.(editor);
+    UmView.onEditorCreated?.(editor);
     return editor;
   }
 
@@ -1972,7 +1972,7 @@ export class NotepadView extends FileView {
   }
 
   private buildExtensionHooks(
-    notepad: UmNotepad,
+    notepad: UmDocument,
     editorRef: { current: Editor | null },
     ctx: ImageToolContext,
   ): ExtensionHooks {
@@ -2771,7 +2771,7 @@ export class NotepadView extends FileView {
       cls: "notepad-search-input",
       attr: {
         type: "text",
-        placeholder: textForLocale("Search in notebook", "Поиск в блокноте"),
+        placeholder: textForLocale("Search in document", "Поиск в документе"),
         spellcheck: "false",
       },
     });
@@ -3430,7 +3430,7 @@ export class NotepadView extends FileView {
     menu.addItem((item) => item
       .setTitle(textForLocale("Export page as website", "Экспортировать страницу как сайт"))
       .setIcon("globe")
-      .onClick(() => NotepadView.onPageExportRequested?.(this, id)));
+      .onClick(() => UmView.onPageExportRequested?.(this, id)));
     if (descriptor.order !== 0 && notepad.isNoteOpenable(id)) {
       menu.addSeparator();
       menu.addItem((item) => item
@@ -3505,11 +3505,11 @@ export class NotepadView extends FileView {
     const addDivider = () => sheet.createDiv("notepad-sheet-divider");
 
     addRow("list", textForLocale("All pages", "Все страницы"), () => this.setNavOpen(true, { animate: true }));
-    addRow("search", textForLocale("Search in notebook", "Поиск в блокноте"), () => this.openNotepadSearch());
+    addRow("search", textForLocale("Search in document", "Поиск в документе"), () => this.openNotepadSearch());
     addRow("message-square", textForLocale("Comments", "Комментарии"), () => this.openCommentsPanel());
     addDivider();
     addRow("globe", textForLocale("Export page as website", "Экспортировать страницу как сайт"), () =>
-      NotepadView.onPageExportRequested?.(this, id),
+      UmView.onPageExportRequested?.(this, id),
     );
     addRow("plus", textForLocale("New page below", "Новая страница ниже"), () => this.addNoteAfter(id));
     if (notepad.isNoteOpenable(id) && descriptor.order !== 0) {
@@ -3657,7 +3657,7 @@ export class NotepadView extends FileView {
     this.sheetDrag = null;
     if (!drag.active) return;
     const dismiss =
-      event.type === "pointerup" && drag.dy > NotepadView.SHEET_DISMISS_PX;
+      event.type === "pointerup" && drag.dy > UmView.SHEET_DISMISS_PX;
     if (dismiss) {
       // Slide the sheet out the way the finger pushed it, then close. The
       // hard timeout covers frozen WAAPI (hidden pane) — same as the fold
@@ -3772,7 +3772,7 @@ export class NotepadView extends FileView {
     if (!drag.active) return;
     const dismiss =
       event.type === "pointerup" &&
-      drag.dy > NotepadView.COMMENTS_DISMISS_PX;
+      drag.dy > UmView.COMMENTS_DISMISS_PX;
     drag.panel.removeClass("is-dragging");
     if (dismiss) {
       const anim = drag.panel.animate(

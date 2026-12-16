@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { TFile, Notice } from "../../src/__mocks__/obsidian";
 import { countPageWords, formatPageDate, formatPageWordCount } from "../../src/notepad/pageMetadata";
 import { exportDocument } from "../../src/export/core";
-import { UmNotepad } from "../../src/storage/um/umNotepad";
+import { UmDocument } from "../../src/storage/um/umNotepad";
 import type { UmNoteDescriptor } from "../../src/storage/um/umTypes";
 import type { JSONContent } from "../../src/texto/core/@types";
 import {
@@ -13,7 +13,7 @@ import { createExportNameAllocator } from "../../src/export/siteFiles";
 import { readAssetDescriptors } from "../../src/storage/um/umContainer";
 
 /** Asset descriptors snapshot, as the export builds it before awaiting. */
-function assetMeta(notepad: UmNotepad) {
+function assetMeta(notepad: UmDocument) {
   return new Map(
     readAssetDescriptors(notepad.data.manifest).map((a) => [a.id, a]),
   );
@@ -54,11 +54,11 @@ function plainPageDoc(): JSONContent {
 /** A notepad with a title page (schema title) and one plain page; both
  *  carry explicit modifiedAt stamps so the meta dates are deterministic. */
 function makeNotepad(): {
-  notepad: UmNotepad;
+  notepad: UmDocument;
   title: UmNoteDescriptor;
   page: UmNoteDescriptor;
 } {
-  const notepad = UmNotepad.empty();
+  const notepad = UmDocument.empty();
   const title = notepad.addNote(undefined, "Мой блокнот");
   notepad.setNoteContent(title.id, titlePageDoc());
   const page = notepad.addNote(title.id, "Page two");
@@ -440,7 +440,7 @@ describe("exportNotepadAsWebsite", () => {
   });
 
   it("omits the drawer for a single-page notepad", async () => {
-    const notepad = UmNotepad.empty();
+    const notepad = UmDocument.empty();
     const only = notepad.addNote(undefined, "Single page");
     // the doc's title node mirrors the descriptor title (the manifest
     // title is re-synced from the doc on load)
@@ -472,7 +472,7 @@ describe("exportNotepadAsWebsite", () => {
   });
 
   it("escapes the notepad title in the page meta (slug stays plain)", async () => {
-    const notepad = UmNotepad.empty();
+    const notepad = UmDocument.empty();
     const only = notepad.addNote(undefined, "</title><script>alert(1)</script>");
     notepad.setNoteContent(only.id, {
       type: "noteDoc",
@@ -603,7 +603,7 @@ describe("exportNotepadAsWebsite", () => {
       exportNotepadAsWebsite(
         app as never,
         makeFile(),
-        UmNotepad.empty(),
+        UmDocument.empty(),
         "export",
         {},
       ),

@@ -2,7 +2,7 @@ import { Notice, type App } from "obsidian";
 import type { WikiHooks } from "../texto/extensions/wikilink";
 import { wikiFiles } from "./wikiFiles";
 import { ConfirmModal } from "../ui/ConfirmModal";
-import { UmNotepad } from "../storage/um/umNotepad";
+import { UmDocument } from "../storage/um/umNotepad";
 import { UM_MAX_FILE_BYTES } from "../storage/um/umTypes";
 import type { WikiFile } from "../texto/extensions/wikilink";
 
@@ -49,7 +49,7 @@ export function createWikiHooks(app: App, sourcePath: () => string): WikiHooks {
         if (stat?.type !== "file") throw new Error("File not found");
         if (stat.size > UM_MAX_FILE_BYTES) throw new Error("File is too large");
         const bytes = await app.vault.adapter.readBinary(path);
-        descriptors = UmNotepad.fromBytes(new Uint8Array(bytes)).notes().map((note) => ({
+        descriptors = UmDocument.fromBytes(new Uint8Array(bytes)).notes().map((note) => ({
           id: note.id, title: note.title || "Untitled", order: note.order,
         }));
       }

@@ -5,7 +5,7 @@ import {
   parseThreads,
   serializeThreads,
 } from "./umComments";
-import { UmNotepad } from "./umNotepad";
+import { UmDocument } from "./umNotepad";
 import type { CommentThread } from "../../texto/extensions/comment/model";
 import type { UmManifest } from "./umTypes";
 
@@ -111,19 +111,19 @@ describe("UmNotepad thread store", () => {
     const bytes = containerWith({
       [UM_COMMENTS_ENTRY]: serializeThreads([thread("T1")]),
     });
-    const notepad = UmNotepad.fromBytes(bytes);
+    const notepad = UmDocument.fromBytes(bytes);
     expect(notepad.readThreads().map((t) => t.id)).toEqual(["T1"]);
 
     notepad.writeThreads([thread("T1"), thread("T2", "note1")]);
     expect(notepad.structureChanged).toBe(true);
 
-    const round = UmNotepad.fromBytes(notepad.serialize());
+    const round = UmDocument.fromBytes(notepad.serialize());
     expect(round.readThreads().map((t) => t.id)).toEqual(["T1", "T2"]);
     expect(round.readThreads()[1].comments[1].content).toBe("second");
   });
 
   it("a container without the entry reads as no threads", () => {
-    const notepad = UmNotepad.fromBytes(containerWith({}));
+    const notepad = UmDocument.fromBytes(containerWith({}));
     expect(notepad.readThreads()).toEqual([]);
     // Writing nothing does not dirty the container.
     notepad.writeThreads([]);
@@ -134,7 +134,7 @@ describe("UmNotepad thread store", () => {
     const bytes = containerWith({
       [UM_COMMENTS_ENTRY]: serializeThreads([thread("T1")]),
     });
-    const notepad = UmNotepad.fromBytes(bytes);
+    const notepad = UmDocument.fromBytes(bytes);
     notepad.writeThreads([]);
     expect(notepad.structureChanged).toBe(true);
     const data = parseUmContainer(notepad.serialize());
@@ -149,7 +149,7 @@ describe("UmNotepad thread store", () => {
       [UM_COMMENTS_ENTRY]: serializeThreads([thread("T1")]),
     });
     const round = parseUmContainer(
-      UmNotepad.fromBytes(bytes).serialize(),
+      UmDocument.fromBytes(bytes).serialize(),
     );
     // Decoded comparison (house pattern, umContainer.test.ts) — a raw
     // toEqual on Uint8Array is cross-realm flaky under vitest workers.

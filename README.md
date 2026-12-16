@@ -1,6 +1,6 @@
 # Inscriptum — local-first rich text editor
 
-![Inscriptum logo](assets/identity/A1-spine-logo.svg)
+![Inscriptum logo](assets/identity/D1.1-character.svg)
 
 [![Obsidian plugin](https://img.shields.io/badge/Obsidian-plugin-blueviolet?logo=obsidian&logoColor=white)](https://community.obsidian.md/plugins/inscriptum)
 [![Latest release](https://img.shields.io/github/v/release/inscriptum/obsidian-plugin?logo=github)](https://github.com/inscriptum/obsidian-plugin/releases/latest)

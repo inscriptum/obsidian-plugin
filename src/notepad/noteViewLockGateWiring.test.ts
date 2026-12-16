@@ -21,7 +21,7 @@ vi.mock("../storage/noteStorage", async (importOriginal) => {
 
 const { NoteView } = await import("../NoteView");
 const { writeNote } = await import("../storage/noteStorage");
-import { UmNotepad } from "../storage/um/umNotepad";
+import { UmDocument } from "../storage/um/umNotepad";
 
 const req = createRequire(import.meta.url);
 const shimStore = new Map<string, string>();
@@ -94,7 +94,7 @@ function build(sidecars: Record<string, string> = {}) {
   const write = vi.fn(async (path: string, data: string) => {
     shimStore.set(path, data);
   });
-  const readBinary = vi.fn(async () => UmNotepad.empty().serialize().slice().buffer);
+  const readBinary = vi.fn(async () => UmDocument.empty().serialize().slice().buffer);
   const openModal = vi.fn();
   const scheduleSave = vi.fn();
   const view = Object.create(NoteView.prototype) as Record<string, unknown> & {
