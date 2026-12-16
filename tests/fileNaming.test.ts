@@ -1,19 +1,19 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { nextFreeNotepadName } from "../src/storage/fileNaming";
+import { nextFreeUmName } from "../src/storage/fileNaming";
 
 describe("nextFreeNotepadName", () => {
-  it("returns the base name when the vault has no Notepad.um", () => {
-    expect(nextFreeNotepadName(() => false)).toBe("Notepad");
+  it("returns the base name when the vault has no Untitled.um", () => {
+    expect(nextFreeUmName(() => false)).toBe("Untitled");
   });
 
   it("walks to the first free numbered name", () => {
-    const taken = new Set(["Notepad", "Notepad 1", "Notepad 2"]);
-    expect(nextFreeNotepadName((n) => taken.has(n))).toBe("Notepad 3");
+    const taken = new Set(["Untitled", "Untitled 1", "Untitled 2"]);
+    expect(nextFreeUmName((n) => taken.has(n))).toBe("Untitled 3");
   });
 
   it("skips only the taken names, leaving gaps behind", () => {
-    const taken = new Set(["Notepad", "Notepad 2"]);
-    expect(nextFreeNotepadName((n) => taken.has(n))).toBe("Notepad 1");
+    const taken = new Set(["Untitled", "Untitled 2"]);
+    expect(nextFreeUmName((n) => taken.has(n))).toBe("Untitled 1");
   });
 
   describe("timestamp fallback (pinned clock)", () => {
@@ -29,7 +29,7 @@ describe("nextFreeNotepadName", () => {
 
     it("returns the free timestamp candidate when the numeric range is exhausted", () => {
       const stamp = pinClock();
-      const name = nextFreeNotepadName(
+      const name = nextFreeUmName(
         (n) => n === "Notepad" || /^Notepad \d+$/.test(n),
         "Notepad",
         3,
@@ -46,7 +46,7 @@ describe("nextFreeNotepadName", () => {
         "Notepad 3",
         `Notepad ${stamp}`,
       ]);
-      const name = nextFreeNotepadName((n) => taken.has(n), "Notepad", 3);
+      const name = nextFreeUmName((n) => taken.has(n), "Notepad", 3);
       expect(name).toBe(`Notepad ${stamp}-1`);
     });
 
@@ -58,7 +58,7 @@ describe("nextFreeNotepadName", () => {
         `Notepad ${stamp}-1`,
         `Notepad ${stamp}-2`,
       ]);
-      const name = nextFreeNotepadName((n) => taken.has(n), "Notepad", 0);
+      const name = nextFreeUmName((n) => taken.has(n), "Notepad", 0);
       expect(name).toBe(`Notepad ${stamp}-3`);
     });
   });

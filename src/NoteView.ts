@@ -206,7 +206,7 @@ export class NoteView extends FileView {
   }
 
   getDisplayText(): string {
-    return this.file?.basename ?? "Texto Note";
+    return this.file?.basename ?? "Document";
   }
 
   getIcon(): string {
@@ -244,7 +244,7 @@ export class NoteView extends FileView {
     }
     menu.addItem((item) =>
       item
-        .setTitle("Find in note")
+        .setTitle("Search in document")
         .setIcon("search")
         .onClick(() => this.openSearch()),
     );
@@ -333,7 +333,7 @@ export class NoteView extends FileView {
       }),
     );
 
-    // Watch the note file for external modifications (git sync, another
+    // Watch the document file for external modifications (git sync, another
     // editor, …). Registered once per view and filtered by this.file at
     // event time, so it survives renames handled by renameToTitleIfNeeded.
     this.registerEvent(
@@ -620,7 +620,7 @@ export class NoteView extends FileView {
           this.createSearchBar();
           NoteView.onEditorCreated?.(this.editor);
 
-          // Restore heading folds saved for this note (desktop only; mirrors
+          // Restore heading folds saved for this document (desktop only; mirrors
           // Obsidian's own note-fold localStorage persistence).
           if (!isMobile) {
             this.restoreFoldState(this.editor);
@@ -920,7 +920,7 @@ export class NoteView extends FileView {
     this.contentEl.appendChild(noteEl);
   }
 
-  /** Read and parse the note file, retrying briefly on parse failure.
+  /** Read and parse the document file, retrying briefly on parse failure.
    *  Right after vault startup (restored tabs) a read can return truncated
    *  or not-yet-hydrated content; a short retry covers that race. Returns
    *  { doc: null } if every attempt fails (content is NOT faked). */
@@ -955,7 +955,7 @@ export class NoteView extends FileView {
     });
     box.createEl("p", {
       cls: "inscriptum-unreadable-note-title",
-      text: "This note could not be opened.",
+      text: "This document could not be opened.",
     });
     box.createEl("p", {
       text:
@@ -963,7 +963,7 @@ export class NoteView extends FileView {
         "Nothing was loaded or saved — the file on disk was not modified.",
     });
     box.createEl("p", {
-      text: "Try reopening the note; if sync is still running, let it finish first.",
+      text: "Try reopening the document; if sync is still running, let it finish first.",
     });
   }
 
@@ -978,7 +978,7 @@ export class NoteView extends FileView {
     });
     box.createEl("p", {
       cls: "inscriptum-unreadable-note-title",
-      text: "This note could not be opened.",
+      text: "This document could not be opened.",
     });
     box.createEl("p", {
       text:
@@ -1049,7 +1049,7 @@ export class NoteView extends FileView {
     const editor = this.editor;
     if (!editor) return;
 
-    // Find in note owns Mod+F (previously handled by its own scope hook).
+    // Search in document owns Mod+F (previously handled by its own scope hook).
     if (
       event.code === "KeyF" &&
       (event.metaKey || event.ctrlKey) &&
@@ -1157,7 +1157,7 @@ export class NoteView extends FileView {
     void this.lease.sync();
   }
 
-  /** Device-local fold persistence for this note, created lazily. The scope
+  /** Device-local fold persistence for this document, created lazily. The scope
    *  (file path) is resolved live, so a rename-to-title keeps landing on the
    *  current key. */
   private folds(): FoldPersistence {
@@ -1178,7 +1178,7 @@ export class NoteView extends FileView {
     this.folds().sync(this.editor);
   }
 
-  /** Restore folds saved for this note into a freshly created editor. */
+  /** Restore folds saved for this document into a freshly created editor. */
   private restoreFoldState(editor: Editor): void {
     this.folds().restore(editor);
   }
@@ -1263,7 +1263,7 @@ export class NoteView extends FileView {
       if (!editedDuringWrite) await this.lease.release();
       await this.renameToTitleIfNeeded(json);
     } catch (err) {
-      new Notice(`Failed to save note: ${String(err)}`);
+      new Notice(`Failed to save document: ${String(err)}`);
     }
   }
 
@@ -1362,7 +1362,7 @@ export class NoteView extends FileView {
     if (!diskHasContent) return false;
 
     new Notice(
-      "Save blocked: the editor is empty but the file on disk has content. Reopen the note to restore it.",
+      "Save blocked: the editor is empty but the file on disk has content. Reopen the document to restore it.",
       8000,
     );
     console.warn(
@@ -1413,7 +1413,7 @@ export class NoteView extends FileView {
       this.dirty = false;
       await this.lease.release();
     } catch (err) {
-      new Notice(`Failed to overwrite note: ${String(err)}`);
+      new Notice(`Failed to overwrite document: ${String(err)}`);
     }
   }
 
@@ -1545,7 +1545,7 @@ export class NoteView extends FileView {
   /** Doc-wide block-id net before a write (spec um-cli §4.5: a document
    *  with duplicate ids is never saved). The fix-up dispatches a
    *  history-excluded transaction; applyingRemoteChange keeps it from
-   *  marking the note dirty or re-entering the save flow. */
+   *  marking the document dirty or re-entering the save flow. */
   private fixDuplicateBlockIds(trigger: string): void {
     if (!this.editor || this.editor.isDestroyed) return;
     this.applyingRemoteChange = true;
@@ -1595,7 +1595,7 @@ export class NoteView extends FileView {
     try {
       await this.app.vault.rename(this.file!, targetPath);
     } catch (err) {
-      new Notice(`Failed to rename note: ${String(err)}`);
+      new Notice(`Failed to rename document: ${String(err)}`);
     }
   }
 

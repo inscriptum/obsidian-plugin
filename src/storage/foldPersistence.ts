@@ -11,7 +11,7 @@ import {
 } from "../texto/extensions/task-item-folding";
 
 /** Device-local persistence for in-document fold state (heading + task
- *  sections), shared by .note (NoteView) and .um pages (NotepadView).
+ *  sections), shared by .note (NoteView) and .um pages (UmView).
  *  Mirrors the storage approach of Obsidian's own foldManager
  *  (`note-fold-<path>`): the fold state is vault-local metadata, never part
  *  of the note document. Kind prefixes: `inscriptum-note-fold-` (headings,
@@ -55,7 +55,7 @@ export interface FoldPersistence {
 export function createFoldPersistence(
   app: FoldStorageApp,
   /** Live scope resolver, re-read on every access so a renamed note
-   *  (NoteView) or renamed container (NotepadView) keeps landing on the
+   *  (NoteView) or renamed container (UmView) keeps landing on the
    *  current key without rebuilding the persistence. */
   getScope: () => string | null,
 ): FoldPersistence {

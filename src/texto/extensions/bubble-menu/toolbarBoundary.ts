@@ -3,7 +3,7 @@ import type { Editor } from "../../core";
 /**
  * Floating-menu boundary helpers (task bubble-layer-visibility, owner
  * strategy B: re-place, never hide under the toolbar). The view's own
- * toolbar (note toolbar on NoteView, notepad toolbar on NotepadView) is an
+ * toolbar (note toolbar on NoteView, notepad toolbar on UmView) is an
  * obstacle tippy knows nothing about — its bottom edge bounds everything a
  * floating bar or layer may occupy.
  *

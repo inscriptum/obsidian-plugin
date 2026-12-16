@@ -16,7 +16,7 @@ export function notifyBlockIdsRepaired(repaired: number): void {
   if (now - lastShownAt < NOTICE_DEBOUNCE_MS) return;
   lastShownAt = now;
   new Notice(
-    `inscriptum: repaired ${repaired} block id${repaired === 1 ? "" : "s"} in this note`,
+    `inscriptum: repaired ${repaired} block id${repaired === 1 ? "" : "s"} in this document`,
     6000,
   );
 }

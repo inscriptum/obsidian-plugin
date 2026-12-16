@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { NotepadView } from "../NotepadView";
+import { UmView } from "../UmView";
 
 /**
  * Wiring of the pre-write external-change gate (issues/um-external-change-
@@ -23,7 +23,7 @@ interface Harness {
   writeBinary: ReturnType<typeof vi.fn>;
   rename: ReturnType<typeof vi.fn>;
   openModal: ReturnType<typeof vi.fn>;
-  notepad: {
+  um: {
     dirtyNotes: Set<string>;
     structureChanged: boolean;
     savedFingerprint: string | null;
@@ -32,7 +32,7 @@ interface Harness {
   };
 }
 
-/** A NotepadView skeleton with just the fields writePendingChanges reads —
+/** A UmView skeleton with just the fields writePendingChanges reads —
  *  the real view needs a leaf/app; the wiring under test only touches the
  *  save path and the gate. */
 function build(harness?: Partial<Harness>): Harness {
@@ -46,7 +46,7 @@ function build(harness?: Partial<Harness>): Harness {
   const writeBinary = vi.fn(async () => {});
   const rename = vi.fn(async () => {});
   const openModal = vi.fn();
-  const notepad = harness?.notepad ?? {
+  const um = harness?.um ?? {
     dirtyNotes: new Set<string>(["p1"]),
     structureChanged: false,
     savedFingerprint: "100:10",
@@ -56,9 +56,9 @@ function build(harness?: Partial<Harness>): Harness {
     isNoteOpenable: () => false,
     noteContent: () => null,
   };
-  const view = Object.create(NotepadView.prototype) as AnyView;
+  const view = Object.create(UmView.prototype) as AnyView;
   Object.assign(view, {
-    notepad,
+    um,
     file: { path: "local/x.um", name: "x.um", stat: { size: 10 } },
     app: { vault: { adapter: { stat, writeBinary, rename } } },
     saveChain: Promise.resolve(),
@@ -78,7 +78,7 @@ function build(harness?: Partial<Harness>): Harness {
     writeBinary,
     rename,
     openModal,
-    notepad: notepad as Harness["notepad"],
+    um: um as Harness["um"],
   };
 }
 
@@ -87,7 +87,7 @@ describe("writePendingChanges wiring of the external-write gate", () => {
     const h = build();
     await h.view.writePendingChanges("autosave");
     expect(h.writeBinary).toHaveBeenCalledTimes(1);
-    expect(h.notepad.dirtyNotes.size).toBe(0);
+    expect(h.um.dirtyNotes.size).toBe(0);
   });
 
   it("blocks the write on an unobserved external change with a dialog open", async () => {
@@ -101,7 +101,7 @@ describe("writePendingChanges wiring of the external-write gate", () => {
     await h.view.writePendingChanges("autosave");
     expect(h.writeBinary).not.toHaveBeenCalled();
     // The blocked flush stays retriable: dirty flags intact.
-    expect(h.notepad.dirtyNotes.size).toBe(1);
+    expect(h.um.dirtyNotes.size).toBe(1);
     expect(h.openModal).not.toHaveBeenCalled();
   });
 
@@ -113,7 +113,7 @@ describe("writePendingChanges wiring of the external-write gate", () => {
     await h.view.writePendingChanges("autosave");
     expect(h.openModal).toHaveBeenCalledTimes(1);
     expect(h.writeBinary).not.toHaveBeenCalled();
-    expect(h.notepad.dirtyNotes.size).toBe(1);
+    expect(h.um.dirtyNotes.size).toBe(1);
   });
 
   it("never raises UI from a teardown flush — it just skips the write", async () => {
@@ -124,7 +124,7 @@ describe("writePendingChanges wiring of the external-write gate", () => {
     await h.view.writePendingChanges("close");
     expect(h.writeBinary).not.toHaveBeenCalled();
     expect(h.openModal).not.toHaveBeenCalled();
-    expect(h.notepad.dirtyNotes.size).toBe(1);
+    expect(h.um.dirtyNotes.size).toBe(1);
   });
 
   it("writes through the drifted disk only with the explicit keep-local bypass", async () => {
@@ -135,12 +135,12 @@ describe("writePendingChanges wiring of the external-write gate", () => {
     await h.view.writePendingChanges("conflict-keep-local", true, true);
     expect(h.writeBinary).toHaveBeenCalledTimes(1);
     expect(h.openModal).not.toHaveBeenCalled();
-    expect(h.notepad.dirtyNotes.size).toBe(0);
+    expect(h.um.dirtyNotes.size).toBe(0);
   });
 
   it("skips the gate entirely when there is nothing to write", async () => {
     const h = build();
-    h.notepad.dirtyNotes.clear();
+    h.um.dirtyNotes.clear();
     await h.view.writePendingChanges("autosave");
     expect(h.stat).not.toHaveBeenCalled();
     expect(h.writeBinary).not.toHaveBeenCalled();

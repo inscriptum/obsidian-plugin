@@ -26,7 +26,7 @@ function build(
   return { ok, error };
 }
 
-describe("editor smoke: content shapes used by NotepadView", () => {
+describe("editor smoke: content shapes used by UmView", () => {
   it("builds an editor for createEmptyNote() (new notepad note)", () => {
     const r = build(createEmptyNote());
     expect({ ok: r.ok, error: r.error?.slice(0, 300) }).toMatchObject({
@@ -117,7 +117,7 @@ describe("editor smoke: content shapes used by NotepadView", () => {
     });
   });
 
-  // The host router (NoteView/NotepadView handleEditorShortcut) swallows
+  // The host router (NoteView/UmView handleEditorShortcut) swallows
   // every physical combo found in registeredShortcuts with preventDefault
   // before re-dispatching it into the keymap — a binding that does not run
   // for the current selection (cell cut on a text selection) therefore

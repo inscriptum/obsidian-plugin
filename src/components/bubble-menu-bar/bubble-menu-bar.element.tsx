@@ -331,7 +331,7 @@ export const BubbleMenuBarElement = litView.element({
 
   /* ── Comment flow ──
      The bar cannot own the flow (thread ids and the store belong to the
-     host view): it only announces the request — NotepadView generates the
+     host view): it only announces the request — UmView generates the
      id, sets the mark and opens the panel composer. The button exists only
      where the schema knows the comment mark (.um profiles; .note never
      registers it, so NoteView bars simply don't render it). */

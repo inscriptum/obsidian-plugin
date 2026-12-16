@@ -76,9 +76,9 @@ export function getDesiredFileName(doc: JSONContent): string | null {
  * is actually free — returning a taken name would overwrite it, so this
  * loop is the contract's last line of defense.
  */
-export function nextFreeNotepadName(
+export function nextFreeUmName(
   exists: (name: string) => boolean,
-  base = "Notepad",
+  base = "Untitled",
   limit = 1000,
 ): string {
   if (!exists(base)) return base;

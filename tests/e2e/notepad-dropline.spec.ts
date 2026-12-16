@@ -25,9 +25,9 @@ const PAGES = Array.from({ length: 10 }, (_, i) => ({
   title: `Page ${i + 1}`,
 }));
 
-async function mountLongNotepad(page: Page): Promise<void> {
+async function mountLongUm(page: Page): Promise<void> {
   await openHarness(page);
-  await page.evaluate((pages) => window.__e2eNotepad.mount(pages), PAGES);
+  await page.evaluate((pages) => window.__e2eUm.mount(pages), PAGES);
   // Title page + every page mounts an editor asynchronously (render fires
   // the expands without awaiting them).
   await page.waitForFunction(
@@ -102,7 +102,7 @@ test.describe("notepad page reorder drop line", () => {
     page,
   }) => {
     await page.goto(HARNESS_URL);
-    await mountLongNotepad(page);
+    await mountLongUm(page);
     const plan = await planDrag(page);
 
     await page.mouse.move(plan.gx, plan.gy);
@@ -151,7 +151,7 @@ test.describe("notepad page reorder drop line", () => {
       { id: "alpha", paragraphs: 2, title: "Alpha" },
       { id: "beta", paragraphs: 2, title: "Beta" },
     ];
-    await page.evaluate((p) => window.__e2eNotepad.mount(p), pages);
+    await page.evaluate((p) => window.__e2eUm.mount(p), pages);
     await page.waitForFunction(
       () =>
         document.querySelectorAll(".notepad-section .ProseMirror").length >= 3,
@@ -189,7 +189,7 @@ test.describe("notepad page reorder drop line", () => {
 
   test("Esc during the drag cancels the reorder", async ({ page }) => {
     await page.goto(HARNESS_URL);
-    await mountLongNotepad(page);
+    await mountLongUm(page);
     const plan = await planDrag(page);
 
     await page.mouse.move(plan.gx, plan.gy);

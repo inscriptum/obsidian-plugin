@@ -26,7 +26,7 @@ declare global {
       files: { path: string; name: string }[];
       opens: string[];
     };
-    __e2eNotepad: {
+    __e2eUm: {
       mount(
         pages: {
           id: string;

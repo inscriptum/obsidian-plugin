@@ -183,23 +183,23 @@ export function findMatchesInIndex(
   return matches;
 }
 
-export interface NotepadSearchEntry {
+export interface UmSearchEntry {
   id: string;
   title: string;
   doc: JSONContent;
 }
 
-export interface NotepadSearchMatch extends IndexMatch {
+export interface UmSearchMatch extends IndexMatch {
   noteId: string;
   noteTitle: string;
 }
 
 /** Search every note of the notepad (document order). */
-export function searchNotepad(
-  entries: NotepadSearchEntry[],
+export function searchUm(
+  entries: UmSearchEntry[],
   query: string,
-): NotepadSearchMatch[] {
-  const matches: NotepadSearchMatch[] = [];
+): UmSearchMatch[] {
+  const matches: UmSearchMatch[] = [];
   if (!query.trim()) return matches;
   for (const entry of entries) {
     const index = buildNoteTextIndex(entry.doc);

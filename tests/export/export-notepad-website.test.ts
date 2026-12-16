@@ -1,21 +1,21 @@
 import { describe, expect, it, vi } from "vitest";
 import { TFile, Notice } from "../../src/__mocks__/obsidian";
-import { countPageWords, formatPageDate, formatPageWordCount } from "../../src/notepad/pageMetadata";
+import { countPageWords, formatPageDate, formatPageWordCount } from "../../src/um-editor/pageMetadata";
 import { exportDocument } from "../../src/export/core";
-import { UmNotepad } from "../../src/storage/um/umNotepad";
+import { UmDocument } from "../../src/storage/um/umDocument";
 import type { UmNoteDescriptor } from "../../src/storage/um/umTypes";
 import type { JSONContent } from "../../src/texto/core/@types";
 import {
   createAssetNameResolver,
-  exportNotepadAsWebsite,
-} from "../../src/export/exportNotepadWebsite";
+  exportUmAsWebsite,
+} from "../../src/export/exportUmWebsite";
 import { createExportNameAllocator } from "../../src/export/siteFiles";
 import { readAssetDescriptors } from "../../src/storage/um/umContainer";
 
 /** Asset descriptors snapshot, as the export builds it before awaiting. */
-function assetMeta(notepad: UmNotepad) {
+function assetMeta(um: UmDocument) {
   return new Map(
-    readAssetDescriptors(notepad.data.manifest).map((a) => [a.id, a]),
+    readAssetDescriptors(um.data.manifest).map((a) => [a.id, a]),
   );
 }
 
@@ -53,19 +53,19 @@ function plainPageDoc(): JSONContent {
 
 /** A notepad with a title page (schema title) and one plain page; both
  *  carry explicit modifiedAt stamps so the meta dates are deterministic. */
-function makeNotepad(): {
-  notepad: UmNotepad;
+function makeUm(): {
+  um: UmDocument;
   title: UmNoteDescriptor;
   page: UmNoteDescriptor;
 } {
-  const notepad = UmNotepad.empty();
-  const title = notepad.addNote(undefined, "Мой блокнот");
-  notepad.setNoteContent(title.id, titlePageDoc());
-  const page = notepad.addNote(title.id, "Page two");
-  notepad.setNoteContent(page.id, plainPageDoc());
+  const um = UmDocument.empty();
+  const title = um.addNote(undefined, "Мой блокнот");
+  um.setNoteContent(title.id, titlePageDoc());
+  const page = um.addNote(title.id, "Page two");
+  um.setNoteContent(page.id, plainPageDoc());
   title.modifiedAt = 1789999999000;
   page.modifiedAt = 1790000000000;
-  return { notepad, title, page };
+  return { um, title, page };
 }
 
 interface TestApp {
@@ -111,13 +111,13 @@ const renderDiagram = async () => SVG;
 
 describe("createAssetNameResolver", () => {
   it("assigns stable, collision-free names in order of first use", () => {
-    const { notepad } = makeNotepad();
-    const a = notepad.addAsset(TEXT_ENCODER.encode("one"), "a.png", "image/png");
-    const b = notepad.addAsset(TEXT_ENCODER.encode("two"), "b.png", "image/png");
+    const { um } = makeUm();
+    const a = um.addAsset(TEXT_ENCODER.encode("one"), "a.png", "image/png");
+    const b = um.addAsset(TEXT_ENCODER.encode("two"), "b.png", "image/png");
 
     const resolve = createAssetNameResolver(
-      assetMeta(notepad),
-      notepad.data.assets,
+      assetMeta(um),
+      um.data.assets,
       createExportNameAllocator(),
     );
     expect(resolve(a.id)).toBe("image-1.png");
@@ -126,10 +126,10 @@ describe("createAssetNameResolver", () => {
   });
 
   it("returns null for ids outside the asset registry and for descriptors without bytes", () => {
-    const { notepad } = makeNotepad();
+    const { um } = makeUm();
     const resolve = createAssetNameResolver(
-      assetMeta(notepad),
-      notepad.data.assets,
+      assetMeta(um),
+      um.data.assets,
       createExportNameAllocator(),
     );
 
@@ -137,7 +137,7 @@ describe("createAssetNameResolver", () => {
     expect(resolve("attachments/external.png")).toBeNull();
 
     // manifest lists the asset but the archive lost the binary
-    notepad.data.manifest.assets = [
+    um.data.manifest.assets = [
       {
         id: "01M3GHOSTASSETGHOSTGHOST",
         path: "assets/01M3GHOSTASSETGHOSTGHOST.png",
@@ -150,28 +150,28 @@ describe("createAssetNameResolver", () => {
 
 describe("exportNotepadAsWebsite", () => {
   it("matches a single-page export and a skipped first page", async () => {
-    const { notepad, title, page } = makeNotepad();
+    const { um, title, page } = makeUm();
     const file = makeFile();
     const { app, writes } = makeApp();
-    const single = await exportNotepadAsWebsite(app as never, file, notepad, "export", { pageId: page.id });
-    const doc = notepad.noteContent(page.id)!;
+    const single = await exportUmAsWebsite(app as never, file, um, "export", { pageId: page.id });
+    const doc = um.noteContent(page.id)!;
     const singleCore = await exportDocument({ title: page.title!, created: new Date(file.stat.ctime).toISOString(), modified: new Date(page.modifiedAt!).toISOString(), pages: [{ document: doc, order: page.order, title: page.title! }], includeSectionIds: true }, { resolveImage: () => null, renderDiagram });
     expect(singleCore.html).toBe(writes.get(`${single.folder}/index.html`));
 
-    vi.spyOn(notepad, "isNoteOpenable").mockImplementation((id) => id !== title.id);
-    const skipped = await exportNotepadAsWebsite(app as never, file, notepad, "export", {});
+    vi.spyOn(um, "isNoteOpenable").mockImplementation((id) => id !== title.id);
+    const skipped = await exportUmAsWebsite(app as never, file, um, "export", {});
     const stamp = page.modifiedAt!;
-    const result = await exportDocument({ title: title.title!, created: new Date(file.stat.ctime).toISOString(), modified: new Date(stamp).toISOString(), pages: [{ document: notepad.noteContent(title.id)!, openable: false, order: title.order, title: title.title! }, { document: doc, order: page.order, title: page.title!, foldMetadata: { date: formatPageDate(stamp, "L LT"), timestamp: formatPageDate(stamp, "YYYY-MM-DD HH:mm:ss"), words: formatPageWordCount(countPageWords(doc)) } }], foldPages: true, showContents: true }, { resolveImage: () => null, renderDiagram });
+    const result = await exportDocument({ title: title.title!, created: new Date(file.stat.ctime).toISOString(), modified: new Date(stamp).toISOString(), pages: [{ document: um.noteContent(title.id)!, openable: false, order: title.order, title: title.title! }, { document: doc, order: page.order, title: page.title!, foldMetadata: { date: formatPageDate(stamp, "L LT"), timestamp: formatPageDate(stamp, "YYYY-MM-DD HH:mm:ss"), words: formatPageWordCount(countPageWords(doc)) } }], foldPages: true, showContents: true }, { resolveImage: () => null, renderDiagram });
     expect(result.skippedPages).toBe(1);
     expect(result.html).toBe(writes.get(`${skipped.folder}/index.html`));
   });
   it("matches the portable renderer for a multi-page notebook", async () => {
-    const { notepad } = makeNotepad();
+    const { um } = makeUm();
     const { app, writes } = makeApp();
     const file = makeFile();
-    const existing = await exportNotepadAsWebsite(app as never, file, notepad, "export", {});
-    const pages = notepad.notes().map((page) => {
-      const document = notepad.noteContent(page.id)!;
+    const existing = await exportUmAsWebsite(app as never, file, um, "export", {});
+    const pages = um.notes().map((page) => {
+      const document = um.noteContent(page.id)!;
       const stamp = page.modifiedAt ?? file.stat.mtime;
       return { document, order: page.order, title: page.title ?? "", foldMetadata: {
         date: formatPageDate(stamp, "L LT"), timestamp: formatPageDate(stamp, "YYYY-MM-DD HH:mm:ss"), words: formatPageWordCount(countPageWords(document)),
@@ -181,14 +181,14 @@ describe("exportNotepadAsWebsite", () => {
     expect(result.html).toBe(writes.get(`${existing.folder}/index.html`));
   });
   it("writes one index.html with both pages, title-page meta, assets and diagrams", async () => {
-    const { notepad } = makeNotepad();
-    const asset = notepad.addAsset(
+    const { um } = makeUm();
+    const asset = um.addAsset(
       TEXT_ENCODER.encode("png-bytes"),
       "pic.png",
       "image/png",
     );
-    const page = notepad.notes().find((d) => d.order === 1)!;
-    notepad.setNoteContent(page.id, {
+    const page = um.notes().find((d) => d.order === 1)!;
+    um.setNoteContent(page.id, {
       type: "noteDoc",
       content: [
         {
@@ -206,10 +206,10 @@ describe("exportNotepadAsWebsite", () => {
     page.modifiedAt = 1790000000000;
 
     const { app, writes } = makeApp();
-    const result = await exportNotepadAsWebsite(
+    const result = await exportUmAsWebsite(
       app as never,
       makeFile(),
-      notepad,
+      um,
       "export",
       {},
     );
@@ -248,9 +248,9 @@ describe("exportNotepadAsWebsite", () => {
   });
 
   it("counts unresolvable images and attachments in the result and the Notice", async () => {
-    const { notepad } = makeNotepad();
-    const page = notepad.notes().find((d) => d.order === 1)!;
-    notepad.setNoteContent(page.id, {
+    const { um } = makeUm();
+    const page = um.notes().find((d) => d.order === 1)!;
+    um.setNoteContent(page.id, {
       type: "noteDoc",
       content: [
         // not a container asset (external vault link) → dropped
@@ -260,10 +260,10 @@ describe("exportNotepadAsWebsite", () => {
     });
 
     const { app, writes } = makeApp();
-    const result = await exportNotepadAsWebsite(
+    const result = await exportUmAsWebsite(
       app as never,
       makeFile(),
-      notepad,
+      um,
       "export",
       {},
     );
@@ -281,17 +281,17 @@ describe("exportNotepadAsWebsite", () => {
   });
 
   it("skips pages this editor cannot interpret and reports them", async () => {
-    const { notepad, page } = makeNotepad();
-    const future = notepad.addNote(page.id, "From the future");
-    notepad.setNoteContent(future.id, plainPageDoc());
+    const { um, page } = makeUm();
+    const future = um.addNote(page.id, "From the future");
+    um.setNoteContent(future.id, plainPageDoc());
     future.schema = "future-family";
     future.schemaVersion = 999;
 
     const { app, writes } = makeApp();
-    const result = await exportNotepadAsWebsite(
+    const result = await exportUmAsWebsite(
       app as never,
       makeFile(),
-      notepad,
+      um,
       "export",
       {},
     );
@@ -307,15 +307,15 @@ describe("exportNotepadAsWebsite", () => {
   });
 
   it("does not emit title-page meta from a title page it cannot interpret", async () => {
-    const { notepad } = makeNotepad();
-    const asset = notepad.addAsset(
+    const { um } = makeUm();
+    const asset = um.addAsset(
       TEXT_ENCODER.encode("png-bytes"),
       "pic.png",
       "image/png",
     );
     // the title page is from a future version: unparseable content, but
     // the manifest still carries its title and the archive the asset
-    notepad.setNoteContent(notepad.notes()[0]!.id, {
+    um.setNoteContent(um.notes()[0]!.id, {
       type: "noteDoc",
       content: [
         {
@@ -324,14 +324,14 @@ describe("exportNotepadAsWebsite", () => {
         },
       ],
     });
-    notepad.notes()[0]!.schema = "future-family";
-    notepad.notes()[0]!.schemaVersion = 999;
+    um.notes()[0]!.schema = "future-family";
+    um.notes()[0]!.schemaVersion = 999;
 
     const { app, writes } = makeApp();
-    const result = await exportNotepadAsWebsite(
+    const result = await exportUmAsWebsite(
       app as never,
       makeFile(),
-      notepad,
+      um,
       "export",
       {},
     );
@@ -345,13 +345,13 @@ describe("exportNotepadAsWebsite", () => {
   });
 
   it("renders folded metadata from the page and falls back to the file date", async () => {
-    const { notepad } = makeNotepad();
-    const page = notepad.notes().find((d) => d.order === 1)!;
-    notepad.setNoteContent(page.id, plainPageDoc());
+    const { um } = makeUm();
+    const page = um.notes().find((d) => d.order === 1)!;
+    um.setNoteContent(page.id, plainPageDoc());
     delete page.modifiedAt;
     const file = makeFile();
     const { app, writes } = makeApp();
-    await exportNotepadAsWebsite(app as never, file, notepad, "export", {});
+    await exportUmAsWebsite(app as never, file, um, "export", {});
     const html = writes.get("export/Moj-bloknot/index.html") as string;
     const doc = new DOMParser().parseFromString(html, "text/html");
     const summary = doc.querySelector("#page-2 summary")!;
@@ -361,12 +361,12 @@ describe("exportNotepadAsWebsite", () => {
   });
 
   it("anchors pages and renders the contents drawer from page titles", async () => {
-    const { notepad } = makeNotepad();
+    const { um } = makeUm();
     const { app, writes } = makeApp();
-    await exportNotepadAsWebsite(
+    await exportUmAsWebsite(
       app as never,
       makeFile(),
-      notepad,
+      um,
       "export",
       {},
     );
@@ -393,14 +393,14 @@ describe("exportNotepadAsWebsite", () => {
   });
 
   it("escapes HTML-significant characters in contents labels", async () => {
-    const { notepad } = makeNotepad();
-    const page = notepad.notes().find((d) => d.order === 1)!;
+    const { um } = makeUm();
+    const page = um.notes().find((d) => d.order === 1)!;
     page.title = "A & B <c>";
     const { app, writes } = makeApp();
-    await exportNotepadAsWebsite(
+    await exportUmAsWebsite(
       app as never,
       makeFile(),
-      notepad,
+      um,
       "export",
       {},
     );
@@ -413,22 +413,22 @@ describe("exportNotepadAsWebsite", () => {
   });
 
   it("labels pages without a first-line title by their number", async () => {
-    const { notepad } = makeNotepad();
-    const page = notepad.notes().find((d) => d.order === 1)!;
+    const { um } = makeUm();
+    const page = um.notes().find((d) => d.order === 1)!;
     // The page's first block carries no title (a diagram), so the
     // manifest title mirror stays empty and the drawer falls back to
     // the page number.
-    notepad.setNoteContent(page.id, {
+    um.setNoteContent(page.id, {
       type: "noteDoc",
       content: [{ type: "mermaid", attrs: { code: "graph TD" } }],
     });
     expect(page.title).toBe("");
 
     const { app, writes } = makeApp();
-    await exportNotepadAsWebsite(
+    await exportUmAsWebsite(
       app as never,
       makeFile(),
-      notepad,
+      um,
       "export",
       {},
     );
@@ -440,11 +440,11 @@ describe("exportNotepadAsWebsite", () => {
   });
 
   it("omits the drawer for a single-page notepad", async () => {
-    const notepad = UmNotepad.empty();
-    const only = notepad.addNote(undefined, "Single page");
+    const um = UmDocument.empty();
+    const only = um.addNote(undefined, "Single page");
     // the doc's title node mirrors the descriptor title (the manifest
     // title is re-synced from the doc on load)
-    notepad.setNoteContent(only.id, {
+    um.setNoteContent(only.id, {
       type: "noteDoc",
       content: [
         {
@@ -457,10 +457,10 @@ describe("exportNotepadAsWebsite", () => {
     });
 
     const { app, writes } = makeApp();
-    await exportNotepadAsWebsite(
+    await exportUmAsWebsite(
       app as never,
       makeFile("Notes/Single page.um"),
-      notepad,
+      um,
       "export",
       {},
     );
@@ -472,9 +472,9 @@ describe("exportNotepadAsWebsite", () => {
   });
 
   it("escapes the notepad title in the page meta (slug stays plain)", async () => {
-    const notepad = UmNotepad.empty();
-    const only = notepad.addNote(undefined, "</title><script>alert(1)</script>");
-    notepad.setNoteContent(only.id, {
+    const um = UmDocument.empty();
+    const only = um.addNote(undefined, "</title><script>alert(1)</script>");
+    um.setNoteContent(only.id, {
       type: "noteDoc",
       content: [
         {
@@ -485,14 +485,14 @@ describe("exportNotepadAsWebsite", () => {
         { type: "paragraph" },
       ],
     });
-    const page = notepad.addNote(only.id, "Page two");
-    notepad.setNoteContent(page.id, plainPageDoc());
+    const page = um.addNote(only.id, "Page two");
+    um.setNoteContent(page.id, plainPageDoc());
 
     const { app, writes } = makeApp();
-    await exportNotepadAsWebsite(
+    await exportUmAsWebsite(
       app as never,
       makeFile("Notes/x.um"),
-      notepad,
+      um,
       "export",
       {},
     );
@@ -509,14 +509,14 @@ describe("exportNotepadAsWebsite", () => {
   });
 
   it("writes image bytes from the snapshot taken before rendering", async () => {
-    const { notepad } = makeNotepad();
-    const asset = notepad.addAsset(
+    const { um } = makeUm();
+    const asset = um.addAsset(
       TEXT_ENCODER.encode("png-bytes"),
       "pic.png",
       "image/png",
     );
-    const page = notepad.notes().find((d) => d.order === 1)!;
-    notepad.setNoteContent(page.id, {
+    const page = um.notes().find((d) => d.order === 1)!;
+    um.setNoteContent(page.id, {
       type: "noteDoc",
       content: [
         { type: "image", attrs: { data: { id: asset.id, filename: "pic.png" } } },
@@ -527,8 +527,8 @@ describe("exportNotepadAsWebsite", () => {
     });
 
     const { app, writes } = makeApp();
-    const pending = exportNotepadAsWebsite(app as never, makeFile(), notepad, "export");
-    notepad.data.assets.delete(asset.id);
+    const pending = exportUmAsWebsite(app as never, makeFile(), um, "export");
+    um.data.assets.delete(asset.id);
     await pending;
 
     const png = writes.get("export/Moj-bloknot/images/image-1.png");
@@ -538,26 +538,26 @@ describe("exportNotepadAsWebsite", () => {
   });
 
   it("anchors by manifest order: a skipped page does not renumber the rest", async () => {
-    const { notepad } = makeNotepad();
+    const { um } = makeUm();
     // the cover is from the future: unparseable, skipped entirely
-    notepad.notes()[0]!.schema = "future-family";
-    notepad.notes()[0]!.schemaVersion = 999;
+    um.notes()[0]!.schema = "future-family";
+    um.notes()[0]!.schemaVersion = 999;
 
-    const page = notepad.notes().find((d) => d.order === 1)!;
-    notepad.setNoteContent(page.id, plainPageDoc());
+    const page = um.notes().find((d) => d.order === 1)!;
+    um.setNoteContent(page.id, plainPageDoc());
     // the last page starts with a diagram — no first-line title, so the
     // manifest mirror stays empty ("Untitled" row)
-    const last = notepad.addNote(page.id, "");
-    notepad.setNoteContent(last.id, {
+    const last = um.addNote(page.id, "");
+    um.setNoteContent(last.id, {
       type: "noteDoc",
       content: [{ type: "mermaid", attrs: { code: "graph TD" } }],
     });
 
     const { app, writes } = makeApp();
-    const result = await exportNotepadAsWebsite(
+    const result = await exportUmAsWebsite(
       app as never,
       makeFile(),
-      notepad,
+      um,
       "export",
       {},
     );
@@ -582,12 +582,12 @@ describe("exportNotepadAsWebsite", () => {
   });
 
   it("marks the cover row with is-cover", async () => {
-    const { notepad } = makeNotepad();
+    const { um } = makeUm();
     const { app, writes } = makeApp();
-    await exportNotepadAsWebsite(
+    await exportUmAsWebsite(
       app as never,
       makeFile(),
-      notepad,
+      um,
       "export",
       {},
     );
@@ -600,10 +600,10 @@ describe("exportNotepadAsWebsite", () => {
   it("throws on an empty notepad", async () => {
     const { app } = makeApp();
     await expect(
-      exportNotepadAsWebsite(
+      exportUmAsWebsite(
         app as never,
         makeFile(),
-        UmNotepad.empty(),
+        UmDocument.empty(),
         "export",
         {},
       ),
@@ -622,18 +622,18 @@ describe("selected page website export", () => {
   });
 
   it("isolates a collapsed plain page, its metadata, and shared assets from the cover", async () => {
-    const { notepad, title, page } = makeNotepad();
-    const shared = notepad.addAsset(
+    const { um, title, page } = makeUm();
+    const shared = um.addAsset(
       TEXT_ENCODER.encode("shared"),
       "shared.png",
       "image/png",
     );
-    const privateAsset = notepad.addAsset(
+    const privateAsset = um.addAsset(
       TEXT_ENCODER.encode("private"),
       "private.png",
       "image/png",
     );
-    notepad.setNoteContent(title.id, {
+    um.setNoteContent(title.id, {
       type: "noteDoc",
       content: [
         paragraph("PRIVATE COVER"),
@@ -641,17 +641,17 @@ describe("selected page website export", () => {
         image(shared.id),
       ],
     });
-    notepad.setNoteContent(page.id, {
+    um.setNoteContent(page.id, {
       type: "noteDoc",
       content: [paragraph("Fresh unsaved page"), image(shared.id)],
     });
     page.modifiedAt = 1790000000000;
-    notepad.setExpanded(page.id, false);
+    um.setExpanded(page.id, false);
     const { app, writes } = makeApp();
-    const result = await exportNotepadAsWebsite(
+    const result = await exportUmAsWebsite(
       app as never,
       makeFile(),
-      notepad,
+      um,
       "export",
       { pageId: page.id },
     );
@@ -674,13 +674,13 @@ describe("selected page website export", () => {
   });
 
   it("exports the cover alone and uses the container mtime when the page has no stamp", async () => {
-    const { notepad, title } = makeNotepad();
+    const { um, title } = makeUm();
     delete title.modifiedAt;
     const { app, writes } = makeApp();
-    const result = await exportNotepadAsWebsite(
+    const result = await exportUmAsWebsite(
       app as never,
       makeFile(),
-      notepad,
+      um,
       "export",
       { pageId: title.id },
     );
@@ -691,12 +691,12 @@ describe("selected page website export", () => {
   });
 
   it("keeps equal/empty titles and different container paths separate and survives renaming", async () => {
-    const { notepad, title, page } = makeNotepad();
+    const { um, title, page } = makeUm();
     const { app, writes } = makeApp();
     for (const id of [title.id, page.id])
-      notepad.setNoteContent(id, { type: "noteDoc", content: [paragraph("")] });
+      um.setNoteContent(id, { type: "noteDoc", content: [paragraph("")] });
     const run = (id: string, file = makeFile()) =>
-      exportNotepadAsWebsite(app as never, file, notepad, "export", {
+      exportUmAsWebsite(app as never, file, um, "export", {
         pageId: id,
       });
     const a = await run(title.id);
@@ -707,7 +707,7 @@ describe("selected page website export", () => {
       "<title>Untitled</title>",
     );
     for (const id of [title.id, page.id]) {
-      notepad.setNoteContent(id, { type: "noteDoc", content: [{ type: id === title.id ? "noteTitle" : "paragraph", content: [{ type: "text", text: "same title" }] }] });
+      um.setNoteContent(id, { type: "noteDoc", content: [{ type: id === title.id ? "noteTitle" : "paragraph", content: [{ type: "text", text: "same title" }] }] });
     }
     const renamedTitle = await run(title.id);
     const renamedPage = await run(page.id);
@@ -716,10 +716,10 @@ describe("selected page website export", () => {
     expect((await run(page.id)).folder).toBe(renamedPage.folder);
     expect(
       (
-        await exportNotepadAsWebsite(
+        await exportUmAsWebsite(
           app as never,
           makeFile(),
-          notepad,
+          um,
           "export",
         )
       ).folder,
@@ -729,12 +729,12 @@ describe("selected page website export", () => {
   it.each(["missing", "unsupported", "no-content"])(
     "rejects %s pages before writing",
     async (kind) => {
-      const { notepad, page } = makeNotepad();
+      const { um, page } = makeUm();
       if (kind === "unsupported") page.schemaVersion = 999;
-      if (kind === "no-content") notepad.data.notes.delete(page.id);
+      if (kind === "no-content") um.data.notes.delete(page.id);
       const { app, writes } = makeApp();
       await expect(
-        exportNotepadAsWebsite(app as never, makeFile(), notepad, "export", {
+        exportUmAsWebsite(app as never, makeFile(), um, "export", {
           pageId: kind === "missing" ? "absent" : page.id,
         }),
       ).rejects.toThrow("missing or uses an unsupported version");
@@ -743,8 +743,8 @@ describe("selected page website export", () => {
   );
 
   it("uses a deep snapshot when the live document, descriptor and asset bytes change during await", async () => {
-    const { notepad, page } = makeNotepad();
-    const asset = notepad.addAsset(
+    const { um, page } = makeUm();
+    const asset = um.addAsset(
       TEXT_ENCODER.encode("original"),
       "a.png",
       "image/png",
@@ -757,21 +757,21 @@ describe("selected page website export", () => {
         image(asset.id),
       ],
     };
-    notepad.setNoteContent(page.id, doc);
+    um.setNoteContent(page.id, doc);
     const { app, writes } = makeApp();
-    const pending = exportNotepadAsWebsite(
+    const pending = exportUmAsWebsite(
       app as never,
       makeFile(),
-      notepad,
+      um,
       "export",
       {
         pageId: page.id,
       },
     );
-    notepad.removeNote(page.id);
+    um.removeNote(page.id);
     doc.content[0] = paragraph("MUTATED");
     page.title = "MUTATED";
-    notepad.data.assets.get(asset.id)!.fill(0);
+    um.data.assets.get(asset.id)!.fill(0);
     const result = await pending;
     const html = writes.get(`${result.folder}/index.html`) as string;
     expect(html).toContain("Original page");
@@ -784,13 +784,13 @@ describe("selected page website export", () => {
   });
 
   it("removes only previously owned obsolete assets on repeat export", async () => {
-    const { notepad, page } = makeNotepad();
-    const asset = notepad.addAsset(
+    const { um, page } = makeUm();
+    const asset = um.addAsset(
       TEXT_ENCODER.encode("old"),
       "old.png",
       "image/png",
     );
-    notepad.setNoteContent(page.id, {
+    um.setNoteContent(page.id, {
       type: "noteDoc",
       content: [
         paragraph("Stable title"),
@@ -800,7 +800,7 @@ describe("selected page website export", () => {
     });
     const { app, writes } = makeApp();
     const run = () =>
-      exportNotepadAsWebsite(app as never, makeFile(), notepad, "export", {
+      exportUmAsWebsite(app as never, makeFile(), um, "export", {
         pageId: page.id,
       });
     const first = await run();
@@ -812,7 +812,7 @@ describe("selected page website export", () => {
       ownershipPath,
       JSON.stringify([...owned, "../../outside.png", "images/user.png"]),
     );
-    notepad.setNoteContent(page.id, {
+    um.setNoteContent(page.id, {
       type: "noteDoc",
       content: [paragraph("Stable title"), paragraph("Now no images")],
     });
@@ -838,26 +838,26 @@ describe("export resource and concurrency regressions", () => {
   });
 
   it("does not copy unrelated bytes for a text-only page, and deduplicates shared images", async () => {
-    const { notepad, title, page } = makeNotepad();
-    const unrelated = notepad.addAsset(TEXT_ENCODER.encode("private"), "private.png", "image/png");
-    const shared = notepad.addAsset(TEXT_ENCODER.encode("shared"), "shared.png", "image/png");
-    notepad.setNoteContent(title.id, { type: "noteDoc", content: [image(unrelated.id), image(shared.id)] });
-    const unrelatedSlice = vi.spyOn(notepad.data.assets.get(unrelated.id)!, "slice");
-    const sharedSlice = vi.spyOn(notepad.data.assets.get(shared.id)!, "slice");
+    const { um, title, page } = makeUm();
+    const unrelated = um.addAsset(TEXT_ENCODER.encode("private"), "private.png", "image/png");
+    const shared = um.addAsset(TEXT_ENCODER.encode("shared"), "shared.png", "image/png");
+    um.setNoteContent(title.id, { type: "noteDoc", content: [image(unrelated.id), image(shared.id)] });
+    const unrelatedSlice = vi.spyOn(um.data.assets.get(unrelated.id)!, "slice");
+    const sharedSlice = vi.spyOn(um.data.assets.get(shared.id)!, "slice");
     const { app } = makeApp();
-    await exportNotepadAsWebsite(app as never, makeFile(), notepad, "export", { pageId: page.id });
+    await exportUmAsWebsite(app as never, makeFile(), um, "export", { pageId: page.id });
     expect(unrelatedSlice).not.toHaveBeenCalled();
     expect(sharedSlice).not.toHaveBeenCalled();
-    notepad.setNoteContent(page.id, { type: "noteDoc", content: [image(shared.id), image(shared.id)] });
-    await exportNotepadAsWebsite(app as never, makeFile(), notepad, "export", { pageId: page.id });
+    um.setNoteContent(page.id, { type: "noteDoc", content: [image(shared.id), image(shared.id)] });
+    await exportUmAsWebsite(app as never, makeFile(), um, "export", { pageId: page.id });
     expect(unrelatedSlice).not.toHaveBeenCalled();
     expect(sharedSlice).toHaveBeenCalledTimes(1);
   });
 
   it("keeps concurrent exports consistent through ownership cleanup", async () => {
-    const { notepad, page } = makeNotepad();
-    const asset = notepad.addAsset(TEXT_ENCODER.encode("new picture"), "new.png", "image/png");
-    notepad.setNoteContent(page.id, { type: "noteDoc", content: [paragraph("Old page")] });
+    const { um, page } = makeUm();
+    const asset = um.addAsset(TEXT_ENCODER.encode("new picture"), "new.png", "image/png");
+    um.setNoteContent(page.id, { type: "noteDoc", content: [paragraph("Old page")] });
     const { app, writes } = makeApp();
     const adapter = (app as { vault: { adapter: { write: (path: string, data: string) => Promise<void> } } }).vault.adapter;
     const originalWrite = adapter.write;
@@ -872,10 +872,10 @@ describe("export resource and concurrency regressions", () => {
         await release.promise;
       }
     };
-    const first = exportNotepadAsWebsite(app as never, makeFile(), notepad, "export", { pageId: page.id });
+    const first = exportUmAsWebsite(app as never, makeFile(), um, "export", { pageId: page.id });
     await entered.promise;
-    notepad.setNoteContent(page.id, { type: "noteDoc", content: [paragraph("Old page"), paragraph("New page"), image(asset.id)] });
-    const second = exportNotepadAsWebsite(app as never, makeFile(), notepad, "export", { pageId: page.id });
+    um.setNoteContent(page.id, { type: "noteDoc", content: [paragraph("Old page"), paragraph("New page"), image(asset.id)] });
+    const second = exportUmAsWebsite(app as never, makeFile(), um, "export", { pageId: page.id });
     try {
       await new Promise((resolve) => setTimeout(resolve, 20));
       expect([...writes.keys()].filter((path) => path.includes("/images/"))).toHaveLength(0);
@@ -891,7 +891,7 @@ describe("export resource and concurrency regressions", () => {
   });
 
   it("lets another destination finish while one export is blocked", async () => {
-    const { notepad, title, page } = makeNotepad();
+    const { um, title, page } = makeUm();
     const { app } = makeApp();
     const adapter = (app as { vault: { adapter: { write: (path: string, data: string) => Promise<void> } } }).vault.adapter;
     const originalWrite = adapter.write;
@@ -902,10 +902,10 @@ describe("export resource and concurrency regressions", () => {
       if (!paused && path.endsWith("/index.html")) { paused = true; entered.resolve(); await release.promise; }
       await originalWrite(path, data);
     };
-    const first = exportNotepadAsWebsite(app as never, makeFile(), notepad, "export", { pageId: page.id });
+    const first = exportUmAsWebsite(app as never, makeFile(), um, "export", { pageId: page.id });
     await entered.promise;
     try {
-      const other = await exportNotepadAsWebsite(app as never, makeFile(), notepad, "export", { pageId: title.id });
+      const other = await exportUmAsWebsite(app as never, makeFile(), um, "export", { pageId: title.id });
       expect(other.folder).toContain("/page-exports/");
     } finally {
       release.resolve();
@@ -914,12 +914,12 @@ describe("export resource and concurrency regressions", () => {
   });
 
   it("does not poison the queue after a failed export", async () => {
-    const { notepad, page } = makeNotepad();
+    const { um, page } = makeUm();
     const { app, writes } = makeApp();
     const adapter = (app as { vault: { adapter: { write: ReturnType<typeof vi.fn> } } }).vault.adapter;
     adapter.write.mockRejectedValueOnce(new Error("disk full"));
-    await expect(exportNotepadAsWebsite(app as never, makeFile(), notepad, "export", { pageId: page.id })).rejects.toThrow("disk full");
-    const result = await exportNotepadAsWebsite(app as never, makeFile(), notepad, "export", { pageId: page.id });
+    await expect(exportUmAsWebsite(app as never, makeFile(), um, "export", { pageId: page.id })).rejects.toThrow("disk full");
+    const result = await exportUmAsWebsite(app as never, makeFile(), um, "export", { pageId: page.id });
     expect(writes.has(`${result.folder}/index.html`)).toBe(true);
   });
 });
@@ -928,15 +928,15 @@ describe("notepad exports with linked vault images", () => {
   const image = (id: string): JSONContent => ({ type: "image", attrs: { data: { id } } });
 
   it("includes all seven packed and six linked images of the selected page", async () => {
-    const { notepad, page } = makeNotepad();
-    const packed = Array.from({ length: 7 }, (_, i) => notepad.addAsset(TEXT_ENCODER.encode(`packed-${i}`), `${i}.png`, "image/png"));
+    const { um, page } = makeUm();
+    const packed = Array.from({ length: 7 }, (_, i) => um.addAsset(TEXT_ENCODER.encode(`packed-${i}`), `${i}.png`, "image/png"));
     const linked = Array.from({ length: 6 }, (_, i) => new TFile(`article/image-${i}.png`));
-    notepad.setNoteContent(page.id, { type: "noteDoc", content: [...packed.map(a => image(a.id)), ...linked.map(f => image(f.path))] });
+    um.setNoteContent(page.id, { type: "noteDoc", content: [...packed.map(a => image(a.id)), ...linked.map(f => image(f.path))] });
     const { app, writes } = makeApp();
     const vault = (app as { vault: { getAbstractFileByPath: ReturnType<typeof vi.fn>; readBinary: ReturnType<typeof vi.fn> } }).vault;
     vault.getAbstractFileByPath.mockImplementation((path: string) => linked.find(file => file.path === path) ?? null);
     vault.readBinary.mockImplementation(async (file: TFile) => TEXT_ENCODER.encode(file.path).buffer);
-    const result = await exportNotepadAsWebsite(app as never, makeFile(), notepad, "export", { pageId: page.id });
+    const result = await exportUmAsWebsite(app as never, makeFile(), um, "export", { pageId: page.id });
     expect(result.missingImages).toEqual([]);
     const html = writes.get(`${result.folder}/index.html`) as string;
     expect(html.match(/<img /g)).toHaveLength(13);
@@ -946,11 +946,11 @@ describe("notepad exports with linked vault images", () => {
   });
 
   it("deduplicates linked images and snapshots them before writing", async () => {
-    const { notepad, title, page } = makeNotepad();
+    const { um, title, page } = makeUm();
     const linked = new TFile("article/image.png");
     const privateFile = new TFile("article/private.png");
-    notepad.setNoteContent(title.id, { type: "noteDoc", content: [image(privateFile.path)] });
-    notepad.setNoteContent(page.id, { type: "noteDoc", content: [image(linked.path), image(linked.path), { type: "mermaid", attrs: { code: "graph TD; A-->B" } }] });
+    um.setNoteContent(title.id, { type: "noteDoc", content: [image(privateFile.path)] });
+    um.setNoteContent(page.id, { type: "noteDoc", content: [image(linked.path), image(linked.path), { type: "mermaid", attrs: { code: "graph TD; A-->B" } }] });
     const { app, writes } = makeApp();
     const vault = (app as { vault: { getAbstractFileByPath: ReturnType<typeof vi.fn>; readBinary: ReturnType<typeof vi.fn> } }).vault;
     const source = TEXT_ENCODER.encode("snapshot");
@@ -960,26 +960,26 @@ describe("notepad exports with linked vault images", () => {
     adapter.write.mockImplementation(async (path: string, data: string) => {
       source.fill(0);
       linked.path = "renamed.png";
-      notepad.removeNote(page.id);
+      um.removeNote(page.id);
       writes.set(path, data);
     });
-    const result = await exportNotepadAsWebsite(app as never, makeFile(), notepad, "export", { pageId: page.id });
+    const result = await exportUmAsWebsite(app as never, makeFile(), um, "export", { pageId: page.id });
     expect(vault.readBinary).toHaveBeenCalledTimes(1);
     expect(new TextDecoder().decode(writes.get(`${result.folder}/images/image-1.png`) as ArrayBuffer)).toBe("snapshot");
     expect([...writes.keys()].some(path => path.includes("private"))).toBe(false);
   });
 
   it("rejects non-images, missing packed IDs and failed vault reads without copying other files", async () => {
-    const { notepad, page } = makeNotepad();
+    const { um, page } = makeUm();
     const note = new TFile("secret.note");
     const unreadable = new TFile("unreadable.png");
     const absentId = "01M7JNNM19C4D6ZB5MNQ9Z3RCA";
-    notepad.setNoteContent(page.id, { type: "noteDoc", content: [image(note.path), image(unreadable.path), image("missing.png"), image(absentId)] });
+    um.setNoteContent(page.id, { type: "noteDoc", content: [image(note.path), image(unreadable.path), image("missing.png"), image(absentId)] });
     const { app, writes } = makeApp();
     const vault = (app as { vault: { getAbstractFileByPath: ReturnType<typeof vi.fn>; readBinary: ReturnType<typeof vi.fn> } }).vault;
     vault.getAbstractFileByPath.mockImplementation((path: string) => path === note.path ? note : path === unreadable.path ? unreadable : null);
     vault.readBinary.mockRejectedValue(new Error("unavailable"));
-    const result = await exportNotepadAsWebsite(app as never, makeFile(), notepad, "export", { pageId: page.id });
+    const result = await exportUmAsWebsite(app as never, makeFile(), um, "export", { pageId: page.id });
     expect(result.missingImages).toEqual([note.path, unreadable.path, "missing.png", absentId]);
     expect(vault.getAbstractFileByPath).not.toHaveBeenCalledWith(absentId);
     expect(vault.readBinary).toHaveBeenCalledTimes(1);
@@ -991,23 +991,23 @@ describe("readable page export folders", () => {
   const doc = (title: string): JSONContent => ({ type: "noteDoc", content: [{ type: "paragraph", content: [{ type: "text", text: title }] }] });
 
   it("uses the same title transliteration as note exports", async () => {
-    const { notepad, page } = makeNotepad();
-    notepad.setNoteContent(page.id, doc("Моя инструкция"));
+    const { um, page } = makeUm();
+    um.setNoteContent(page.id, doc("Моя инструкция"));
     const { app } = makeApp();
-    const result = await exportNotepadAsWebsite(app as never, makeFile(), notepad, "export", { pageId: page.id });
+    const result = await exportUmAsWebsite(app as never, makeFile(), um, "export", { pageId: page.id });
     expect(result.folder).toBe("export/page-exports/Moya-instrukcziya");
-    expect((await exportNotepadAsWebsite(app as never, makeFile(), notepad, "export", { pageId: page.id })).folder).toBe(result.folder);
+    expect((await exportUmAsWebsite(app as never, makeFile(), um, "export", { pageId: page.id })).folder).toBe(result.folder);
   });
 
   it("numbers collisions after transliteration, including literal numbered titles", async () => {
-    const { notepad, page } = makeNotepad();
-    notepad.setNoteContent(page.id, doc("Plan?"));
-    const sibling = notepad.addNote(page.id, "Plan!");
-    notepad.setNoteContent(sibling.id, doc("Plan!"));
-    const literal = notepad.addNote(sibling.id, "Plan--page-3");
-    notepad.setNoteContent(literal.id, doc("Plan--page-3"));
+    const { um, page } = makeUm();
+    um.setNoteContent(page.id, doc("Plan?"));
+    const sibling = um.addNote(page.id, "Plan!");
+    um.setNoteContent(sibling.id, doc("Plan!"));
+    const literal = um.addNote(sibling.id, "Plan--page-3");
+    um.setNoteContent(literal.id, doc("Plan--page-3"));
     const { app } = makeApp();
-    const results = await Promise.all([page, sibling, literal].map(p => exportNotepadAsWebsite(app as never, makeFile(), notepad, "export", { pageId: p.id })));
+    const results = await Promise.all([page, sibling, literal].map(p => exportUmAsWebsite(app as never, makeFile(), um, "export", { pageId: p.id })));
     expect(results[0].folder).toBe("export/page-exports/Plan--page-2");
     expect(results[1].folder).toBe("export/page-exports/Plan--page-3");
     expect(results[2].folder).toBe("export/page-exports/Plan--page-3-2");
@@ -1015,12 +1015,12 @@ describe("readable page export folders", () => {
   });
 
   it("does not overwrite unrelated folders and preserves ownership across containers", async () => {
-    const { notepad, page } = makeNotepad();
-    notepad.setNoteContent(page.id, doc("Plan"));
+    const { um, page } = makeUm();
+    um.setNoteContent(page.id, doc("Plan"));
     const { app, writes } = makeApp();
     await (app as { vault: { createFolder: (path: string) => Promise<void> } }).vault.createFolder("export/page-exports/Plan");
     writes.set("export/page-exports/Plan/index.html", "user content");
-    const run = (path: string) => exportNotepadAsWebsite(app as never, makeFile(path), notepad, "export", { pageId: page.id });
+    const run = (path: string) => exportUmAsWebsite(app as never, makeFile(path), um, "export", { pageId: page.id });
     const results = await Promise.all([run("A/Notebook.um"), run("B/Notebook.um")]);
     expect(results.map(r => r.folder).sort()).toEqual(["export/page-exports/Plan-Notebook", "export/page-exports/Plan-Notebook-2"]);
     expect((await run("A/Notebook.um")).folder).toBe(results[0].folder);
@@ -1029,13 +1029,13 @@ describe("readable page export folders", () => {
   });
 
   it("creates readable new names on rename without changing another page's export", async () => {
-    const { notepad, page } = makeNotepad();
-    notepad.setNoteContent(page.id, doc("Before"));
+    const { um, page } = makeUm();
+    um.setNoteContent(page.id, doc("Before"));
     const { app, writes } = makeApp();
-    const before = await exportNotepadAsWebsite(app as never, makeFile(), notepad, "export", { pageId: page.id });
+    const before = await exportUmAsWebsite(app as never, makeFile(), um, "export", { pageId: page.id });
     const original = writes.get(`${before.folder}/index.html`);
-    notepad.setNoteContent(page.id, doc("After"));
-    const after = await exportNotepadAsWebsite(app as never, makeFile(), notepad, "export", { pageId: page.id });
+    um.setNoteContent(page.id, doc("After"));
+    const after = await exportUmAsWebsite(app as never, makeFile(), um, "export", { pageId: page.id });
     expect(after.folder).toBe("export/page-exports/After");
     expect(writes.get(`${before.folder}/index.html`)).toBe(original);
   });
@@ -1043,9 +1043,9 @@ describe("readable page export folders", () => {
 
 describe("case-insensitive export destinations", () => {
   it("serializes a case-only page rename that resolves to the same physical folder", async () => {
-    const { notepad, page } = makeNotepad();
+    const { um, page } = makeUm();
     const paragraph = (text: string): JSONContent => ({ type: "paragraph", content: [{ type: "text", text }] });
-    notepad.setNoteContent(page.id, { type: "noteDoc", content: [paragraph("Plan")] });
+    um.setNoteContent(page.id, { type: "noteDoc", content: [paragraph("Plan")] });
     const { app, writes } = makeApp(true);
     const adapter = (app as { vault: { adapter: { write: (path: string, data: string) => Promise<void> } } }).vault.adapter;
     let enter!: () => void, release!: () => void;
@@ -1057,11 +1057,11 @@ describe("case-insensitive export destinations", () => {
       await original(path, data);
       if (!paused && path.endsWith("/main.css")) { paused = true; enter(); await gate; }
     };
-    const first = exportNotepadAsWebsite(app as never, makeFile(), notepad, "export", { pageId: page.id });
+    const first = exportUmAsWebsite(app as never, makeFile(), um, "export", { pageId: page.id });
     await entered;
-    const asset = notepad.addAsset(TEXT_ENCODER.encode("picture"), "image.png", "image/png");
-    notepad.setNoteContent(page.id, { type: "noteDoc", content: [paragraph("plan"), { type: "image", attrs: { data: { id: asset.id } } }] });
-    const second = exportNotepadAsWebsite(app as never, makeFile(), notepad, "export", { pageId: page.id });
+    const asset = um.addAsset(TEXT_ENCODER.encode("picture"), "image.png", "image/png");
+    um.setNoteContent(page.id, { type: "noteDoc", content: [paragraph("plan"), { type: "image", attrs: { data: { id: asset.id } } }] });
+    const second = exportUmAsWebsite(app as never, makeFile(), um, "export", { pageId: page.id });
     try {
       await new Promise(resolve => setTimeout(resolve, 20));
       expect([...writes.keys()].filter(path => path.includes("/images/"))).toHaveLength(0);
@@ -1077,51 +1077,51 @@ describe("portable and private page export folders", () => {
   const doc = (text: string): JSONContent => ({ type: "noteDoc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
 
   it.each(["CON", "con", "PRN", "AUX", "NUL", "COM1", "com9", "LPT1", "lpt9"])("prefixes the Windows-reserved title %s", async (title) => {
-    const { notepad, page } = makeNotepad();
-    notepad.setNoteContent(page.id, doc(title));
+    const { um, page } = makeUm();
+    um.setNoteContent(page.id, doc(title));
     const { app } = makeApp();
-    const result = await exportNotepadAsWebsite(app as never, makeFile(), notepad, "export", { pageId: page.id });
+    const result = await exportUmAsWebsite(app as never, makeFile(), um, "export", { pageId: page.id });
     expect(result.folder).toBe(`export/page-exports/page-${title}`);
   });
 
   it.each(["COM0", "COM10", "LPT0", "LPT10", "CONsole"])("leaves the valid title %s readable", async (title) => {
-    const { notepad, page } = makeNotepad();
-    notepad.setNoteContent(page.id, doc(title));
+    const { um, page } = makeUm();
+    um.setNoteContent(page.id, doc(title));
     const { app } = makeApp();
-    const result = await exportNotepadAsWebsite(app as never, makeFile(), notepad, "export", { pageId: page.id });
+    const result = await exportUmAsWebsite(app as never, makeFile(), um, "export", { pageId: page.id });
     expect(result.folder).toBe(`export/page-exports/${title}`);
   });
 
   it("stores opaque ownership and reuses the same private-source destination", async () => {
-    const { notepad, page } = makeNotepad();
-    notepad.setNoteContent(page.id, doc("Public page"));
+    const { um, page } = makeUm();
+    um.setNoteContent(page.id, doc("Public page"));
     const { app, writes } = makeApp();
     const file = makeFile("Private/Clients/Secret Notebook.um");
-    const result = await exportNotepadAsWebsite(app as never, file, notepad, "export", { pageId: page.id });
+    const result = await exportUmAsWebsite(app as never, file, um, "export", { pageId: page.id });
     const marker = writes.get(`${result.folder}/.inscriptum-page.json`) as string;
     expect(JSON.parse(marker)).toEqual({ version: 1, owner: expect.stringMatching(/^[a-f0-9]{64}$/) });
     expect(marker).not.toContain("Private");
     expect(marker).not.toContain("Clients");
     expect(marker).not.toContain("Secret");
     expect(marker).not.toContain(page.id);
-    expect((await exportNotepadAsWebsite(app as never, file, notepad, "export", { pageId: page.id })).folder).toBe(result.folder);
-    const other = await exportNotepadAsWebsite(app as never, makeFile("Other/Secret Notebook.um"), notepad, "export", { pageId: page.id });
+    expect((await exportUmAsWebsite(app as never, file, um, "export", { pageId: page.id })).folder).toBe(result.folder);
+    const other = await exportUmAsWebsite(app as never, makeFile("Other/Secret Notebook.um"), um, "export", { pageId: page.id });
     expect(other.folder).not.toBe(result.folder);
   });
 
   it("upgrades an owned legacy marker in place but leaves a foreign legacy marker untouched", async () => {
-    const { notepad, page } = makeNotepad();
-    notepad.setNoteContent(page.id, doc("Public page"));
+    const { um, page } = makeUm();
+    um.setNoteContent(page.id, doc("Public page"));
     const { app, writes } = makeApp();
     const folder = "export/page-exports/Public-page";
     await (app as { vault: { createFolder: (path: string) => Promise<void> } }).vault.createFolder(folder);
     const file = makeFile("Private/Secret Notebook.um");
     const legacy = JSON.stringify({ source: file.path, pageId: page.id });
     writes.set(`${folder}/.inscriptum-page.json`, legacy);
-    const foreign = await exportNotepadAsWebsite(app as never, makeFile("Other.um"), notepad, "export", { pageId: page.id });
+    const foreign = await exportUmAsWebsite(app as never, makeFile("Other.um"), um, "export", { pageId: page.id });
     expect(foreign.folder).not.toBe(folder);
     expect(writes.get(`${folder}/.inscriptum-page.json`)).toBe(legacy);
-    const owned = await exportNotepadAsWebsite(app as never, file, notepad, "export", { pageId: page.id });
+    const owned = await exportUmAsWebsite(app as never, file, um, "export", { pageId: page.id });
     expect(owned.folder).toBe(folder);
     const marker = writes.get(`${folder}/.inscriptum-page.json`) as string;
     expect(JSON.parse(marker)).toEqual({ version: 1, owner: expect.stringMatching(/^[a-f0-9]{64}$/) });

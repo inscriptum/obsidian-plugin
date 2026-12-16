@@ -6,7 +6,7 @@ import { p, table } from "./fixtures/docs";
  * while the focus is inside a table (no floating table bubble menu), and a
  * floating bubble with text formatting (bold / italic / text color)
  * appears only for a multi-cell selection — applied to every selected cell.
- * The notepad harness mounts the real NotepadView (toolbar + bubble menus).
+ * The notepad harness mounts the real UmView (toolbar + bubble menus).
  */
 
 /** Inner row of the cells-format bubble element (the custom tag itself is
@@ -17,7 +17,7 @@ const CELLS_BAR = ".bubble-menu-cells-bar";
  *  contains the marker text (the title page is always mounted first). */
 async function editorWith(page: Page, marker: string): Promise<number> {
   return page.evaluate((m) => {
-    const eds = window.__e2eNotepad.editors();
+    const eds = window.__e2eUm.editors();
     for (let i = 0; i < eds.length; i++) {
       let doc = "";
       eds[i].state.doc.descendants((n) => {
@@ -30,13 +30,13 @@ async function editorWith(page: Page, marker: string): Promise<number> {
   }, marker);
 }
 
-async function mountNotepadWithTable(page: Page): Promise<void> {
+async function mountUmWithTable(page: Page): Promise<void> {
   await page.goto("/tests/e2e/harness/index.html");
   await page.waitForFunction(() =>
-    Boolean((window as unknown as { __e2eNotepad?: unknown }).__e2eNotepad),
+    Boolean((window as unknown as { __e2eUm?: unknown }).__e2eUm),
   );
   await page.evaluate(
-    (pages) => window.__e2eNotepad.mount(pages),
+    (pages) => window.__e2eUm.mount(pages),
     [
       {
         id: "table-page",
@@ -60,7 +60,7 @@ async function mountNotepadWithTable(page: Page): Promise<void> {
  * selection of the notepad section editor (the helpers' clickInsideText
  * targets the raw __e2e editor, which this spec does not mount).
  */
-async function clickInsideNotepadText(
+async function clickInsideUmText(
   page: Page,
   locator: ReturnType<Page["locator"]>,
   text: string,
@@ -70,7 +70,7 @@ async function clickInsideNotepadText(
     await page.waitForTimeout(80);
     const hit = await page.evaluate(
       ({ index, t }) => {
-        const editor = window.__e2eNotepad.editors()[index];
+        const editor = window.__e2eUm.editors()[index];
         const found = { from: -1, to: -1 };
         editor.state.doc.descendants((node, pos) => {
           if (found.to < 0 && node.isText && node.text === t) {
@@ -96,7 +96,7 @@ async function clickInsideNotepadText(
 async function cellPositions(page: Page): Promise<number[]> {
   const index = await editorWith(page, "A1");
   return page.evaluate((i) => {
-    const editor = window.__e2eNotepad.editors()[i];
+    const editor = window.__e2eUm.editors()[i];
     const out: number[] = [];
     editor.state.doc.descendants((node, pos) => {
       const role = node.type.spec.tableRole;
@@ -116,7 +116,7 @@ async function selectCells(
   const index = await editorWith(page, "A1");
   await page.evaluate(
     ({ index, positions, from, to }) => {
-      const editor = window.__e2eNotepad.editors()[index];
+      const editor = window.__e2eUm.editors()[index];
       editor
         .chain()
         .focus()
@@ -136,7 +136,7 @@ async function cellMarks(page: Page, cellText: string): Promise<string[]> {
   const index = await editorWith(page, cellText);
   return page.evaluate(
     ({ i, text }) => {
-      const editor = window.__e2eNotepad.editors()[i];
+      const editor = window.__e2eUm.editors()[i];
       const marks: string[] = [];
       editor.state.doc.descendants((node) => {
         if (node.isText && node.text === text) {
@@ -154,10 +154,10 @@ test.describe("table toolbar dock + cells bubble", () => {
   test("caret in a cell docks the table controls into the toolbar", async ({
     page,
   }) => {
-    await mountNotepadWithTable(page);
+    await mountUmWithTable(page);
 
     const cellA2 = page.locator(".texto-editor td", { hasText: "A2" });
-    await clickInsideNotepadText(page, cellA2.locator("p"), "A2");
+    await clickInsideUmText(page, cellA2.locator("p"), "A2");
 
     // The table bar is docked into the toolbar; the typography groups are gone.
     // 17 buttons: row/col add + duplicate ×2 + clipboard ×3 + merge/split +
@@ -188,10 +188,10 @@ test.describe("table toolbar dock + cells bubble", () => {
   test("toolbar returns to the default groups outside the table", async ({
     page,
   }) => {
-    await mountNotepadWithTable(page);
+    await mountUmWithTable(page);
 
     const after = page.locator(".texto-editor p", { hasText: "after" });
-    await clickInsideNotepadText(page, after, "after");
+    await clickInsideUmText(page, after, "after");
 
     await expect(page.locator(".note-toolbar__table-bar")).toHaveCount(0);
     const buttons = page.locator(".note-toolbar .note-toolbar__btn");
@@ -210,10 +210,10 @@ test.describe("table toolbar dock + cells bubble", () => {
     // masks this: its click re-binds the toolbar across editors.
     await page.goto("/tests/e2e/harness/index.html");
     await page.waitForFunction(() =>
-      Boolean((window as unknown as { __e2eNotepad?: unknown }).__e2eNotepad),
+      Boolean((window as unknown as { __e2eUm?: unknown }).__e2eUm),
     );
     await page.evaluate(
-      ({ pages, opts }) => window.__e2eNotepad.mount(pages, opts),
+      ({ pages, opts }) => window.__e2eUm.mount(pages, opts),
       {
         pages: [],
         opts: {
@@ -235,7 +235,7 @@ test.describe("table toolbar dock + cells bubble", () => {
     await page.waitForTimeout(150);
 
     const cellA2 = page.locator(".texto-editor td", { hasText: "A2" });
-    await clickInsideNotepadText(page, cellA2.locator("p"), "A2");
+    await clickInsideUmText(page, cellA2.locator("p"), "A2");
 
     await expect(page.locator(".note-toolbar__table-bar")).toBeVisible();
     await expect(page.locator(".note-toolbar .note-toolbar__btn")).toHaveCount(
@@ -246,7 +246,7 @@ test.describe("table toolbar dock + cells bubble", () => {
   test("multi-cell selection opens the cells bubble; bold applies to all selected cells", async ({
     page,
   }) => {
-    await mountNotepadWithTable(page);
+    await mountUmWithTable(page);
 
     // Select the two cells of the second row.
     await selectCells(page, 2, 3);
@@ -273,11 +273,11 @@ test.describe("table toolbar dock + cells bubble", () => {
   });
 
   test("cells highlight toggle removes different and legacy colors", async ({ page }) => {
-    await mountNotepadWithTable(page);
+    await mountUmWithTable(page);
     await selectCells(page, 2, 3);
     const index = await editorWith(page, "A2");
     await page.evaluate((i) => {
-      const editor = window.__e2eNotepad.editors()[i];
+      const editor = window.__e2eUm.editors()[i];
       editor.chain().setHighlight({ color: "rgba(8, 185, 78, 0.3)" }).run();
       window.localStorage.setItem("inscriptum:last-highlight-color", "rgba(224, 172, 0, 0.3)");
     }, index);
@@ -285,7 +285,7 @@ test.describe("table toolbar dock + cells bubble", () => {
     await button.click();
     expect(await cellMarks(page, "A2")).not.toContain("highlight");
     expect(await cellMarks(page, "B2")).not.toContain("highlight");
-    await page.evaluate((i) => window.__e2eNotepad.editors()[i].chain().setMark("highlight", { color: null }).run(), index);
+    await page.evaluate((i) => window.__e2eUm.editors()[i].chain().setMark("highlight", { color: null }).run(), index);
     await button.click();
     expect(await cellMarks(page, "A2")).not.toContain("highlight");
     expect(await cellMarks(page, "B2")).not.toContain("highlight");
@@ -297,7 +297,7 @@ test.describe("table toolbar dock + cells bubble", () => {
   test("cells bubble color layer sets text color on all selected cells", async ({
     page,
   }) => {
-    await mountNotepadWithTable(page);
+    await mountUmWithTable(page);
     await selectCells(page, 2, 3);
 
     // Open the color layer (Aa button) and pick the yellow text color.
@@ -319,7 +319,7 @@ test.describe("table toolbar dock + cells bubble", () => {
 
     const index = await editorWith(page, "A1");
     const attrs = await page.evaluate((i) => {
-      const editor = window.__e2eNotepad.editors()[i];
+      const editor = window.__e2eUm.editors()[i];
       const out: Array<Record<string, unknown>> = [];
       editor.state.doc.descendants((node) => {
         if (node.type.spec.tableRole === "cell") {
@@ -335,7 +335,7 @@ test.describe("table toolbar dock + cells bubble", () => {
     // One rendering path for every color: the design palette paints inline
     // too (no per-color CSS rules anymore).
     const cellColor = await page.evaluate((i) => {
-      const editor = window.__e2eNotepad.editors()[i];
+      const editor = window.__e2eUm.editors()[i];
       const td = editor.view.dom.querySelector("td");
       return td ? window.getComputedStyle(td).color : null;
     }, index);
@@ -345,7 +345,7 @@ test.describe("table toolbar dock + cells bubble", () => {
   test("cells bubble custom color row applies any hex to all selected cells", async ({
     page,
   }) => {
-    await mountNotepadWithTable(page);
+    await mountUmWithTable(page);
     await selectCells(page, 2, 3);
 
     await page.locator(`${CELLS_BAR} [data-tbl="color"]`).click();
@@ -362,7 +362,7 @@ test.describe("table toolbar dock + cells bubble", () => {
 
     const index = await editorWith(page, "A1");
     const colors = await page.evaluate((i) => {
-      const editor = window.__e2eNotepad.editors()[i];
+      const editor = window.__e2eUm.editors()[i];
       const out: string[] = [];
       editor.state.doc.descendants((node) => {
         if (node.type.spec.tableRole === "cell") {
@@ -379,9 +379,9 @@ test.describe("table toolbar dock + cells bubble", () => {
   test("table toolbar color layer: cell fill only, paint-bucket button", async ({
     page,
   }) => {
-    await mountNotepadWithTable(page);
+    await mountUmWithTable(page);
     const cellA2 = page.locator(".texto-editor td", { hasText: "A2" });
-    await clickInsideNotepadText(page, cellA2.locator("p"), "A2");
+    await clickInsideUmText(page, cellA2.locator("p"), "A2");
     await expect(page.locator(".note-toolbar__table-bar")).toBeVisible();
 
     // The panel's color button is the paint bucket (an svg icon), not the
@@ -405,7 +405,7 @@ test.describe("table toolbar dock + cells bubble", () => {
     await layer.locator(".bb-sw").nth(1).click();
     const index = await editorWith(page, "A1");
     const attrs = await page.evaluate((i) => {
-      const editor = window.__e2eNotepad.editors()[i];
+      const editor = window.__e2eUm.editors()[i];
       const out: Array<Record<string, unknown>> = [];
       editor.state.doc.descendants((node) => {
         if (node.type.spec.tableRole === "cell") {
@@ -421,9 +421,9 @@ test.describe("table toolbar dock + cells bubble", () => {
   test("table toolbar custom fill applies any hex to the current cell", async ({
     page,
   }) => {
-    await mountNotepadWithTable(page);
+    await mountUmWithTable(page);
     const cellA2 = page.locator(".texto-editor td", { hasText: "A2" });
-    await clickInsideNotepadText(page, cellA2.locator("p"), "A2");
+    await clickInsideUmText(page, cellA2.locator("p"), "A2");
     await expect(page.locator(".note-toolbar__table-bar")).toBeVisible();
 
     await page.locator('.note-toolbar__table-bar [data-tbl="color"]').click();
@@ -440,7 +440,7 @@ test.describe("table toolbar dock + cells bubble", () => {
 
     const index = await editorWith(page, "A1");
     const attrs = await page.evaluate((i) => {
-      const editor = window.__e2eNotepad.editors()[i];
+      const editor = window.__e2eUm.editors()[i];
       const out: Array<Record<string, unknown>> = [];
       editor.state.doc.descendants((node) => {
         if (node.type.spec.tableRole === "cell") {
@@ -456,7 +456,7 @@ test.describe("table toolbar dock + cells bubble", () => {
   test("extended palette colors render on cell text (inline style)", async ({
     page,
   }) => {
-    await mountNotepadWithTable(page);
+    await mountUmWithTable(page);
     await selectCells(page, 2, 3);
 
     // Pick the BLUE text color (extended palette — no legacy CSS rule).
@@ -470,7 +470,7 @@ test.describe("table toolbar dock + cells bubble", () => {
 
     const index = await editorWith(page, "A2");
     const cellColor = await page.evaluate((i) => {
-      const editor = window.__e2eNotepad.editors()[i];
+      const editor = window.__e2eUm.editors()[i];
       const dom = editor.view.dom;
       const td = dom.querySelector("td");
       return td ? window.getComputedStyle(td).color : null;
@@ -482,7 +482,7 @@ test.describe("table toolbar dock + cells bubble", () => {
   test("text bubble Default color resets a single colored cell", async ({
     page,
   }) => {
-    await mountNotepadWithTable(page);
+    await mountUmWithTable(page);
     // Color both cells' text via the cells bubble (yellow).
     await selectCells(page, 2, 3);
     await page.locator(`${CELLS_BAR} [data-tbl="color"]`).click();
@@ -497,7 +497,7 @@ test.describe("table toolbar dock + cells bubble", () => {
     // control for a single cell — and hit "Default color".
     const index0 = await editorWith(page, "A2");
     await page.evaluate((i) => {
-      const editor = window.__e2eNotepad.editors()[i];
+      const editor = window.__e2eUm.editors()[i];
       let from = 0;
       let to = 0;
       editor.state.doc.descendants((node, pos) => {
@@ -523,7 +523,7 @@ test.describe("table toolbar dock + cells bubble", () => {
 
     const index = await editorWith(page, "A1");
     const attrs = await page.evaluate((i) => {
-      const editor = window.__e2eNotepad.editors()[i];
+      const editor = window.__e2eUm.editors()[i];
       const out: Array<Record<string, unknown>> = [];
       editor.state.doc.descendants((node) => {
         if (node.type.spec.tableRole === "cell") {
@@ -541,7 +541,7 @@ test.describe("table toolbar dock + cells bubble", () => {
     // removeEmptyTextStyle is a no-op, so an empty textStyle mark may stay —
     // it must carry no color).
     const markColors = await page.evaluate((i) => {
-      const editor = window.__e2eNotepad.editors()[i];
+      const editor = window.__e2eUm.editors()[i];
       const found: Array<string | null | undefined> = [];
       editor.state.doc.descendants((node) => {
         if (node.isText && node.text === "A2") {
@@ -558,7 +558,7 @@ test.describe("table toolbar dock + cells bubble", () => {
   test("cells bubble applies underline and clear formatting to all selected cells", async ({
     page,
   }) => {
-    await mountNotepadWithTable(page);
+    await mountUmWithTable(page);
     await selectCells(page, 2, 3);
 
     const buttons = page.locator(`${CELLS_BAR} button`);
@@ -577,7 +577,7 @@ test.describe("table toolbar dock + cells bubble", () => {
   test("cells bubble link layer links and unlinks all selected cells", async ({
     page,
   }) => {
-    await mountNotepadWithTable(page);
+    await mountUmWithTable(page);
     await selectCells(page, 2, 3);
 
     await page.locator(`${CELLS_BAR} [data-tbl="link"]`).click();
@@ -613,11 +613,11 @@ test.describe("table toolbar dock + cells bubble", () => {
   test("text selection inside one cell shows the text bubble, not the cells bubble", async ({
     page,
   }) => {
-    await mountNotepadWithTable(page);
+    await mountUmWithTable(page);
 
     const index = await editorWith(page, "A2");
     await page.evaluate((i) => {
-      const editor = window.__e2eNotepad.editors()[i];
+      const editor = window.__e2eUm.editors()[i];
       let from = 0;
       let to = 0;
       editor.state.doc.descendants((node, pos) => {
@@ -648,10 +648,10 @@ test.describe("table toolbar dock + cells bubble", () => {
   test("borders layer: No borders / All borders presets target the whole table", async ({
     page,
   }) => {
-    await mountNotepadWithTable(page);
+    await mountUmWithTable(page);
 
     const cellA2 = page.locator(".texto-editor td", { hasText: "A2" });
-    await clickInsideNotepadText(page, cellA2.locator("p"), "A2");
+    await clickInsideUmText(page, cellA2.locator("p"), "A2");
 
     // Open the borders layer from the docked table bar.
     await page.locator('.note-toolbar__table-bar [data-tbl="borders"]').click();
@@ -661,7 +661,7 @@ test.describe("table toolbar dock + cells bubble", () => {
     const editorIndex = await editorWith(page, "A1");
     const tableState = async () =>
       page.evaluate((i) => {
-        const editor = window.__e2eNotepad.editors()[i];
+        const editor = window.__e2eUm.editors()[i];
         const out: {
           tableBorders: unknown;
           cellBorders: unknown[];
@@ -714,10 +714,10 @@ test.describe("table toolbar dock + cells bubble", () => {
   test("borders layer: pen selects change style/width before applying", async ({
     page,
   }) => {
-    await mountNotepadWithTable(page);
+    await mountUmWithTable(page);
 
     const cellA2 = page.locator(".texto-editor td", { hasText: "A2" });
-    await clickInsideNotepadText(page, cellA2.locator("p"), "A2");
+    await clickInsideUmText(page, cellA2.locator("p"), "A2");
 
     await page.locator('.note-toolbar__table-bar [data-tbl="borders"]').click();
     const layer = page.locator(".bubble-menu-layer--table-borders");
@@ -740,7 +740,7 @@ test.describe("table toolbar dock + cells bubble", () => {
 
     const index = await editorWith(page, "A1");
     const attrs = await page.evaluate((i) => {
-      const editor = window.__e2eNotepad.editors()[i];
+      const editor = window.__e2eUm.editors()[i];
       const out: Array<Record<string, unknown>> = [];
       editor.state.doc.descendants((node) => {
         if (node.type.spec.tableRole === "cell")
@@ -760,10 +760,10 @@ test.describe("table toolbar dock + cells bubble", () => {
   test("borders layer: custom color via the picker input lands in the pen", async ({
     page,
   }) => {
-    await mountNotepadWithTable(page);
+    await mountUmWithTable(page);
 
     const cellA2 = page.locator(".texto-editor td", { hasText: "A2" });
-    await clickInsideNotepadText(page, cellA2.locator("p"), "A2");
+    await clickInsideUmText(page, cellA2.locator("p"), "A2");
 
     await page.locator('.note-toolbar__table-bar [data-tbl="borders"]').click();
     const layer = page.locator(".bubble-menu-layer--table-borders");
@@ -795,7 +795,7 @@ test.describe("table toolbar dock + cells bubble", () => {
 
     const index = await editorWith(page, "A1");
     const attrs = await page.evaluate((i) => {
-      const editor = window.__e2eNotepad.editors()[i];
+      const editor = window.__e2eUm.editors()[i];
       const out: Array<Record<string, unknown>> = [];
       editor.state.doc.descendants((node) => {
         if (node.type.spec.tableRole === "cell")
@@ -814,10 +814,10 @@ test.describe("table toolbar dock + cells bubble", () => {
   test("borders layer: side button applies the pen to the current cell", async ({
     page,
   }) => {
-    await mountNotepadWithTable(page);
+    await mountUmWithTable(page);
 
     const cellA2 = page.locator(".texto-editor td", { hasText: "A2" });
-    await clickInsideNotepadText(page, cellA2.locator("p"), "A2");
+    await clickInsideUmText(page, cellA2.locator("p"), "A2");
 
     await page.locator('.note-toolbar__table-bar [data-tbl="borders"]').click();
     const layer = page.locator(".bubble-menu-layer--table-borders");
@@ -826,7 +826,7 @@ test.describe("table toolbar dock + cells bubble", () => {
 
     const index = await editorWith(page, "A1");
     const attrs = await page.evaluate((i) => {
-      const editor = window.__e2eNotepad.editors()[i];
+      const editor = window.__e2eUm.editors()[i];
       const out: Array<Record<string, unknown>> = [];
       editor.state.doc.descendants((node) => {
         if (node.type.spec.tableRole === "cell")
@@ -847,9 +847,9 @@ test.describe("table toolbar dock + cells bubble", () => {
   test("docked panel layers open downwards, never into the app chrome", async ({
     page,
   }) => {
-    await mountNotepadWithTable(page);
+    await mountUmWithTable(page);
     const cellA2 = page.locator(".texto-editor td", { hasText: "A2" });
-    await clickInsideNotepadText(page, cellA2.locator("p"), "A2");
+    await clickInsideUmText(page, cellA2.locator("p"), "A2");
     await expect(page.locator(".note-toolbar__table-bar")).toBeVisible();
 
     // Simulate the real app chrome: the docked toolbar sits right below the

@@ -7,13 +7,13 @@ import { getExtensions } from "../texto/getExtensions";
 import { openImageGallery, type GalleryItem } from "../ui/imageLightbox";
 import { headingFoldingKey } from "../texto/extensions/heading/folding";
 import { taskFoldingKey } from "../texto/extensions/task-item-folding/taskFoldingPlugin";
-import { NotepadView } from "../NotepadView";
+import { UmView } from "../UmView";
 import { installIconSprite } from "../components/icons/iconSprite";
 import { ToolbarElement } from "../components/toolbar/toolbar.element";
 import { MenuDockElement } from "../components/toolbar/menu-dock.element";
 import { BubbleMenuBarElement } from "../components/bubble-menu-bar/bubble-menu-bar.element";
-import { UmNotepad } from "../storage/um/umNotepad";
-import { exportNotepadAsWebsite } from "../export/exportNotepadWebsite";
+import { UmDocument } from "../storage/um/umDocument";
+import { exportUmAsWebsite } from "../export/exportUmWebsite";
 import type { UmContainerData, UmNoteDescriptor } from "../storage/um/umTypes";
 import type { WorkspaceLeaf } from "obsidian";
 import { Platform, TFile } from "obsidian";
@@ -162,7 +162,7 @@ defineHelper("setAttrs", (el, [obj]) => {
 });
 defineHelper("getAttr", (el, [name]) => el.getAttribute(name as string));
 defineHelper("setCssProps", (el, [props]) => {
-  // Empty value resets the property (Obsidian semantics) — the NotepadView
+  // Empty value resets the property (Obsidian semantics) — the UmView
   // fold-morph pin and NoteView's keyboard offset rely on that.
   const style = (el as HTMLElement).style;
   for (const [name, value] of Object.entries(props as Record<string, string>)) {
@@ -488,13 +488,13 @@ const e2eApi: E2EApi = {
 g.__e2e = e2eApi;
 
 // ── Notepad E2E API (window.__e2eNotepad) ───────────────────────────────
-// Mounts the real NotepadView (.um notepad) against a fake leaf/app so the
+// Mounts the real UmView (.um notepad) against a fake leaf/app so the
 // page-drag geometry (drop line vs. section boxes) runs on real layout.
 // Only construct+render is exercised: onOpen's vault wiring (file watchers,
 // nav drawer) is deliberately not set up, and the autosave timers land in
 // the fake adapter of the obsidian shim (scripts/build-harness.mjs).
 
-export interface NotepadPageSpec {
+export interface UmPageSpec {
   /** Stable note id (visible in the DOM order only). */
   id: string;
   /** Plain paragraphs appended to the page body. */
@@ -508,10 +508,10 @@ export interface NotepadPageSpec {
 }
 
 /** The private fields mountNotepad needs to populate in place of onOpen. */
-interface NotepadViewInternals {
+interface UmViewInternals {
   app: unknown;
   file: unknown;
-  notepad: UmNotepad | null;
+  um: UmDocument | null;
   toolbarHost: HTMLElement | null;
   scrollerEl: HTMLElement | null;
   sectionsEl: HTMLElement | null;
@@ -530,8 +530,8 @@ function noteParagraphs(prefix: string, count: number): JSONContent[] {
   return out;
 }
 
-function mountNotepad(
-  pages: NotepadPageSpec[],
+function mountUm(
+  pages: UmPageSpec[],
   opts?: { titleExpanded?: boolean; titleDoc?: JSONContent[]; phone?: boolean },
 ): string {
   if (opts?.phone) {
@@ -641,8 +641,8 @@ function mountNotepad(
   // toolbar/bubble-menu buttons reference it via <use> and render empty
   // without it.
   installIconSprite();
-  const view = new NotepadView({} as unknown as WorkspaceLeaf);
-  const v = view as unknown as NotepadViewInternals;
+  const view = new UmView({} as unknown as WorkspaceLeaf);
+  const v = view as unknown as UmViewInternals;
   // Obsidian gives a view's contentEl the .view-content class; the harness
   // must mirror it for the .view-content.notepad-view-container rules. The
   // bounding height comes from the harness page's CSS — without it the
@@ -650,7 +650,7 @@ function mountNotepad(
   view.contentEl.addClass("view-content");
   view.contentEl.addClass("notepad-view-container");
   v.app = app;
-  // NotepadView guards the open file with `instanceof TFile` (the community
+  // UmView guards the open file with `instanceof TFile` (the community
   // review forbids TFile casts) — the harness must hand it a real TFile
   // instance, not a plain object, or the guard rejects it and the editors
   // never mount. The fields are set explicitly: the harness shim's TFile
@@ -669,20 +669,20 @@ function mountNotepad(
   v.toolbarHost = view.contentEl.createDiv("notepad-toolbar-host");
   v.scrollerEl = view.contentEl.createDiv("notepad-scroller");
   v.sectionsEl = v.scrollerEl.createDiv("notepad-sections");
-  v.notepad = new UmNotepad(data);
+  v.um = new UmDocument(data);
   v.render();
-  mountedNotepad = v;
+  mountedUm = v;
   appContainer().replaceChildren(view.contentEl);
   return "notepad";
 }
 
-let mountedNotepad: NotepadViewInternals | null = null;
-g.__e2eNotepad = {
-  mount: mountNotepad,
+let mountedUm: UmViewInternals | null = null;
+g.__e2eUm = {
+  mount: mountUm,
   /** Live editors of all mounted sections (sections-map order). */
   editors(): Editor[] {
     const out: Editor[] = [];
-    mountedNotepad?.sections.forEach((handle) => {
+    mountedUm?.sections.forEach((handle) => {
       if (handle.editor != null && !handle.editor.isDestroyed) {
         out.push(handle.editor);
       }
@@ -753,9 +753,9 @@ async function exportUmWebsite(spec: ExportUmWebsiteSpec): Promise<{
   };
   files: Record<string, string>;
 }> {
-  const notepad = UmNotepad.empty();
-  const titleDescriptor = notepad.addNote(undefined, spec.title);
-  notepad.setNoteContent(titleDescriptor.id, {
+  const um = UmDocument.empty();
+  const titleDescriptor = um.addNote(undefined, spec.title);
+  um.setNoteContent(titleDescriptor.id, {
     type: "noteDoc",
     content: [
       { type: "noteTitle", content: [{ type: "text", text: spec.title }] },
@@ -779,7 +779,7 @@ async function exportUmWebsite(spec: ExportUmWebsiteSpec): Promise<{
 
   const assetIds: string[] = [];
   for (const asset of spec.assets ?? []) {
-    const descriptor = notepad.addAsset(
+    const descriptor = um.addAsset(
       b64ToBytes(asset.bytesB64),
       asset.filename,
       asset.mime,
@@ -789,8 +789,8 @@ async function exportUmWebsite(spec: ExportUmWebsiteSpec): Promise<{
 
   let prevId = titleDescriptor.id;
   spec.pages.forEach((body, index) => {
-    const descriptor = notepad.addNote(prevId, `Page ${index + 1}`);
-    notepad.setNoteContent(descriptor.id, remapAssetRefs(body, assetIds));
+    const descriptor = um.addNote(prevId, `Page ${index + 1}`);
+    um.setNoteContent(descriptor.id, remapAssetRefs(body, assetIds));
     prevId = descriptor.id;
   });
 
@@ -814,10 +814,10 @@ async function exportUmWebsite(spec: ExportUmWebsiteSpec): Promise<{
     basename: "export-target",
     stat: { ctime: 1700000000000, mtime: 1700000001000, size: 1 },
   };
-  const result = await exportNotepadAsWebsite(
+  const result = await exportUmAsWebsite(
     app as never,
     file as never,
-    notepad,
+    um,
     "export",
   );
 

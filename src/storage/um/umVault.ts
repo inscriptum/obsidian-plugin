@@ -1,7 +1,7 @@
 import type { TFile, Vault } from "obsidian";
 import { logDiagEvent, logNoteWrite } from "../noteStorage";
 import type { AdapterWithFullPath } from "../noteStorage";
-import { generateDocumentKey, UmNotepad } from "./umNotepad";
+import { generateDocumentKey, UmDocument } from "./umDocument";
 import { UM_MAX_FILE_BYTES, UmError } from "./umTypes";
 
 /**
@@ -15,26 +15,26 @@ import { UM_MAX_FILE_BYTES, UmError } from "./umTypes";
 export async function readUmFile(
   file: TFile,
   vault: Vault,
-): Promise<UmNotepad> {
+): Promise<UmDocument> {
   // Size guard before readBinary: a hostile oversized file is rejected
   // without loading it into memory at all (parseUmContainer re-checks).
   if (file.stat.size > UM_MAX_FILE_BYTES) {
     throw new UmError(
       "too-large",
-      `Notepad file exceeds the size limit: ${file.stat.size} bytes (max ${UM_MAX_FILE_BYTES})`,
+      `Notebook file exceeds the size limit: ${file.stat.size} bytes (max ${UM_MAX_FILE_BYTES})`,
     );
   }
   const buffer = await vault.readBinary(file);
-  return UmNotepad.fromBytes(new Uint8Array(buffer));
+  return UmDocument.fromBytes(new Uint8Array(buffer));
 }
 
 /** Create a new `.um` file from an in-memory notepad. */
 export async function createUmFile(
   vault: Vault,
   path: string,
-  notepad: UmNotepad,
+  um: UmDocument,
 ): Promise<TFile> {
-  const bytes = notepad.serialize();
+  const bytes = um.serialize();
   const tfile = await vault.createBinary(path, bufferFrom(bytes));
   return tfile;
 }
@@ -43,11 +43,11 @@ export async function createUmFile(
 export async function writeUmFile(
   file: TFile,
   vault: Vault,
-  notepad: UmNotepad,
+  um: UmDocument,
   trigger = "unknown",
 ): Promise<void> {
   const started = Date.now();
-  const bytes = notepad.serialize();
+  const bytes = um.serialize();
   const data = bufferFrom(bytes);
   const slash = file.path.lastIndexOf("/");
   const dir = slash === -1 ? "" : file.path.slice(0, slash);
@@ -67,7 +67,7 @@ export async function writeUmFile(
   try {
     await vault.adapter.writeBinary(tmpPath, data);
     await replaceFile(vault, tmpPath, file.path);
-    notepad.savedFingerprint = await fingerprintStat(vault, file.path);
+    um.savedFingerprint = await fingerprintStat(vault, file.path);
   } catch (err) {
     result = "error";
     error = err instanceof Error ? err.message : String(err);
@@ -97,14 +97,14 @@ export async function writeUmFile(
 export async function prepareUmPublicationKey(
   file: TFile,
   vault: Vault,
-  notepad: UmNotepad,
+  um: UmDocument,
 ): Promise<string> {
-  const manifest = notepad.data.manifest;
+  const manifest = um.data.manifest;
   if (!Object.hasOwn(manifest, "key")) manifest.key = generateDocumentKey();
   if (typeof manifest.key !== "string" || !/^[0-9a-f]{64}$/.test(manifest.key)) {
     throw new Error("Invalid document publication key");
   }
-  await writeUmFile(file, vault, notepad, "publication-key");
+  await writeUmFile(file, vault, um, "publication-key");
   return manifest.key;
 }
 

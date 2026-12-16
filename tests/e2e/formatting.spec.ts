@@ -165,14 +165,14 @@ test.describe("formatting", () => {
   test("text bubble color layer: unified palette + custom hex", async ({
     page,
   }) => {
-    // The text bubble menus are wired by the real NotepadView — mount the
+    // The text bubble menus are wired by the real UmView — mount the
     // notepad harness (the raw __e2e editor registers no bubble menus).
     await page.goto("/tests/e2e/harness/index.html");
     await page.waitForFunction(() =>
-      Boolean((window as unknown as { __e2eNotepad?: unknown }).__e2eNotepad),
+      Boolean((window as unknown as { __e2eUm?: unknown }).__e2eUm),
     );
     await page.evaluate(
-      (pages) => window.__e2eNotepad.mount(pages),
+      (pages) => window.__e2eUm.mount(pages),
       [
         {
           id: "text-page",
@@ -185,7 +185,7 @@ test.describe("formatting", () => {
 
     // Dblclick the word "hello" inside the section editor that holds it.
     const word = await page.evaluate(() => {
-      for (const ed of window.__e2eNotepad.editors()) {
+      for (const ed of window.__e2eUm.editors()) {
         let found = false;
         ed.state.doc.descendants((n) => {
           if (!found && n.isText && n.text?.startsWith("hello")) {
@@ -239,7 +239,7 @@ test.describe("formatting", () => {
     await page.waitForTimeout(200);
 
     const mark = await page.evaluate((): Record<string, unknown> | null => {
-      for (const ed of window.__e2eNotepad.editors()) {
+      for (const ed of window.__e2eUm.editors()) {
         let out: Record<string, unknown> | null = null;
         ed.state.doc.descendants((n) => {
           if (n.isText && n.text === "hello" && out == null) {
@@ -266,10 +266,10 @@ test.describe("formatting", () => {
     const GREEN = "rgba(8, 185, 78, 0.3)";
     await page.goto("/tests/e2e/harness/index.html");
     await page.waitForFunction(() =>
-      Boolean((window as unknown as { __e2eNotepad?: unknown }).__e2eNotepad),
+      Boolean((window as unknown as { __e2eUm?: unknown }).__e2eUm),
     );
     await page.evaluate(
-      (pages) => window.__e2eNotepad.mount(pages),
+      (pages) => window.__e2eUm.mount(pages),
       [
         {
           id: "highlight-page",
@@ -300,7 +300,7 @@ test.describe("formatting", () => {
     // Click at "alpha" start, shift-click at "bravo" end — real mouse
     // events, so the bubble menu bar mounts over the selection.
     const ends = await page.evaluate(() => {
-      for (const ed of window.__e2eNotepad.editors()) {
+      for (const ed of window.__e2eUm.editors()) {
         let coords: {
           x1: number;
           y1: number;
@@ -375,7 +375,7 @@ test.describe("formatting", () => {
       .click();
     const colors = await page.evaluate(() => {
       const out: Array<{ text: string; color: string | null }> = [];
-      for (const ed of window.__e2eNotepad.editors()) {
+      for (const ed of window.__e2eUm.editors()) {
         ed.state.doc.descendants((n) => {
           if (n.isText && /alpha|bravo/.test(n.text ?? "")) {
             const hl = n.marks.find((m) => m.type.name === "highlight");
@@ -400,7 +400,7 @@ test.describe("formatting", () => {
     await layer.getByRole("button", { name: "Remove highlight" }).evaluate((el: HTMLElement) => el.click());
     const marked = await page.evaluate(() => {
       let count = 0;
-      for (const ed of window.__e2eNotepad.editors()) {
+      for (const ed of window.__e2eUm.editors()) {
         ed.state.doc.descendants((n) => {
           if (n.isText && n.marks.some((m) => m.type.name === "highlight"))
             count++;

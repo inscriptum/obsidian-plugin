@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { unzipSync, zipSync } from "fflate";
 import type { JSONContent } from "../../texto/core/@types";
-import { UmNotepad, noteDisplayTitle } from "./umNotepad";
+import { UmDocument, noteDisplayTitle } from "./umDocument";
 import {
   DESCRIPTION_PROPERTY_NAME,
   createNoteProperty,
@@ -291,7 +291,7 @@ describe("UmNotepad schema handling", () => {
       },
     );
 
-    const nb = UmNotepad.fromBytes(bytes);
+    const nb = UmDocument.fromBytes(bytes);
     expect(nb.note("a")?.schema).toBe(UM_SCHEMA_TITLE);
     expect(nb.note("a")?.schemaVersion).toBe(UM_SCHEMA_VERSION_TITLE);
     expect(nb.note("b")?.schema).toBe(UM_SCHEMA_PLAIN);
@@ -336,7 +336,7 @@ describe("UmNotepad schema handling", () => {
       { "notes/a.json": titleDoc("Cover", "Legacy summary") },
     );
 
-    const nb = UmNotepad.fromBytes(bytes);
+    const nb = UmDocument.fromBytes(bytes);
     expect(nb.isNoteOpenable("a")).toBe(true);
     expect(nb.note("a")?.schemaVersion).toBe(UM_SCHEMA_VERSION_TITLE);
     expect(nb.dirtyNotes.has("a")).toBe(true);
@@ -373,7 +373,7 @@ describe("UmNotepad schema handling", () => {
       { "notes/a.json": titleDoc("Old", "Old summary") },
     );
 
-    const nb = UmNotepad.fromBytes(bytes);
+    const nb = UmDocument.fromBytes(bytes);
     expect(nb.isNoteOpenable("a")).toBe(true);
     // Stamped straight to the current version; the shape repair happens in
     // the title normalization (no explicit migration ran).
@@ -407,7 +407,7 @@ describe("UmNotepad schema handling", () => {
       },
     );
 
-    const nb = UmNotepad.fromBytes(bytes);
+    const nb = UmDocument.fromBytes(bytes);
     expect(nb.isNoteOpenable("a")).toBe(true);
     expect(nb.noteContent("a")?.content?.map((n) => n.type)).toEqual([
       "noteTitle",
@@ -436,13 +436,13 @@ describe("UmNotepad schema handling", () => {
     );
 
     // First open: migrates to 3 and persists.
-    const first = UmNotepad.fromBytes(bytes);
+    const first = UmDocument.fromBytes(bytes);
     const savedBytes = first.serialize();
-    const saved = UmNotepad.fromBytes(savedBytes);
+    const saved = UmDocument.fromBytes(savedBytes);
     expect(saved.note("a")?.schemaVersion).toBe(UM_SCHEMA_VERSION_TITLE);
 
     // Second open from the migrated bytes: stays 3, nothing pending.
-    const resaved = UmNotepad.fromBytes(saved.serialize());
+    const resaved = UmDocument.fromBytes(saved.serialize());
     expect(resaved.note("a")?.schemaVersion).toBe(UM_SCHEMA_VERSION_TITLE);
     expect(resaved.dirtyNotes.has("a")).toBe(false);
   });
@@ -492,7 +492,7 @@ describe("UmNotepad schema handling", () => {
       { "notes/a.json": titleDocV3("Cover"), "notes/b.json": cellImageDoc },
     );
 
-    const nb = UmNotepad.fromBytes(bytes);
+    const nb = UmDocument.fromBytes(bytes);
     const doc = nb.noteContent("b");
     const cell = doc?.content?.[0]?.content?.[0]?.content?.[0];
     expect(cell?.content?.map((n) => n.type)).toEqual(["image", "paragraph"]);
@@ -507,7 +507,7 @@ describe("UmNotepad schema handling", () => {
   });
 
   it("openable title page starts title-first without a pre-created property; plain pages stay content-only", () => {
-    const nb = UmNotepad.empty();
+    const nb = UmDocument.empty();
     nb.addNote(undefined, "Cover");
     const first = nb.notes()[0];
     expect(first.schema).toBe(UM_SCHEMA_TITLE);
@@ -529,7 +529,7 @@ describe("UmNotepad schema handling", () => {
   });
 
   it("a title page whose content was replaced by properties still keeps a content block", () => {
-    const nb = UmNotepad.empty();
+    const nb = UmDocument.empty();
     const cover = nb.addNote(undefined, "Cover");
     nb.setNoteContent(cover.id, {
       type: "noteDoc",
@@ -539,14 +539,14 @@ describe("UmNotepad schema handling", () => {
       ],
     });
     // setNoteContent stores as-is; the read path (next load) repairs.
-    const reopened = new UmNotepad(nb.data);
+    const reopened = new UmDocument(nb.data);
     expect(reopened.noteContent(cover.id)?.content?.map((n) => n.type)).toEqual(
       ["noteTitle", "noteProperty", "paragraph"],
     );
   });
 
   it("a List row's empty draft value (persisted by older builds) is repaired on load", () => {
-    const nb = UmNotepad.empty();
+    const nb = UmDocument.empty();
     const cover = nb.addNote(undefined, "Cover");
     nb.setNoteContent(cover.id, {
       type: "noteDoc",
@@ -562,7 +562,7 @@ describe("UmNotepad schema handling", () => {
     });
     // The empty value was the editor's draft slot — it is not a tag and
     // does not survive a load (the next save writes the clean shape).
-    const reopened = new UmNotepad(nb.data);
+    const reopened = new UmDocument(nb.data);
     const row = reopened.noteContent(cover.id)?.content?.[1];
     const values = (row?.content ?? []).filter(
       (n) => n.type === "notePropertyValue",
@@ -572,7 +572,7 @@ describe("UmNotepad schema handling", () => {
   });
 
   it("blocks leaked into the cover are relocated below the properties on load", () => {
-    const nb = UmNotepad.empty();
+    const nb = UmDocument.empty();
     const cover = nb.addNote(undefined, "Cover");
     nb.setNoteContent(cover.id, {
       type: "noteDoc",
@@ -592,7 +592,7 @@ describe("UmNotepad schema handling", () => {
         { type: "paragraph", content: [{ type: "text", text: "body" }] },
       ],
     });
-    const reopened = new UmNotepad(nb.data);
+    const reopened = new UmDocument(nb.data);
     const content = reopened.noteContent(cover.id)?.content ?? [];
     expect(content.map((n) => n.type)).toEqual([
       "noteTitle",
@@ -611,7 +611,7 @@ describe("UmNotepad schema handling", () => {
   });
 
   it("preserves uninterpretable pages verbatim through a round trip", () => {
-    const nb = UmNotepad.empty();
+    const nb = UmDocument.empty();
     const first = nb.addNote(undefined, "Cover");
     nb.setNoteContent(first.id, titleDocV3("Cover"));
     const second = nb.addNote(first.id);
@@ -655,7 +655,7 @@ describe("UmNotepad schema handling", () => {
       },
       { "notes/a.json": conflicting },
     );
-    const nb = UmNotepad.fromBytes(bytes);
+    const nb = UmDocument.fromBytes(bytes);
     expect(nb.noteSchemaState("a").kind).toBe("invalid");
     expect(nb.noteContent("a")).toEqual(conflicting);
     const saved = nb.serialize();
@@ -687,7 +687,7 @@ describe("UmNotepad schema handling", () => {
       },
       { "notes/a.json": legacy },
     );
-    const nb = UmNotepad.fromBytes(bytes);
+    const nb = UmDocument.fromBytes(bytes);
     expect(nb.noteSchemaState("a").kind).toBe("unsupported");
     expect(nb.noteContent("a")).toEqual(legacy);
     expect(readNote(nb.serialize(), "notes/a.json")).toEqual(legacy);
@@ -708,7 +708,7 @@ describe("UmNotepad schema handling", () => {
   });
 
   it("duplicate carries the schema and the (copy) suffix in the first line", () => {
-    const nb = UmNotepad.empty();
+    const nb = UmDocument.empty();
     const cover = nb.addNote(undefined, "Cover");
     nb.setNoteContent(cover.id, titleDocV3("Cover"));
     const page = nb.addNote(cover.id);

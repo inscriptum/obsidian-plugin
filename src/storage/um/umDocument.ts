@@ -58,7 +58,7 @@ import {
  * whether an id is a packed asset or an external vault link, so the note
  * document itself needs no new attribute shapes.
  */
-export class UmNotepad {
+export class UmDocument {
   readonly data: UmContainerData;
 
   /** Notes whose editor content changed since the last save. */
@@ -191,13 +191,13 @@ export class UmNotepad {
     return this.noteSchemaState(id).kind === "openable";
   }
 
-  static fromBytes(bytes: Uint8Array): UmNotepad {
-    return new UmNotepad(parseUmContainer(bytes));
+  static fromBytes(bytes: Uint8Array): UmDocument {
+    return new UmDocument(parseUmContainer(bytes));
   }
 
   /** A brand-new notepad with no notes (spec section 21). */
-  static empty(): UmNotepad {
-    return new UmNotepad({
+  static empty(): UmDocument {
+    return new UmDocument({
       manifest: {
         format: "um",
         version: 1,

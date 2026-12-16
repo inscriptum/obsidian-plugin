@@ -56,7 +56,7 @@ export class AttachFileModal extends Modal {
 
     this.contentEl.createEl("p", {
       cls: "inscriptum-attach-file-hint",
-      text: "Copy to vault stores a duplicate next to the note — it travels and syncs with the vault. External link references the file at its absolute path — it is not portable: it breaks if the file moves and does not sync with the vault.",
+      text: "Copy to vault stores a duplicate next to the document — it travels and syncs with the vault. External link references the file at its absolute path — it is not portable: it breaks if the file moves and does not sync with the vault.",
     });
   }
 

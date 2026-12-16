@@ -24,16 +24,13 @@ const SPRITE_ID = "inscriptum-icon-sprite";
  *  exists there, "notepad-pen" does not — so domain renames must not touch it. */
 export const NOTE_ICON_NAME = "notebook-pen";
 
-/** Owner-approved icon for the quick "New um" entry points (issues/.quick-new-um):
- *  an outlined notepad with a spine and a plus. Registered through the public
- *  addIcon under a plugin-scoped id so it cannot collide with other plugins.
- *  The path data lives in the 0–100 space setIcon's wrapper assumes
- *  (scaled from the 24×24 owner SVG: 1 unit ≈ 4.1667, stroke 1.7 → 7.083);
- *  carrying a full <svg> here would nest and render as a dot. */
-export const NEW_UM_ICON_NAME = "inscriptum-new-um";
+// Obsidian addIcon wraps the artwork in a 0–100 viewBox.
+const NOTEBOOK_PATHS = `<g fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"><rect x="4" y="4" width="16" height="18" rx="1.65"/><path d="M8 1.7V6 M12 1.7V6 M16 1.7V6" stroke-width="1.75"/><path d="M4 18.5H11Q14 18.5 14 13H20"/><path d="M11 18.5Q17 18.5 20 13" stroke-width="1.4"/></g>`;
 
-export const NEW_UM_ICON_SVG =
-  '<path fill="none" stroke="currentColor" stroke-width="7.083" stroke-linecap="round" stroke-linejoin="round" d="M58.333 12.5H25a8.333 8.333 0 0 0-8.333 8.333v58.333A8.333 8.333 0 0 0 25 87.5h50a8.333 8.333 0 0 0 8.333-8.333V29.167M33.333 12.5v75M70.833 20.833h25M83.333 8.333v25"/>';
+export const UM_ICON_NAME = "inscriptum-notebook";
+export const UM_ICON_SVG = `<g transform="scale(4.166667)">${NOTEBOOK_PATHS}</g>`;
+export const NEW_UM_ICON_NAME = "inscriptum-new-um";
+export const NEW_UM_ICON_SVG = UM_ICON_SVG;
 
 const ICON_PATHS: Record<string, string> = {
   file: `<path stroke="none" d="M0 0h24v24H0z" fill="none" /><path d="M14 3v4a1 1 0 0 0 1 1h4" /><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2" />`,

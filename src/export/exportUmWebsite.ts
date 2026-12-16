@@ -1,9 +1,9 @@
 import { Notice, normalizePath, type App, type TFile } from "obsidian";
 
-import { countPageWords, formatPageDate, formatPageWordCount } from "../notepad/pageMetadata";
+import { countPageWords, formatPageDate, formatPageWordCount } from "../um-editor/pageMetadata";
 import type { JSONContent } from "../texto/core/@types";
 import { extractNoteTitle } from "../storage/fileNaming";
-import type { UmNotepad } from "../storage/um/umNotepad";
+import type { UmDocument } from "../storage/um/umDocument";
 import type { UmNoteDescriptor } from "../storage/um/umTypes";
 import { readAssetDescriptors } from "../storage/um/umContainer";
 import { titleToSlug } from "./slug";
@@ -43,11 +43,11 @@ export function createAssetNameResolver(
   };
 }
 
-export interface ExportNotepadWebsiteOptions {
+export interface ExportUmWebsiteOptions {
   pageId?: string;
 }
 
-export interface ExportNotepadWebsiteResult {
+export interface ExportUmWebsiteResult {
   /** Vault path of the created export folder. */
   folder: string;
   /** Image references unavailable in the container or vault. */
@@ -64,23 +64,23 @@ export interface ExportNotepadWebsiteResult {
 // CONTRACT: pageId exports only that page into a readable folder under page-exports;
 // otherwise all supported pages export into the title slug folder.
 // Metadata comes from the first selected page; the source .um is never written.
-export async function exportNotepadAsWebsite(
+export async function exportUmAsWebsite(
   app: App,
   file: TFile,
-  notepad: UmNotepad,
+  um: UmDocument,
   exportFolder: string,
-  options?: ExportNotepadWebsiteOptions,
-): Promise<ExportNotepadWebsiteResult> {
+  options?: ExportUmWebsiteOptions,
+): Promise<ExportUmWebsiteResult> {
   const pageId = options?.pageId;
   const pages =
     pageId === undefined
-      ? notepad.notes()
-      : notepad.notes().filter((page) => page.id === pageId);
+      ? um.notes()
+      : um.notes().filter((page) => page.id === pageId);
   if (
     pageId !== undefined &&
     (pages.length === 0 ||
-      !notepad.isNoteOpenable(pageId) ||
-      notepad.noteContent(pageId) == null)
+      !um.isNoteOpenable(pageId) ||
+      um.noteContent(pageId) == null)
   ) {
     throw new Error(
       "This page is missing or uses an unsupported version. It cannot be exported.",
@@ -89,14 +89,14 @@ export async function exportNotepadAsWebsite(
   const filePath = file.path;
   const containerSlug = pageFolderSlug(file.basename).slice(0, 50);
   const preferredPageFolder =
-    pageId === undefined ? null : pageFolderNames(notepad.notes()).get(pageId)!;
+    pageId === undefined ? null : pageFolderNames(um.notes()).get(pageId)!;
   const fileCreated = file.stat.ctime;
   const fileModified = file.stat.mtime;
   const titleDescriptor = pages[0];
   if (titleDescriptor == null) {
-    throw new Error("The notepad has no pages to export.");
+    throw new Error("The notebook has no pages to export.");
   }
-  const titleDoc = notepad.noteContent(titleDescriptor.id);
+  const titleDoc = um.noteContent(titleDescriptor.id);
 
   // TRAP: snapshot model data and packed bytes before waiting; vault reads below
   // must finish before rendering can edit/delete pages or collect their assets.
@@ -104,16 +104,16 @@ export async function exportNotepadAsWebsite(
   const snapshotDocs = new Map<string, JSONContent | undefined>(
     pages.map((descriptor) => [
       descriptor.id,
-      structuredClone(notepad.noteContent(descriptor.id)),
+      structuredClone(um.noteContent(descriptor.id)),
     ]),
   );
   const snapshotOpenable = new Map<string, boolean>(
     pages.map((descriptor) => [
       descriptor.id,
-      notepad.isNoteOpenable(descriptor.id),
+      um.isNoteOpenable(descriptor.id),
     ]),
   );
-  const assetDescriptors = readAssetDescriptors(notepad.data.manifest);
+  const assetDescriptors = readAssetDescriptors(um.data.manifest);
   const availableIds = new Set(assetDescriptors.map((asset) => asset.id));
   const referencedIds = new Set<string>();
   for (const page of snapshotPages) {
@@ -135,7 +135,7 @@ export async function exportNotepadAsWebsite(
   }> = [];
   for (const id of referencedIds) {
     if (availableIds.has(id)) {
-      const bytes = notepad.data.assets.get(id);
+      const bytes = um.data.assets.get(id);
       if (bytes != null) snapshotAssetBytes.set(id, bytes.slice());
     } else if (!isUmId(id)) {
       const image = getExportImageFile(app, id);
@@ -272,7 +272,7 @@ export async function exportNotepadAsWebsite(
     const parts: string[] = [];
     if (missing.size > 0) {
       parts.push(
-        `${missing.size} image${missing.size > 1 ? "s" : ""} unavailable in the notepad or vault`,
+        `${missing.size} image${missing.size > 1 ? "s" : ""} unavailable in the notebook or vault`,
       );
     }
     if (removedAttachments > 0) {

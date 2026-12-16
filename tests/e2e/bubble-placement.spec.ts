@@ -3,18 +3,18 @@ import { p } from "./fixtures/docs";
 
 async function mount(page: Page, paragraphs = 1) {
   await page.goto("/tests/e2e/harness/index.html");
-  await page.waitForFunction(() => Boolean(window.__e2eNotepad));
+  await page.waitForFunction(() => Boolean(window.__e2eUm));
   await page.evaluate(
     (doc) =>
-      window.__e2eNotepad.mount([{ id: "menu-page", paragraphs: 0, doc }]),
+      window.__e2eUm.mount([{ id: "menu-page", paragraphs: 0, doc }]),
     Array.from({ length: paragraphs }, (_, i) => p(`hello world ${i}`)),
   );
-  await page.waitForFunction(() => window.__e2eNotepad.editors().length > 1);
+  await page.waitForFunction(() => window.__e2eUm.editors().length > 1);
 }
 
 async function selectText(page: Page) {
   await page.evaluate(() => {
-    const ed = window.__e2eNotepad.editors().at(-1)!;
+    const ed = window.__e2eUm.editors().at(-1)!;
     ed.view.focus();
     ed.commands.setTextSelection({ from: 1, to: 6 });
   });
@@ -42,7 +42,7 @@ test("a selection taller than the viewport keeps its menu below the toolbar", as
 }) => {
   await mount(page, 60);
   const limits = await page.evaluate(() => {
-    const ed = window.__e2eNotepad.editors().at(-1)!;
+    const ed = window.__e2eUm.editors().at(-1)!;
     ed.view.focus();
     ed.commands.setTextSelection({
       from: 1,
@@ -73,7 +73,7 @@ test("a selection taller than the viewport keeps its menu below the toolbar", as
     .locator('.bubble-menu-bar:visible button[data-tip="Bold"]')
     .click();
   expect(
-    await page.evaluate(() => window.__e2eNotepad.editors().at(-1)!.getJSON()),
+    await page.evaluate(() => window.__e2eUm.editors().at(-1)!.getJSON()),
   ).toMatchObject({
     content: expect.arrayContaining([
       expect.objectContaining({
@@ -126,7 +126,7 @@ test.describe("coarse custom colors", () => {
     await popup.locator(".bb-sw").nth(20).tap();
     await expect(popup).toHaveCount(0);
     const applied = await page.evaluate(() => {
-      const ed = window.__e2eNotepad.editors().at(-1)!;
+      const ed = window.__e2eUm.editors().at(-1)!;
       return {
         empty: ed.state.selection.empty,
         color: ed.view.dom.querySelector<HTMLElement>("span[style*='color']")

@@ -1,4 +1,5 @@
-import { moveNotepadScrollState, readNotepadCursor, readNotepadScroll, writeNotepadCursor, writeNotepadScroll, type NotepadCursor } from "./storage/notepadScroll";
+import { textForLocale } from "./ui/locale";
+import { moveUmScrollState, readUmCursor, readUmScroll, writeUmCursor, writeUmScroll, type UmCursor } from "./storage/umScroll";
 import { TextSelection } from "prosemirror-state";
 import { addSpellcheckMenu, applySpellcheck, readSpellcheckOverride } from "./storage/spellcheck";
 import {
@@ -11,8 +12,8 @@ import {
   WorkspaceLeaf,
 } from "obsidian";
 import { CellSelection, isInTable } from "prosemirror-tables";
-import { countPageWords, formatPageDate, formatPageWordCount } from "./notepad/pageMetadata";
-import { NOTE_ICON_NAME } from "./components/icons/iconSprite";
+import { countPageWords, formatPageDate, formatPageWordCount } from "./um-editor/pageMetadata";
+import { UM_ICON_NAME } from "./components/icons/iconSprite";
 import { Editor, isTextSelection } from "./texto/core";
 import {
   createPhysicalShortcutPlugin,
@@ -27,9 +28,9 @@ import {
 } from "./search/documentSearch";
 import { unfoldFoldedSectionsOverlapping } from "./search/unfoldSections";
 import {
-  searchNotepad,
-  type NotepadSearchMatch,
-} from "./notepad/notepadSearch";
+  searchUm,
+  type UmSearchMatch,
+} from "./um-editor/umSearch";
 import { getExtensions, type ExtensionHooks } from "./texto/getExtensions";
 import { createWikiHooks } from "./tools/wikiHooks";
 import {
@@ -45,7 +46,7 @@ import {
 } from "./storage/foldPersistence";
 import { readUmFile, umFingerprint, writeUmFile } from "./storage/um/umVault";
 import { generateUmId } from "./storage/um/umIds";
-import { UmNotepad } from "./storage/um/umNotepad";
+import { UmDocument } from "./storage/um/umDocument";
 import { UmError, UM_SCHEMA_TITLE } from "./storage/um/umTypes";
 import { FileChangedModal } from "./ui/FileChangedModal";
 import { ConfirmModal } from "./ui/ConfirmModal";
@@ -56,8 +57,8 @@ import {
 import {
   handleAddImgContainer,
   imageOnSetViewPropsContainer,
-} from "./notepad/imageTools";
-import { resolveExternalWrite } from "./notepad/externalWrite";
+} from "./um-editor/imageTools";
+import { resolveExternalWrite } from "./um-editor/externalWrite";
 import {
   detectNodeLockHost,
   EditorLease,
@@ -72,7 +73,7 @@ import { createKeyboardTracking } from "./tools/keyboardTracking";
 import { createNavbarClearanceTracking } from "./tools/navbarClearance";
 import {
   commentAuthor,
-} from "./notepad/commentAuthor";
+} from "./um-editor/commentAuthor";
 import { setupScrollShadows, syncScrollShadow } from "./components/toolbar/scrollShadow";
 import { elTag } from "./tags";
 import { NoteElement } from "./components/note/note.element";
@@ -101,7 +102,7 @@ import { selectionInWikiContext } from "./texto/extensions/wikilink";
 import { selectionInCodeBlock } from "./texto/extensions/code-block-hljs";
 import { MERMAID_TOUCH_SELECT_EVENT } from "./texto/extensions/mermaid/mermaid";
 import { getTableMenuState } from "./components/bubble-menu-bar/tableMenuState";
-import { moveTargetIndex } from "./notepad/moveTargetIndex";
+import { moveTargetIndex } from "./um-editor/moveTargetIndex";
 import {
   bubbleMenuPlugin,
   type BubbleMenuView,
@@ -113,9 +114,9 @@ import "./components/toolbar/toolbar.element";
 import "./components/bubble-menu-bar/bubble-menu-bar.element";
 import "./components/bubble-menu-bar/table-bubble-menu-bar.element";
 import "./components/bubble-menu-bar/media-bubble-menu-bar.element";
-import "./styles/notepad.css";
+import "./styles/um.css";
 
-export const NOTEPAD_VIEW_TYPE = "notepad-view";
+export const UM_VIEW_TYPE = "notepad-view";
 
 /** The strip the open nav drawer occupies: 300px wide including its 1px
  *  right border (box-sizing: border-box in the app theme). Must stay in
@@ -299,7 +300,7 @@ interface SectionHandle {
  * save. Images inside notepad notes are packed into the container as
  * assets; other attachments stay external vault files.
  */
-export class NotepadView extends FileView {
+export class UmView extends FileView {
   /** Called whenever a page editor is created; lets the plugin host sync
    *  the set of physically intercepted shortcut keys (see main.ts and
    *  src/tools/isPressedCommand.ts). */
@@ -315,13 +316,13 @@ export class NotepadView extends FileView {
 
   /** Called by the "Export as website" pane-menu item; the plugin host
    *  installs the actual export action (see main.ts). */
-  static onExportRequested: ((view: NotepadView) => void) | null = null;
+  static onExportRequested: ((view: UmView) => void) | null = null;
 
   static onPageExportRequested:
-    | ((view: NotepadView, pageId: string) => void)
+    | ((view: UmView, pageId: string) => void)
     | null = null;
 
-  private notepad: UmNotepad | null = null;
+  private um: UmDocument | null = null;
   private sections = new Map<string, SectionHandle>();
   /** Expansion state lives on the note descriptors in the manifest
    *  (`expanded`, persisted with the container); a note without the flag is
@@ -339,14 +340,14 @@ export class NotepadView extends FileView {
   private scrollPath: string | null = null;
   private lastScrollTop = 0;
   private scrollSaveTimer: number | null = null;
-  private savedCursor: NotepadCursor | null = null;
+  private savedCursor: UmCursor | null = null;
   private restoringCursor = false;
 
   private saveCursor(handle: SectionHandle, editor: Editor): void {
     if (this.restoringCursor || !this.scrollPath || this.sections.get(handle.id) !== handle || !isTextSelection(editor.state.selection)) return;
     const { anchor, head } = editor.state.selection;
     this.savedCursor = { pageId: handle.id, anchor, head };
-    writeNotepadCursor(this.app, this.scrollPath, this.savedCursor);
+    writeUmCursor(this.app, this.scrollPath, this.savedCursor);
   }
 
   private restoreCursor(handle: SectionHandle, editor: Editor): void {
@@ -369,7 +370,7 @@ export class NotepadView extends FileView {
     this.scrollSaveTimer = null;
     if (path && this.scrollerEl && !this.scrollRestorePending) {
       const top = this.scrollerEl.isConnected ? this.scrollerEl.scrollTop : this.lastScrollTop;
-      writeNotepadScroll(this.app, path, top);
+      writeUmScroll(this.app, path, top);
     }
   }
 
@@ -382,7 +383,7 @@ export class NotepadView extends FileView {
     if (cursorHandle?.editor) {
       this.restoringCursor = true;
       try {
-        if (!Platform.isMobile && this.app.workspace.getActiveViewOfType(NotepadView) === this) {
+        if (!Platform.isMobile && this.app.workspace.getActiveViewOfType(UmView) === this) {
           cursorHandle.editor.view.dom.focus({ preventScroll: true });
         }
         this.restoreCursor(cursorHandle, cursorHandle.editor);
@@ -418,7 +419,7 @@ export class NotepadView extends FileView {
   private searchPanelEl: HTMLElement | null = null;
   private searchInputEl: HTMLInputElement | null = null;
   private searchCountEl: HTMLElement | null = null;
-  private searchMatches: NotepadSearchMatch[] = [];
+  private searchMatches: UmSearchMatch[] = [];
   private searchIndex = 0;
 
   // ── Pages navigation sidebar (blog-style, hidden by default) ──
@@ -515,8 +516,8 @@ export class NotepadView extends FileView {
         vault: this.app.vault,
         filePath: () => this.file?.path ?? null,
         hasUnsavedChanges: () =>
-          this.notepad != null &&
-          (this.notepad.dirtyNotes.size > 0 || this.notepad.structureChanged || this.dirty),
+          this.um != null &&
+          (this.um.dirtyNotes.size > 0 || this.um.structureChanged || this.dirty),
         host: detectNodeLockHost(),
         onDiag: (msg) => void logDiagEvent(this.app.vault, msg),
       });
@@ -536,15 +537,15 @@ export class NotepadView extends FileView {
   }
 
   getViewType(): string {
-    return NOTEPAD_VIEW_TYPE;
+    return UM_VIEW_TYPE;
   }
 
   getDisplayText(): string {
-    return this.file?.basename ?? "Notepad";
+    return this.file?.basename ?? "Notebook";
   }
 
   getIcon(): string {
-    return NOTE_ICON_NAME;
+    return UM_ICON_NAME;
   }
 
   canAcceptExtension(extension: string): boolean {
@@ -553,7 +554,7 @@ export class NotepadView extends FileView {
 
   onPaneMenu(menu: Menu, source: string): void {
     super.onPaneMenu(menu, source);
-    if (this.file) addSpellcheckMenu(menu, this.app, this.file.path, NotepadView.readSpellcheck?.() ?? true, () => NotepadView.refreshSpellcheck?.());
+    if (this.file) addSpellcheckMenu(menu, this.app, this.file.path, UmView.readSpellcheck?.() ?? true, () => UmView.refreshSpellcheck?.());
     // Undo/redo for the section editor currently bound to the bottom toolbar
     // (owner decision in the mobile-editor-menu-dock design, IMPLEMENTATION.md
     // :20 — moved here from the mobile toolbar row). The menu is built at
@@ -562,7 +563,7 @@ export class NotepadView extends FileView {
     if (Platform.isPhone && editor && !editor.isDestroyed) {
       menu.addItem((item) =>
         item
-          .setTitle("Undo")
+          .setTitle(textForLocale("Undo", "Отменить"))
           .setIcon("undo")
           .setDisabled(!editor.can().undo())
           .onClick(() => editor.chain().focus().undo().run()),
@@ -577,13 +578,13 @@ export class NotepadView extends FileView {
     }
     menu.addItem((item) =>
       item
-        .setTitle("Find in notepad")
+        .setTitle(textForLocale("Search in document", "Поиск в документе"))
         .setIcon("search")
-        .onClick(() => this.openNotepadSearch()),
+        .onClick(() => this.openUmSearch()),
     );
     menu.addItem((item) =>
       item
-        .setTitle("Comments")
+        .setTitle(textForLocale("Comments", "Комментарии"))
         .setIcon("message-square")
         .onClick(() => this.openCommentsPanel()),
     );
@@ -591,11 +592,11 @@ export class NotepadView extends FileView {
       item
         .setTitle("Export as website")
         .setIcon("globe")
-        .onClick(() => NotepadView.onExportRequested?.(this)),
+        .onClick(() => UmView.onExportRequested?.(this)),
     );
     menu.addItem((item) =>
       item
-        .setTitle("Add note")
+        .setTitle(textForLocale("Add page", "Добавить страницу"))
         .setIcon("plus")
         .onClick(() => this.addNote()),
     );
@@ -603,7 +604,7 @@ export class NotepadView extends FileView {
 
   public updateSpellcheck(): void {
     if (!this.file) return;
-    const enabled = readSpellcheckOverride(this.app, this.file.path) ?? (NotepadView.readSpellcheck?.() ?? true);
+    const enabled = readSpellcheckOverride(this.app, this.file.path) ?? (UmView.readSpellcheck?.() ?? true);
     for (const section of this.sections.values()) if (section.editor?.view) applySpellcheck(section.editor, enabled);
   }
 
@@ -611,19 +612,19 @@ export class NotepadView extends FileView {
    *  the in-memory model first (fresher than disk by up to the autosave
    *  delay), mirroring NoteView.getDocForExport. Nothing is written to
    *  disk. Null when the view has no notepad open. */
-  public getNotepadForExport(): UmNotepad | null {
-    if (!this.notepad) return null;
+  public getUmForExport(): UmDocument | null {
+    if (!this.um) return null;
     this.fixBlockIdConflicts("export");
     for (const handle of this.sections.values()) {
-      this.flushSectionToNotepad(handle);
+      this.flushSectionToUm(handle);
     }
-    return this.notepad;
+    return this.um;
   }
 
   /** Hotkey routing into the focused page's editor (see main.ts and
    *  tools/isPressedCommand). Returns false when the event was consumed. */
   handleEditorShortcut(event: KeyboardEvent): false | undefined {
-    if (this.app.workspace.getActiveViewOfType(NotepadView) !== this) return;
+    if (this.app.workspace.getActiveViewOfType(UmView) !== this) return;
     if (isForwardedShortcut(event)) return;
     if (dispatchingEditorShortcut) return;
     const editor = this.focusedEditorValue;
@@ -638,7 +639,7 @@ export class NotepadView extends FileView {
     ) {
       event.preventDefault();
       event.stopPropagation();
-      this.openNotepadSearch();
+      this.openUmSearch();
       return false;
     }
 
@@ -700,12 +701,12 @@ export class NotepadView extends FileView {
         .some((modal) => modal.getClientRects().length > 0)) return;
       if (this.contentEl.querySelector(".is-dragging")) return;
       if (this.drag || this.sheetEl || this.moveModeId || this.commentsScrimEl) return;
-      if (this.app.workspace.getActiveViewOfType(NotepadView) !== this) return;
+      if (this.app.workspace.getActiveViewOfType(UmView) !== this) return;
       const target = event.target;
       if (!(target instanceof HTMLElement) || !target.closest(".ProseMirror")) return;
       event.preventDefault();
       event.stopPropagation();
-      this.closeNotepadSearch();
+      this.closeUmSearch();
       this.focusSearchEditor();
     }, true);
     // Mirrors NoteView: the CSS uses the class to scope desktop-only rules
@@ -827,10 +828,10 @@ export class NotepadView extends FileView {
             ? file.path + oldCurrentPath.slice(oldPath.length)
             : null;
         if (oldCurrentPath && newCurrentPath && oldCurrentPath !== newCurrentPath) {
-          moveNotepadScrollState(this.app, oldCurrentPath, newCurrentPath);
+          moveUmScrollState(this.app, oldCurrentPath, newCurrentPath);
           this.scrollPath = newCurrentPath;
-          if (this.savedCursor) writeNotepadCursor(this.app, this.scrollPath, this.savedCursor);
-          if (!this.scrollRestorePending) writeNotepadScroll(this.app, this.scrollPath, this.scrollerEl?.scrollTop ?? this.lastScrollTop);
+          if (this.savedCursor) writeUmCursor(this.app, this.scrollPath, this.savedCursor);
+          if (!this.scrollRestorePending) writeUmScroll(this.app, this.scrollPath, this.scrollerEl?.scrollTop ?? this.lastScrollTop);
         }
         if (isCurrentFile) void this.lease.sync();
       }),
@@ -846,9 +847,9 @@ export class NotepadView extends FileView {
   async onLoadFile(file: TFile): Promise<void> {
     const generation = ++this.scrollRestoreGeneration;
     this.scrollPath = file.path;
-    this.savedCursor = readNotepadCursor(this.app, file.path);
+    this.savedCursor = readUmCursor(this.app, file.path);
     this.scrollRestorePending = true;
-    const scrollTop = readNotepadScroll(this.app, file.path) ?? 0;
+    const scrollTop = readUmScroll(this.app, file.path) ?? 0;
     this.lastScrollTop = scrollTop;
     this.destroyAllSections();
     // The leaf is switching files: the panel, the thread cache and any
@@ -857,14 +858,14 @@ export class NotepadView extends FileView {
     // mutation, and the composer's anchor is unreachable from here.
     this.closeCommentsPanel();
     this.threadsCache = null;
-    const notepad = await this.readNotepadWithRetries(file);
-    if (notepad == null) {
+    const um = await this.readUmWithRetries(file);
+    if (um == null) {
       this.cancelScrollRestore();
       this.renderUnreadableFileState(file);
       return;
     }
-    this.notepad = notepad;
-    notepad.savedFingerprint = await umFingerprint(this.app.vault, file);
+    this.um = um;
+    um.savedFingerprint = await umFingerprint(this.app.vault, file);
     // Expansion state comes from the manifest (`expanded` per note); notes
     // without the flag start collapsed (spec section 14).
     this.render();
@@ -872,24 +873,24 @@ export class NotepadView extends FileView {
   }
 
   wikiPages(): { id: string; title: string; order: number }[] {
-    return this.notepad?.notes().map((note) => ({
+    return this.um?.notes().map((note) => ({
       id: note.id,
-      title: note.title || "Untitled",
+      title: note.title || textForLocale("Page", "Страница"),
       order: note.order,
     })) ?? [];
   }
 
   async openWikiPage(id: string): Promise<boolean> {
-    const notepad = this.notepad;
-    if (!notepad?.note(id) || !this.sections.has(id) || !notepad.isNoteOpenable(id)) return false;
+    const um = this.um;
+    if (!um?.note(id) || !this.sections.has(id) || !um.isNoteOpenable(id)) return false;
     this.cancelScrollRestore();
     for (let i = 0; this.pendingCollapses.has(id) && i < 100; i++) {
       await new Promise<void>((resolve) => window.setTimeout(resolve, 20));
     }
-    if (this.pendingCollapses.has(id) || this.notepad !== notepad || !notepad.note(id)) return false;
+    if (this.pendingCollapses.has(id) || this.um !== um || !um.note(id)) return false;
     for (let attempt = 0; attempt < 3; attempt++) {
       const section = this.sections.get(id);
-      if (!section || this.notepad !== notepad || !notepad.note(id)) return false;
+      if (!section || this.um !== um || !um.note(id)) return false;
       await this.expandSection(id, { focus: false, autofocus: false, morph: false });
       for (let i = 0; this.pendingExpansions.has(id) && i < 100; i++) {
         await new Promise<void>((resolve) => window.setTimeout(resolve, 20));
@@ -897,7 +898,7 @@ export class NotepadView extends FileView {
       if (this.sections.get(id) === section) break;
     }
     const handle = this.sections.get(id);
-    if (this.notepad !== notepad || !notepad.note(id) || !handle?.editor) return false;
+    if (this.um !== um || !um.note(id) || !handle?.editor) return false;
     handle.root.scrollIntoView({ block: "start" });
     return true;
   }
@@ -939,17 +940,17 @@ export class NotepadView extends FileView {
     this.threadsCache = null;
     this.destroyAllSections();
     this.contentEl.empty();
-    this.notepad?.destroy();
-    this.notepad = null;
+    this.um?.destroy();
+    this.um = null;
   }
 
   // ── Loading ──
 
-  private async readNotepadWithRetries(
+  private async readUmWithRetries(
     file: TFile,
     attempts = 3,
     delayMs = 400,
-  ): Promise<UmNotepad | null> {
+  ): Promise<UmDocument | null> {
     for (let i = 0; i < attempts; i++) {
       try {
         return await readUmFile(file, this.app.vault);
@@ -977,7 +978,7 @@ export class NotepadView extends FileView {
     const box = this.contentEl.createDiv({ cls: "inscriptum-unreadable-note" });
     box.createEl("p", {
       cls: "inscriptum-unreadable-note-title",
-      text: "This notepad could not be opened.",
+      text: textForLocale("This notebook could not be opened.", "Не удалось открыть блокнот."),
     });
     box.createEl("p", {
       text:
@@ -989,18 +990,18 @@ export class NotepadView extends FileView {
   // ── Rendering ──
 
   private render(): void {
-    if (!this.notepad || !this.sectionsEl) return;
+    if (!this.um || !this.sectionsEl) return;
     // The rebuild orphans both overlays' targets.
     this.closeSheet();
     this.exitMoveMode();
     // Keep unsaved editor content before tearing the sections down.
     for (const handle of this.sections.values()) {
-      this.flushSectionToNotepad(handle);
+      this.flushSectionToUm(handle);
     }
     this.destroyAllSections();
     this.sectionsEl.empty();
 
-    for (const descriptor of this.notepad.notes()) {
+    for (const descriptor of this.um.notes()) {
       this.sectionsEl.appendChild(
         this.buildSection(
           descriptor.id,
@@ -1019,9 +1020,9 @@ export class NotepadView extends FileView {
     // reloads and moves with the file). The title page is the exception
     // (spec 9.1): it is always expanded, whatever the manifest says — and
     // pages this editor cannot open never mount an editor at all.
-    for (const descriptor of this.notepad.notes()) {
-      if (!this.notepad.isNoteOpenable(descriptor.id)) continue;
-      if (descriptor.order === 0 || this.notepad.isExpanded(descriptor.id)) {
+    for (const descriptor of this.um.notes()) {
+      if (!this.um.isNoteOpenable(descriptor.id)) continue;
+      if (descriptor.order === 0 || this.um.isExpanded(descriptor.id)) {
         // Restoring persisted state on load: no morph — the sections are
         // not painted yet, and the view's scroll restore must see the
         // final layout, not a morph in flight.
@@ -1038,7 +1039,7 @@ export class NotepadView extends FileView {
     // interpret (newer schema version, unknown family, failed migration)
     // show a notice instead of content and are preserved verbatim.
     const isTitlePage = order === 0;
-    const schemaState = this.notepad?.noteSchemaState(id);
+    const schemaState = this.um?.noteSchemaState(id);
     const isUnsupported =
       schemaState != null && schemaState.kind !== "openable";
     if (isTitlePage) root.addClass("is-title");
@@ -1055,7 +1056,7 @@ export class NotepadView extends FileView {
     if (order > 0) orderLabel.setText(String(order));
     if (!isTitlePage && !isUnsupported) {
       const gutter = createEl("button", { cls: "notepad-section-gutter" });
-      gutter.setAttribute("aria-label", "Toggle note");
+      gutter.setAttribute("aria-label", textForLocale("Toggle page", "Развернуть или свернуть страницу"));
       gutter.appendChild(chevronSvg());
       // Click toggles the fold; a pointer drag reorders the page.
       gutter.addEventListener("click", () => {
@@ -1099,13 +1100,13 @@ export class NotepadView extends FileView {
     const controls = body.createDiv("notepad-section-controls");
     if (!isTitlePage) {
       const addBtn = createEl("button", { cls: "notepad-section-control" });
-      addBtn.setAttribute("aria-label", "Add note after");
+      addBtn.setAttribute("aria-label", textForLocale("Add page after", "Добавить страницу после"));
       setIcon(addBtn, "plus");
       addBtn.addEventListener("click", () => this.addNoteAfter(id));
       controls.appendChild(addBtn);
       if (!isUnsupported) {
         const copyBtn = createEl("button", { cls: "notepad-section-control" });
-        copyBtn.setAttribute("aria-label", "Duplicate note");
+        copyBtn.setAttribute("aria-label", textForLocale("Duplicate page", "Дублировать страницу"));
         setIcon(copyBtn, "copy");
         copyBtn.addEventListener("click", () => this.duplicateNote(id));
         controls.appendChild(copyBtn);
@@ -1155,7 +1156,7 @@ export class NotepadView extends FileView {
   /** The notice replacing a page this editor cannot open (spec 8.6.2). */
   private renderUnsupportedNotice(
     handle: SectionHandle,
-    state: NonNullable<ReturnType<UmNotepad["noteSchemaState"]>>,
+    state: NonNullable<ReturnType<UmDocument["noteSchemaState"]>>,
   ): void {
     handle.content.empty();
     const box = handle.content.createDiv("notepad-section-unsupported");
@@ -1186,7 +1187,7 @@ export class NotepadView extends FileView {
       text.setText(title);
     } else {
       label.addClass("is-empty");
-      text.setText("Untitled");
+      text.setText(textForLocale("Page", "Страница"));
     }
     // A printed-contents line: dotted leader, then a quiet meta — the page's
     // last-update time first, word count second. The invariant date anchors
@@ -1199,7 +1200,7 @@ export class NotepadView extends FileView {
     const words = this.countNoteWords(handle.id);
     const meta: string[] = [];
     const modifiedAt =
-      this.notepad?.note(handle.id)?.modifiedAt ?? this.file?.stat.mtime;
+      this.um?.note(handle.id)?.modifiedAt ?? this.file?.stat.mtime;
     if (modifiedAt != null) {
       meta.push(formatPageDate(modifiedAt, "L LT"));
     }
@@ -1239,13 +1240,13 @@ export class NotepadView extends FileView {
    *  folded row shows it as its TOC meta. Whitespace-split tokens: close
    *  enough for a quiet row label, cheap enough to run on every fold. */
   private countNoteWords(id: string): number {
-    return countPageWords(this.notepad?.noteContent(id) ?? null);
+    return countPageWords(this.um?.noteContent(id) ?? null);
   }
 
   /** Re-render the collapsed title text after inline editing. */
   private renderSectionTitleOnly(handle: SectionHandle): void {
-    if (this.notepad?.isExpanded(handle.id)) return;
-    const descriptor = this.notepad?.note(handle.id);
+    if (this.um?.isExpanded(handle.id)) return;
+    const descriptor = this.um?.note(handle.id);
     this.renderCollapsedTitle(handle, descriptor?.title ?? "");
   }
 
@@ -1253,7 +1254,7 @@ export class NotepadView extends FileView {
    *  not be created: no fold toggle, no rename — just the title text. */
   private renderStaticTitleRow(handle: SectionHandle): void {
     handle.content.empty();
-    const descriptor = this.notepad?.note(handle.id);
+    const descriptor = this.um?.note(handle.id);
     const title = descriptor?.title ?? "";
     const row = handle.content.createDiv("notepad-section-collapsed is-static");
     const label = row.createDiv("notepad-section-title");
@@ -1262,13 +1263,13 @@ export class NotepadView extends FileView {
       text.setText(title);
     } else {
       label.addClass("is-empty");
-      text.setText("Untitled");
+      text.setText(textForLocale("Page", "Страница"));
     }
   }
 
   private buildAddNoteRow(): HTMLElement {
     const row = createEl("button", { cls: "notepad-add-note" });
-    row.setText("Add note");
+    row.setText(textForLocale("Add page", "Добавить страницу"));
     row.addEventListener("click", () => this.addNote());
     return row;
   }
@@ -1371,7 +1372,7 @@ export class NotepadView extends FileView {
     const anim = body.animate(
       [{ height: `${fromH}px` }, { height: `${toH}px` }],
       {
-        duration: NotepadView.FOLD_MORPH_MS,
+        duration: UmView.FOLD_MORPH_MS,
         easing: "cubic-bezier(0.25, 0.8, 0.25, 1)",
       },
     );
@@ -1383,7 +1384,7 @@ export class NotepadView extends FileView {
         { opacity: 0, transform: "translateY(6px)" },
         { opacity: 1, transform: "none" },
       ],
-      { duration: NotepadView.FOLD_MORPH_MS, easing: "ease-out" },
+      { duration: UmView.FOLD_MORPH_MS, easing: "ease-out" },
     );
     handle.morphAnim = anim;
     const finishMorph = () => {
@@ -1418,7 +1419,7 @@ export class NotepadView extends FileView {
     // Hidden panes freeze WAAPI: never let the pin outlive the morph by
     // more than a grace period — the fold then completes without the
     // animation instead of never (same reasoning as the collapse race).
-    window.setTimeout(finishMorph, NotepadView.FOLD_MORPH_MS + 400);
+    window.setTimeout(finishMorph, UmView.FOLD_MORPH_MS + 400);
   }
 
   /** Resolve once the section's height-affecting assets are laid out:
@@ -1454,16 +1455,16 @@ export class NotepadView extends FileView {
     this.contentEl.addClass("is-jumping");
     window.setTimeout(
       () => this.contentEl.removeClass("is-jumping"),
-      NotepadView.FOLD_MORPH_MS + 70,
+      UmView.FOLD_MORPH_MS + 70,
     );
   }
 
   private toggleSection(id: string, opts?: { expand?: boolean }): void {
     // The title page is the fixed cover: never folded, never expanded by
     // the fold toggle (spec 9.1).
-    const descriptor = this.notepad?.note(id);
+    const descriptor = this.um?.note(id);
     if (!descriptor || descriptor.order === 0) return;
-    const isFolded = !this.notepad?.isExpanded(id);
+    const isFolded = !this.um?.isExpanded(id);
     if (!isFolded && opts?.expand === true) return; // already expanded
     // Mid-morph pages ignore the toggle: the collapse's dissolve phase and
     // the expand's build phase each own the section exclusively.
@@ -1476,13 +1477,13 @@ export class NotepadView extends FileView {
     id: string,
     opts?: { focus?: boolean; autofocus?: boolean; morph?: boolean },
   ): Promise<void> {
-    const notepad = this.notepad;
+    const um = this.um;
     const handle = this.sections.get(id);
-    if (!notepad || !handle) return;
+    if (!um || !handle) return;
     // Pages this editor cannot interpret (newer version, unknown family,
     // failed migration) show a notice instead of an editor (spec 8.6.2).
-    if (!notepad.isNoteOpenable(id)) return;
-    const content = notepad.noteContent(id);
+    if (!um.isNoteOpenable(id)) return;
+    const content = um.noteContent(id);
     if (content == null) return;
     // Already expanded (or expansion in flight) — nothing to build.
     // Also stand down while a collapse is dissolving this page.
@@ -1491,7 +1492,7 @@ export class NotepadView extends FileView {
       this.pendingExpansions.has(id) ||
       this.pendingCollapses.has(id)
     ) {
-      notepad.setExpanded(id, true);
+      um.setExpanded(id, true);
       this.scheduleSave();
       if (opts?.focus) handle.editor?.view.focus();
       return;
@@ -1499,7 +1500,7 @@ export class NotepadView extends FileView {
 
     this.pendingExpansions.add(id);
     try {
-      notepad.setExpanded(id, true);
+      um.setExpanded(id, true);
       this.scheduleSave();
       // Pin the row height BEFORE the class flip so the swap below doesn't
       // jump; the editor builds behind the pin, then the frame unfolds.
@@ -1537,7 +1538,7 @@ export class NotepadView extends FileView {
         handle.noteEl = null;
         noteEl.remove();
         this.clearFoldMorph(handle);
-        if (notepad.note(handle.id)?.order === 0) {
+        if (um.note(handle.id)?.order === 0) {
           // The title page never folds (spec 9.1): keep the section open
           // and show a static header row instead of the collapsed title.
           this.renderStaticTitleRow(handle);
@@ -1546,7 +1547,7 @@ export class NotepadView extends FileView {
         // The editor container never rendered — fold the section back
         // instead of showing a dead body.
         handle.root.removeClass("is-expanded");
-        notepad.setExpanded(id, false);
+        um.setExpanded(id, false);
         this.scheduleSave();
         this.renderSectionTitleOnly(handle);
         return;
@@ -1575,7 +1576,7 @@ export class NotepadView extends FileView {
         else
           window.setTimeout(() => {
             if (!editor.isDestroyed) editor.view.focus();
-          }, NotepadView.FOLD_MORPH_MS + 20);
+          }, UmView.FOLD_MORPH_MS + 20);
       }
     } finally {
       this.pendingExpansions.delete(id);
@@ -1587,7 +1588,7 @@ export class NotepadView extends FileView {
     opts?: { morph?: boolean },
   ): Promise<void> {
     const handle = this.sections.get(id);
-    if (!handle || this.notepad?.isExpanded(id) !== true) return;
+    if (!handle || this.um?.isExpanded(id) !== true) return;
     // A collapse is two phases now (dissolve, then fold) — a second toggle
     // while the page is dissolving must not tear it down twice.
     if (this.pendingCollapses.has(id) || this.pendingExpansions.has(id)) return;
@@ -1606,7 +1607,7 @@ export class NotepadView extends FileView {
         await Promise.race([
           fade.finished.catch(() => {}),
           new Promise<void>((resolve) =>
-            window.setTimeout(resolve, NotepadView.FOLD_MORPH_MS),
+            window.setTimeout(resolve, UmView.FOLD_MORPH_MS),
           ),
         ]);
       }
@@ -1615,7 +1616,7 @@ export class NotepadView extends FileView {
       // a stale collapse must not write the model or fold a page it no
       // longer owns. The user's toggle is dropped; the rebuilt section is
       // consistent with the untouched model.
-      if (this.notepad == null || this.sections.get(id) !== handle) return;
+      if (this.um == null || this.sections.get(id) !== handle) return;
       // The editor dies below and the write-path net only sees live
       // editors — run the block-id net on THIS page before its content is
       // flushed, or a defect present at collapse time would reach the disk
@@ -1633,14 +1634,14 @@ export class NotepadView extends FileView {
         }
       }
       // Flush the editor content into the in-memory notepad first.
-      this.flushSectionToNotepad(handle);
+      this.flushSectionToUm(handle);
 
       const ownedToolbar = this.toolbarEl?.props.editor === handle.editor;
       if (this.focusedEditorValue === handle.editor) {
         this.focusedEditorValue = null;
       }
 
-      this.notepad.setExpanded(id, false);
+      this.um.setExpanded(id, false);
       this.scheduleSave();
       handle.root.removeClass("is-expanded");
       for (const el of handle.bubbleEls) el.remove();
@@ -1655,7 +1656,7 @@ export class NotepadView extends FileView {
       handle.noteEl = null;
       handle.content.empty();
 
-      const descriptor = this.notepad?.note(id);
+      const descriptor = this.um?.note(id);
       this.renderCollapsedTitle(handle, descriptor?.title ?? "");
       // The flush above may have synced a title edited in the page's first
       // line — the nav list must show it right away, not after the next
@@ -1671,17 +1672,17 @@ export class NotepadView extends FileView {
    *  idempotent flushes don't mark the notepad dirty). Notes that were
    *  removed from the manifest are skipped — their editor flush must not
    *  resurrect them. */
-  private flushSectionToNotepad(handle: SectionHandle): void {
-    if (!this.notepad || !handle.editor || handle.editor.isDestroyed) return;
-    if (!this.notepad.note(handle.id)) return;
+  private flushSectionToUm(handle: SectionHandle): void {
+    if (!this.um || !handle.editor || handle.editor.isDestroyed) return;
+    if (!this.um.note(handle.id)) return;
     // The editors' draft slots (the trailing empty value of every List
     // property row) are editor-side UI — they never reach the storage.
     const json = sanitizePropertyValues(handle.editor.getJSON());
-    const current = this.notepad.noteContent(handle.id);
+    const current = this.um.noteContent(handle.id);
     if (current != null && JSON.stringify(current) === JSON.stringify(json)) {
       return;
     }
-    this.notepad.setNoteContent(handle.id, json);
+    this.um.setNoteContent(handle.id, json);
   }
 
   /** Doc-wide block-id net over every open page editor, right before the
@@ -1692,7 +1693,7 @@ export class NotepadView extends FileView {
    *  scan would be wasted work. The fix-up transaction is history-excluded;
    *  the flush that follows persists the repaired doc. */
   private fixBlockIdConflicts(trigger: string): void {
-    if (!this.notepad) return;
+    if (!this.um) return;
     const liveEditors = new Set<string>();
     for (const [id, handle] of this.sections) {
       if (!handle.editor || handle.editor.isDestroyed) continue;
@@ -1713,14 +1714,14 @@ export class NotepadView extends FileView {
     // duplicate/missing ids on such a page would write them back as-is
     // (review PR #19 CR-33). Repair the stored JSON of openable pages; a
     // defect-free page is returned by reference and untouched.
-    for (const note of this.notepad.notes()) {
+    for (const note of this.um.notes()) {
       if (liveEditors.has(note.id)) continue;
-      if (!this.notepad.isNoteOpenable(note.id)) continue;
-      const content = this.notepad.noteContent(note.id);
+      if (!this.um.isNoteOpenable(note.id)) continue;
+      const content = this.um.noteContent(note.id);
       if (content == null) continue;
       const repair = repairStoredBlockIds(content);
       if (!repair.fixed) continue;
-      this.notepad.setNoteContent(note.id, repair.doc);
+      this.um.setNoteContent(note.id, repair.doc);
       const detail =
         `replaced [${repair.replaced.join(", ")}]` +
         (repair.filled > 0 ? `, filled ${repair.filled}` : "");
@@ -1757,8 +1758,8 @@ export class NotepadView extends FileView {
     content: JSONContent,
     opts?: { autofocus?: boolean },
   ): Promise<Editor | null> {
-    const notepad = this.notepad;
-    if (!notepad) return null;
+    const um = this.um;
+    if (!um) return null;
 
     // The gfc custom element renders its container asynchronously —
     // retry like NoteView does for the main editor host.
@@ -1782,7 +1783,7 @@ export class NotepadView extends FileView {
     const isMobile = Platform.isMobile;
     // The schema family picks the editor profile (spec 8.6): title pages
     // get the title/summary header, regular pages a title-less top node.
-    const schemaState = notepad.noteSchemaState(handle.id);
+    const schemaState = um.noteSchemaState(handle.id);
     if (schemaState.kind !== "openable") return null;
     const profile = schemaState.family === UM_SCHEMA_TITLE ? "title" : "plain";
 
@@ -1811,11 +1812,11 @@ export class NotepadView extends FileView {
         if (Platform.isPhone) this.schedulePhoneTableSync(handle);
       },
       extensions: getExtensions(
-        this.buildExtensionHooks(notepad, editorRef, ctx),
+        this.buildExtensionHooks(um, editorRef, ctx),
         {
           isMobileView: isMobile,
           profile,
-          dependentSubtasks: NotepadView.readDependentSubtasks?.() === true,
+          dependentSubtasks: UmView.readDependentSubtasks?.() === true,
         },
       ),
       // Search jumps mount pages in the background and must not steal
@@ -1827,7 +1828,7 @@ export class NotepadView extends FileView {
       console.error("Notepad editor init failed for note", handle.id);
       return null;
     }
-    if (this.file) applySpellcheck(editor, readSpellcheckOverride(this.app, this.file.path) ?? (NotepadView.readSpellcheck?.() ?? true));
+    if (this.file) applySpellcheck(editor, readSpellcheckOverride(this.app, this.file.path) ?? (UmView.readSpellcheck?.() ?? true));
     editorRef.current = editor;
     // NoteElement's cleanup destroys props.editor when the host element is
     // removed (collapse, page removal, view close) — without this the
@@ -1896,7 +1897,7 @@ export class NotepadView extends FileView {
       window.requestAnimationFrame(() => this.syncPhoneTableWrappers(handle));
       window.setTimeout(() => this.syncPhoneTableWrappers(handle), 1200);
     }
-    NotepadView.onEditorCreated?.(editor);
+    UmView.onEditorCreated?.(editor);
     return editor;
   }
 
@@ -1971,7 +1972,7 @@ export class NotepadView extends FileView {
   }
 
   private buildExtensionHooks(
-    notepad: UmNotepad,
+    um: UmDocument,
     editorRef: { current: Editor | null },
     ctx: ImageToolContext,
   ): ExtensionHooks {
@@ -1982,7 +1983,7 @@ export class NotepadView extends FileView {
     ctx.collectDocImages = () =>
       collectGalleryItems(editorRef.current?.state.doc ?? null, (data) => {
         if (data.id == null) return null;
-        if (notepad.isAssetId(data.id)) return notepad.assetUrl(data.id);
+        if (um.isAssetId(data.id)) return um.assetUrl(data.id);
         return app.vault.getAbstractFileByPath(data.id) != null
           ? app.vault.adapter.getResourcePath(data.id)
           : null;
@@ -1993,7 +1994,7 @@ export class NotepadView extends FileView {
         onAdd: (node, deco) => {
           if (node.type.name !== "image") return;
           const key = (deco.spec as { id: string }).id;
-          handleAddImgContainer({ ...node.attrs, key }, editorRef, notepad);
+          handleAddImgContainer({ ...node.attrs, key }, editorRef, um);
         },
         onRemove: () => {
           // Packed assets are garbage-collected at save time. Attachment
@@ -2003,7 +2004,7 @@ export class NotepadView extends FileView {
       },
       image: {
         onSetViewProps: (props, update) =>
-          imageOnSetViewPropsContainer(props, update, ctx, notepad),
+          imageOnSetViewPropsContainer(props, update, ctx, um),
       },
       attachment: {
         onFileSelected: (file, update, cancel) => {
@@ -2124,8 +2125,8 @@ export class NotepadView extends FileView {
       expandAll.disabled = true;
       collapseAll.disabled = true;
       try {
-        for (const page of this.notepad?.notes() ?? []) {
-          if (page.order === 0 || !this.notepad?.isNoteOpenable(page.id)) continue;
+        for (const page of this.um?.notes() ?? []) {
+          if (page.order === 0 || !this.um?.isNoteOpenable(page.id)) continue;
           if (open) await this.expandSection(page.id, { focus: false, autofocus: false, morph: false });
           else await this.collapseSection(page.id, { morph: false });
         }
@@ -2225,7 +2226,7 @@ export class NotepadView extends FileView {
    *  drives push-vs-overlay, the boot default-open decision and the
    *  click-on-content dismissal. Mobile never fits. The check counts only
    *  the LEFT scroller padding (the visual gap to the drawer): the right
-   *  padding is empty while pushed (styles/notepad.css drops it) and must
+   *  padding is empty while pushed (styles/um.css drops it) and must
    *  not steal the fit. The vertical scrollbar is measured and subtracted —
    *  it eats the pushed scroller's content box, and a fit that ignores it
    *  shrinks the column. The column itself never shrinks for the drawer's
@@ -2241,7 +2242,7 @@ export class NotepadView extends FileView {
     const pad = getComputedStyle(scroller);
     const padLeft = parseFloat(pad.paddingLeft) || 0;
     // The container itself must not hold side padding either — it is zeroed
-    // in styles/notepad.css, but the check reads the live value so a future
+    // in styles/um.css, but the check reads the live value so a future
     // theme change cannot silently skew the fit.
     const container = getComputedStyle(this.contentEl);
     const containerPadX =
@@ -2296,9 +2297,9 @@ export class NotepadView extends FileView {
   }
 
   private rebuildNavList(): void {
-    if (!this.navListEl || !this.notepad) return;
+    if (!this.navListEl || !this.um) return;
     this.navListEl.empty();
-    for (const descriptor of this.notepad.notes()) {
+    for (const descriptor of this.um.notes()) {
       const item = this.navListEl.createDiv("notepad-nav-item");
       item.setAttribute("data-id", descriptor.id);
       const numb = item.createDiv("notepad-nav-numb");
@@ -2308,9 +2309,9 @@ export class NotepadView extends FileView {
       if (title) header.setText(title);
       else {
         header.addClass("is-empty");
-        header.setText("Untitled");
+        header.setText(textForLocale("Page", "Страница"));
       }
-      if (!this.notepad.isNoteOpenable(descriptor.id)) {
+      if (!this.um.isNoteOpenable(descriptor.id)) {
         item.addClass("is-unsupported");
       }
       if (this.isNavActive(descriptor.id)) item.addClass("is-active");
@@ -2330,7 +2331,7 @@ export class NotepadView extends FileView {
    *  nodes (hover state), the compare is microseconds. */
   private navTitleSignature(): string {
     return JSON.stringify(
-      this.notepad?.notes().map((n) => [n.id, (n.title ?? "").trim()]),
+      this.um?.notes().map((n) => [n.id, (n.title ?? "").trim()]),
     );
   }
 
@@ -2372,7 +2373,7 @@ export class NotepadView extends FileView {
   private jumpToPage(id: string): void {
     this.cancelScrollRestore();
     const handle = this.sections.get(id);
-    if (!handle || !this.notepad) return;
+    if (!handle || !this.um) return;
     if (handle.editor == null) {
       // No mount autofocus: the smooth scroll below must own the movement —
       // an editor scrolling itself into view would snap the jump. No morph
@@ -2501,7 +2502,7 @@ export class NotepadView extends FileView {
 
     const dropIndex = this.computeDropIndex(event.clientY, drag.id);
     if (dropIndex == null) return;
-    if (this.notepad?.moveNote(drag.id, dropIndex)) {
+    if (this.um?.moveNote(drag.id, dropIndex)) {
       this.render();
       void this.flushSave("drag-reorder");
     }
@@ -2678,7 +2679,7 @@ export class NotepadView extends FileView {
 
   /** The title page's note id (order 0) — excluded from drag geometry. */
   private titleSectionId(): string | null {
-    return this.notepad?.notes().find((d) => d.order === 0)?.id ?? null;
+    return this.um?.notes().find((d) => d.order === 0)?.id ?? null;
   }
 
   private computeDropIndex(clientY: number, dragId: string): number | null {
@@ -2736,7 +2737,7 @@ export class NotepadView extends FileView {
 
   // ── Notepad-wide search ──
 
-  openNotepadSearch(): void {
+  openUmSearch(): void {
     this.buildSearchPanel();
     const input = this.searchInputEl;
     if (!input) return;
@@ -2752,7 +2753,7 @@ export class NotepadView extends FileView {
     editor?.view.focus();
   }
 
-  private closeNotepadSearch(): void {
+  private closeUmSearch(): void {
     this.searchPanelEl?.remove();
     this.searchPanelEl = null;
     this.searchInputEl = null;
@@ -2770,7 +2771,7 @@ export class NotepadView extends FileView {
       cls: "notepad-search-input",
       attr: {
         type: "text",
-        placeholder: "Search notepad",
+        placeholder: textForLocale("Search in document", "Поиск в документе"),
         spellcheck: "false",
       },
     });
@@ -2783,7 +2784,7 @@ export class NotepadView extends FileView {
       } else if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
-        this.closeNotepadSearch();
+        this.closeUmSearch();
         this.focusSearchEditor();
       }
     });
@@ -2803,27 +2804,27 @@ export class NotepadView extends FileView {
     const close = panel.createEl("button", { cls: "notepad-search-btn" });
     setIcon(close, "x");
     close.setAttribute("aria-label", "Close search");
-    close.addEventListener("click", () => this.closeNotepadSearch());
+    close.addEventListener("click", () => this.closeUmSearch());
   }
 
   private recomputeSearch(): void {
-    const notepad = this.notepad;
+    const um = this.um;
     const query = this.searchInputEl?.value ?? "";
-    if (!notepad) return;
+    if (!um) return;
     // Unsaved editor changes must be visible to the search.
     for (const handle of this.sections.values()) {
-      this.flushSectionToNotepad(handle);
+      this.flushSectionToUm(handle);
     }
-    this.searchMatches = searchNotepad(
-      notepad
+    this.searchMatches = searchUm(
+      um
         .notes()
         // Pages this editor cannot interpret keep their content verbatim —
         // searching raw unknown-schema JSON would only produce junk jumps.
-        .filter((descriptor) => notepad.isNoteOpenable(descriptor.id))
+        .filter((descriptor) => um.isNoteOpenable(descriptor.id))
         .map((descriptor) => ({
           id: descriptor.id,
           title: descriptor.title ?? "",
-          doc: notepad.noteContent(descriptor.id) ?? {
+          doc: um.noteContent(descriptor.id) ?? {
             type: "noteDoc" as const,
           },
         })),
@@ -2889,7 +2890,7 @@ export class NotepadView extends FileView {
   /** Browser-search behavior: scroll to the match and mark it with the
    *  active highlight. NO selection and NO focus change — the search input
    *  keeps the focus so the user can keep typing / navigating. */
-  private revealSearchMatch(match: NotepadSearchMatch): void {
+  private revealSearchMatch(match: UmSearchMatch): void {
     const handle = this.sections.get(match.noteId);
     const editor = handle?.editor;
     if (!editor || editor.isDestroyed) return;
@@ -2927,14 +2928,14 @@ export class NotepadView extends FileView {
 
   private allThreads(): CommentThread[] {
     if (this.threadsCache == null) {
-      this.threadsCache = this.notepad?.readThreads() ?? [];
+      this.threadsCache = this.um?.readThreads() ?? [];
     }
     return this.threadsCache;
   }
 
   /** Replace the store, persist the container and re-render panel + anchors. */
   private mutateThreads(threads: CommentThread[]): void {
-    this.notepad?.writeThreads(threads);
+    this.um?.writeThreads(threads);
     this.threadsCache = threads;
     this.scheduleSave();
     this.refreshCommentsUI();
@@ -2957,17 +2958,17 @@ export class NotepadView extends FileView {
    *  stale otherwise, e.g. deleting anchored text with the panel open left
    *  the card claiming its anchor still exists. */
   private refreshCommentsModels(): void {
-    const notepad = this.notepad;
-    if (!this.commentsPanelEl || !notepad) return;
+    const um = this.um;
+    if (!this.commentsPanelEl || !um) return;
     const noteTitles = new Map<string, string>();
-    for (const descriptor of notepad.notes()) {
+    for (const descriptor of um.notes()) {
       noteTitles.set(descriptor.id, descriptor.title ?? "");
     }
     const models: ThreadViewModel[] = buildThreadViewModels(
       this.allThreads(),
       noteTitles,
       (thread) => {
-        const doc = notepad.noteContent(thread.noteId);
+        const doc = um.noteContent(thread.noteId);
         return doc ? jsonHasCommentMark(doc, thread.id) : false;
       },
     );
@@ -2980,9 +2981,9 @@ export class NotepadView extends FileView {
   /** Comment-action refresh: fresh models + a decorations refresh meta on
    *  every expanded editor (counts/resolved state ride the anchor marks). */
   private refreshCommentsUI(): void {
-    if (this.commentsPanelEl && this.notepad) {
+    if (this.commentsPanelEl && this.um) {
       for (const handle of this.sections.values()) {
-        this.flushSectionToNotepad(handle);
+        this.flushSectionToUm(handle);
       }
     }
     this.refreshCommentsModels();
@@ -3055,14 +3056,14 @@ export class NotepadView extends FileView {
    *  its sections, so wait briefly for the editor handle. Public for the
    *  plugin's quick "New um" flow (main.ts). */
   public async focusStartPage(timeoutMs = 1500): Promise<void> {
-    const notepad = this.notepad;
-    if (!notepad) return;
-    const start = notepad.notes().find((n) => n.order === 0);
+    const um = this.um;
+    if (!um) return;
+    const start = um.notes().find((n) => n.order === 0);
     if (!start) return;
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
       // The view may close (or reload its notepad) while waiting — stop then.
-      if (this.notepad !== notepad) return;
+      if (this.um !== um) return;
       const editor = this.sections.get(start.id)?.editor;
       if (editor && !editor.isDestroyed) {
         editor.view.focus();
@@ -3089,7 +3090,7 @@ export class NotepadView extends FileView {
     const handle = [...this.sections.values()].find(
       (h) => h.editor === editor,
     );
-    if (!handle || !this.notepad?.isNoteOpenable(handle.id)) return;
+    if (!handle || !this.um?.isNoteOpenable(handle.id)) return;
     // Anchors never overlap: setMark would replace an existing anchor (and
     // canceling the new composer would leave the old thread unlinked). When
     // the selection touches one, surface its thread instead.
@@ -3212,18 +3213,18 @@ export class NotepadView extends FileView {
    *  rewriting the stored JSON. Non-openable pages keep their content
    *  verbatim — a mark there becomes an orphan. */
   private removeAnchorFromPage(noteId: string, threadId: string): void {
-    const notepad = this.notepad;
-    if (!notepad) return;
+    const um = this.um;
+    if (!um) return;
     const editor = this.sections.get(noteId)?.editor;
     if (editor && !editor.isDestroyed) {
       editor.commands.unsetComment(threadId);
       return;
     }
-    if (!notepad.isNoteOpenable(noteId)) return;
-    const doc = notepad.noteContent(noteId);
+    if (!um.isNoteOpenable(noteId)) return;
+    const doc = um.noteContent(noteId);
     if (!doc) return;
     if (stripCommentMarkFromJson(doc, threadId)) {
-      notepad.setNoteContent(noteId, doc);
+      um.setNoteContent(noteId, doc);
     }
   }
 
@@ -3232,10 +3233,10 @@ export class NotepadView extends FileView {
    *  mark with the same id, and deletion must not leave a dead highlight
    *  there. */
   private removeThreadAnchorEverywhere(threadId: string): void {
-    const notepad = this.notepad;
-    if (!notepad) return;
-    for (const descriptor of notepad.notes()) {
-      if (!notepad.isNoteOpenable(descriptor.id)) continue;
+    const um = this.um;
+    if (!um) return;
+    for (const descriptor of um.notes()) {
+      if (!um.isNoteOpenable(descriptor.id)) continue;
       this.removeAnchorFromPage(descriptor.id, threadId);
     }
   }
@@ -3422,18 +3423,18 @@ export class NotepadView extends FileView {
   // ── Phone: page sheet (⋯ menu, design S3), move mode (S6) ──
 
   private openPageMenu(id: string, anchor: HTMLElement): void {
-    const notepad = this.notepad;
-    const descriptor = notepad?.note(id);
-    if (!notepad || !descriptor) return;
+    const um = this.um;
+    const descriptor = um?.note(id);
+    if (!um || !descriptor) return;
     const menu = new Menu().setUseNativeMenu(false);
     menu.addItem((item) => item
-      .setTitle("Export page as website")
+      .setTitle(textForLocale("Export page as website", "Экспортировать страницу как сайт"))
       .setIcon("globe")
-      .onClick(() => NotepadView.onPageExportRequested?.(this, id)));
-    if (descriptor.order !== 0 && notepad.isNoteOpenable(id)) {
+      .onClick(() => UmView.onPageExportRequested?.(this, id)));
+    if (descriptor.order !== 0 && um.isNoteOpenable(id)) {
       menu.addSeparator();
       menu.addItem((item) => item
-        .setTitle("Delete page")
+        .setTitle(textForLocale("Delete page", "Удалить страницу"))
         .setIcon("trash-2")
         .setWarning(true)
         .onClick(() => this.deleteNote(id)));
@@ -3449,9 +3450,9 @@ export class NotepadView extends FileView {
    *  on the sheet; the ⋯ entry needs no such guard. */
   private openPageSheet(id: string, opts?: { swallowReleaseClick?: boolean }): void {
     if (!Platform.isPhone) return;
-    const notepad = this.notepad;
-    const descriptor = notepad?.note(id);
-    if (!notepad || !descriptor) return;
+    const um = this.um;
+    const descriptor = um?.note(id);
+    if (!um || !descriptor) return;
     // A sheet over an open keyboard fights it for the bottom of the screen.
     (document.activeElement as HTMLElement | null)?.blur?.();
     this.closeSheet();
@@ -3473,7 +3474,7 @@ export class NotepadView extends FileView {
     if (title) titleEl.setText(title);
     else {
       titleEl.addClass("is-empty");
-      titleEl.setText("Untitled");
+      titleEl.setText(textForLocale("Page", "Страница"));
     }
     const words = this.countNoteWords(id);
     const meta: string[] = [];
@@ -3503,28 +3504,28 @@ export class NotepadView extends FileView {
     };
     const addDivider = () => sheet.createDiv("notepad-sheet-divider");
 
-    addRow("list", "All pages", () => this.setNavOpen(true, { animate: true }));
-    addRow("search", "Find in document", () => this.openNotepadSearch());
-    addRow("message-square", "Comments", () => this.openCommentsPanel());
+    addRow("list", textForLocale("All pages", "Все страницы"), () => this.setNavOpen(true, { animate: true }));
+    addRow("search", textForLocale("Search in document", "Поиск в документе"), () => this.openUmSearch());
+    addRow("message-square", textForLocale("Comments", "Комментарии"), () => this.openCommentsPanel());
     addDivider();
-    addRow("globe", "Export page as website", () =>
-      NotepadView.onPageExportRequested?.(this, id),
+    addRow("globe", textForLocale("Export page as website", "Экспортировать страницу как сайт"), () =>
+      UmView.onPageExportRequested?.(this, id),
     );
-    addRow("plus", "Add page below", () => this.addNoteAfter(id));
-    if (notepad.isNoteOpenable(id) && descriptor.order !== 0) {
-      addRow("copy", "Duplicate", () => this.duplicateNote(id));
-      addRow("arrow-up-down", "Move…", () => this.enterMoveMode(id));
+    addRow("plus", textForLocale("Add page below", "Добавить страницу ниже"), () => this.addNoteAfter(id));
+    if (um.isNoteOpenable(id) && descriptor.order !== 0) {
+      addRow("copy", textForLocale("Duplicate page", "Дублировать страницу"), () => this.duplicateNote(id));
+      addRow("arrow-up-down", textForLocale("Move page…", "Переместить страницу…"), () => this.enterMoveMode(id));
     }
     if (descriptor.order !== 0) {
       addRow(
-        notepad.isExpanded(id) ? "chevron-down" : "chevron-up",
-        notepad.isExpanded(id) ? "Collapse page" : "Expand page",
+        um.isExpanded(id) ? "chevron-down" : "chevron-up",
+        um.isExpanded(id) ? "Collapse page" : "Expand page",
         () => this.toggleSection(id),
       );
     }
-    if (notepad.isNoteOpenable(id) && descriptor.order !== 0) {
+    if (um.isNoteOpenable(id) && descriptor.order !== 0) {
       addDivider();
-      addRow("trash-2", "Delete", () => this.deleteNote(id), "is-danger");
+      addRow("trash-2", textForLocale("Delete page", "Удалить страницу"), () => this.deleteNote(id), "is-danger");
     }
 
     window.addEventListener(
@@ -3656,7 +3657,7 @@ export class NotepadView extends FileView {
     this.sheetDrag = null;
     if (!drag.active) return;
     const dismiss =
-      event.type === "pointerup" && drag.dy > NotepadView.SHEET_DISMISS_PX;
+      event.type === "pointerup" && drag.dy > UmView.SHEET_DISMISS_PX;
     if (dismiss) {
       // Slide the sheet out the way the finger pushed it, then close. The
       // hard timeout covers frozen WAAPI (hidden pane) — same as the fold
@@ -3771,7 +3772,7 @@ export class NotepadView extends FileView {
     if (!drag.active) return;
     const dismiss =
       event.type === "pointerup" &&
-      drag.dy > NotepadView.COMMENTS_DISMISS_PX;
+      drag.dy > UmView.COMMENTS_DISMISS_PX;
     drag.panel.removeClass("is-dragging");
     if (dismiss) {
       const anim = drag.panel.animate(
@@ -3808,9 +3809,9 @@ export class NotepadView extends FileView {
    *  mode; the next tap on another row lands the page after it. Tapping the
    *  lifted row, the chip, or Esc cancels. */
   private enterMoveMode(id: string): void {
-    const descriptor = this.notepad?.note(id);
+    const descriptor = this.um?.note(id);
     if (!descriptor || descriptor.order === 0) return;
-    if (!this.notepad?.isNoteOpenable(id)) return;
+    if (!this.um?.isNoteOpenable(id)) return;
     this.exitMoveMode();
     this.moveModeId = id;
     this.sections.get(id)?.root.addClass("is-dragging");
@@ -3867,12 +3868,12 @@ export class NotepadView extends FileView {
     this.exitMoveMode();
     if (tappedId === movingId) return; // tap on the lifted row — cancel
     const toIndex = moveTargetIndex(
-      this.notepad?.notes() ?? [],
+      this.um?.notes() ?? [],
       movingId,
       tappedId,
     );
     if (toIndex == null) return;
-    if (this.notepad?.moveNote(movingId, toIndex)) {
+    if (this.um?.moveNote(movingId, toIndex)) {
       this.render();
       void this.flushSave("move-page");
     }
@@ -3940,34 +3941,34 @@ export class NotepadView extends FileView {
   // ── Notes ──
 
   addNote(): void {
-    const notepad = this.notepad;
-    if (!notepad) return;
-    const notes = notepad.notes();
+    const um = this.um;
+    if (!um) return;
+    const notes = um.notes();
     const lastId = notes[notes.length - 1]?.id;
-    const added = notepad.addNote(lastId, "");
+    const added = um.addNote(lastId, "");
     // Open the new page for editing right away and remember it expanded.
-    notepad.setExpanded(added.id, true);
+    um.setExpanded(added.id, true);
     this.insertAddedNote(added.id);
     void this.flushSave("add-note");
   }
 
   /** Insert a new note right after the given section (per-section + control). */
   private addNoteAfter(id: string): void {
-    const notepad = this.notepad;
-    if (!notepad || !notepad.note(id)) return;
-    const added = notepad.addNote(id, "");
-    notepad.setExpanded(added.id, true);
+    const um = this.um;
+    if (!um || !um.note(id)) return;
+    const added = um.addNote(id, "");
+    um.setExpanded(added.id, true);
     this.insertAddedNote(added.id);
     void this.flushSave("add-note");
   }
 
   private insertAddedNote(id: string): void {
-    const notepad = this.notepad;
+    const um = this.um;
     const sections = this.sectionsEl;
-    const descriptor = notepad?.note(id);
-    if (!notepad || !sections || !descriptor) return;
+    const descriptor = um?.note(id);
+    if (!um || !sections || !descriptor) return;
     this.cancelScrollRestore();
-    const notes = notepad.notes();
+    const notes = um.notes();
     const next = notes[notes.findIndex((note) => note.id === id) + 1];
     const before = (next && this.sections.get(next.id)?.root) || sections.querySelector(":scope > .notepad-add-note");
     sections.insertBefore(this.buildSection(id, descriptor.title ?? "", descriptor.order), before ?? null);
@@ -3985,19 +3986,19 @@ export class NotepadView extends FileView {
    *  The title page cannot be duplicated (spec 9.1); neither can a page
    *  this editor cannot interpret — its content is preserved as-is. */
   private duplicateNote(id: string): void {
-    const notepad = this.notepad;
-    const descriptor = notepad?.note(id);
-    if (!notepad || !descriptor) return;
-    if (descriptor.order === 0 || !notepad.isNoteOpenable(id)) return;
-    const copy = notepad.duplicateNote(id);
+    const um = this.um;
+    const descriptor = um?.note(id);
+    if (!um || !descriptor) return;
+    if (descriptor.order === 0 || !um.isNoteOpenable(id)) return;
+    const copy = um.duplicateNote(id);
     if (!copy) return;
     // The copy is a new note: spec um-cli §4.5 — a transfer between notes
     // gets fresh ids in the target. duplicateNote copies the content JSON
     // verbatim (ids included); the per-editor id net cannot see
     // cross-page duplicates, so the copy is re-tagged here.
-    const copyContent = notepad.noteContent(copy.id);
+    const copyContent = um.noteContent(copy.id);
     if (copyContent != null) {
-      notepad.setNoteContent(copy.id, reassignBlockIds(copyContent));
+      um.setNoteContent(copy.id, reassignBlockIds(copyContent));
     }
     this.render();
     void this.flushSave("duplicate-note");
@@ -4008,19 +4009,19 @@ export class NotepadView extends FileView {
    *  delete and undo writes in order). The title page cannot be deleted
    *  (spec 9.1); neither can a page this editor cannot interpret. */
   private deleteNote(id: string): void {
-    const notepad = this.notepad;
-    const descriptor = notepad?.note(id);
-    if (!notepad || !descriptor) return;
-    if (descriptor.order === 0 || !notepad.isNoteOpenable(id)) return;
+    const um = this.um;
+    const descriptor = um?.note(id);
+    if (!um || !descriptor) return;
+    if (descriptor.order === 0 || !um.isNoteOpenable(id)) return;
 
     new ConfirmModal(this.app, {
-      title: "Delete note",
-      message: "The page will be deleted. Continue?",
-      confirmText: "Delete",
-      cancelText: "Cancel",
+      title: textForLocale("Delete page", "Удалить страницу"),
+      message: textForLocale("The page will be deleted. Continue?", "Страница будет удалена. Продолжить?"),
+      confirmText: textForLocale("Delete", "Удалить"),
+      cancelText: textForLocale("Cancel", "Отмена"),
       onConfirm: () => {
-        if (this.notepad == null || this.notepad.note(id) == null) return;
-        const removed = this.notepad.removeNote(id);
+        if (this.um == null || this.um.note(id) == null) return;
+        const removed = this.um.removeNote(id);
         if (removed == null) return;
         this.pendingExpansions.delete(id);
         this.render();
@@ -4028,13 +4029,13 @@ export class NotepadView extends FileView {
 
         const name = removed.descriptor.title?.trim();
         const notice = new Notice(
-          name ? `Note "${name}" deleted` : "Note deleted",
+          name ? `Page "${name}" deleted` : textForLocale("Page deleted", "Страница удалена"),
           7000,
         );
-        this.addNoticeAction(notice, "Undo", () => {
-          if (this.notepad == null) return;
+        this.addNoticeAction(notice, textForLocale("Undo", "Отменить"), () => {
+          if (this.um == null) return;
           // The restored descriptor carries its persisted expanded flag.
-          this.notepad.restoreNote(removed);
+          this.um.restoreNote(removed);
           this.render();
           void this.flushSave("undo-delete");
         });
@@ -4105,9 +4106,9 @@ export class NotepadView extends FileView {
     force = false,
     bypassExternalCheck = false,
   ): Promise<void> {
-    const notepad = this.notepad;
+    const um = this.um;
     const file = this.file;
-    if (!notepad || !file) return;
+    if (!um || !file) return;
     if (this.saveTimer != null) {
       window.clearTimeout(this.saveTimer);
       this.saveTimer = null;
@@ -4115,13 +4116,13 @@ export class NotepadView extends FileView {
 
     this.fixBlockIdConflicts(trigger);
     for (const handle of this.sections.values()) {
-      this.flushSectionToNotepad(handle);
+      this.flushSectionToUm(handle);
     }
     // The flush above synced titles edited in expanded pages — the nav
     // must follow on save, without waiting for a collapse. The signature
     // compare skips the rebuild when nothing actually changed.
     this.syncNavTitles();
-    if (!force && notepad.dirtyNotes.size === 0 && !notepad.structureChanged) {
+    if (!force && um.dirtyNotes.size === 0 && !um.structureChanged) {
       this.dirty = false;
       // Clean document: a lease must not outlive the dirty state (the
       // sync-finished-after-save race is closed here too). Awaited so a
@@ -4161,7 +4162,7 @@ export class NotepadView extends FileView {
         lockGate = await this.settleGateForTeardown(file, lockGate);
       }
       if (teardownFlush && lockGate.action !== "proceed") {
-        await this.rescueUnsavedToTemp(file, notepad.serialize());
+        await this.rescueUnsavedToTemp(file, um.serialize());
         await logDiagEvent(
           this.app.vault,
           `um-unsaved rescued to temp path=${file.path} trigger=${trigger}`,
@@ -4194,7 +4195,7 @@ export class NotepadView extends FileView {
     // unobserved external change into the conflict dialog instead.
     const decision = resolveExternalWrite({
       diskFingerprint: await umFingerprint(this.app.vault, file),
-      savedFingerprint: notepad.savedFingerprint,
+      savedFingerprint: um.savedFingerprint,
       conflictModalOpen: this.conflictModalOpen,
       bypassExternalCheck,
     });
@@ -4214,21 +4215,21 @@ export class NotepadView extends FileView {
     // synchronously, so the snapshot covers exactly this dirty state, while
     // an edit landing during the disk wait (e.g. flushed by a collapse)
     // keeps its flag and is written by the next save.
-    const dirtySnapshot = new Set(notepad.dirtyNotes);
-    const structureSnapshot = notepad.structureChanged;
-    notepad.dirtyNotes.clear();
-    notepad.structureChanged = false;
+    const dirtySnapshot = new Set(um.dirtyNotes);
+    const structureSnapshot = um.structureChanged;
+    um.dirtyNotes.clear();
+    um.structureChanged = false;
     this.dirty = false;
 
     try {
-      await writeUmFile(file, this.app.vault, notepad, trigger);
+      await writeUmFile(file, this.app.vault, um, trigger);
     } catch (err) {
       // Nothing reached the disk — restore the flags so the next flush
       // retries the same content.
-      for (const id of dirtySnapshot) notepad.dirtyNotes.add(id);
-      notepad.structureChanged = structureSnapshot || notepad.structureChanged;
+      for (const id of dirtySnapshot) um.dirtyNotes.add(id);
+      um.structureChanged = structureSnapshot || um.structureChanged;
       this.dirty = true;
-      new Notice(`Failed to save notepad: ${String(err)}`);
+      new Notice(`Failed to save notebook: ${String(err)}`);
       return;
     }
     // The flush succeeded: release the lease only when the document came
@@ -4237,7 +4238,7 @@ export class NotepadView extends FileView {
     // would leave those newer edits unprotected until the next keystroke
     // (PR #26 review).
     const stillDirty =
-      notepad.dirtyNotes.size > 0 || notepad.structureChanged || this.dirty;
+      um.dirtyNotes.size > 0 || um.structureChanged || this.dirty;
     if (!stillDirty) await this.lease.release();
     // The flushed pages may have changed anchor presence (text deleted or
     // undone) or the page set (deletion) — the open panel must follow.
@@ -4306,18 +4307,18 @@ export class NotepadView extends FileView {
     // dialog over the already-open one (PR #22 review).
     if (this.conflictModalOpen) return;
     const capturedFile = this.file;
-    const capturedNotepad = this.notepad;
-    if (!capturedFile || !capturedNotepad) return;
+    const capturedUm = this.um;
+    if (!capturedFile || !capturedUm) return;
     this.conflictModalOpen = true;
     new FileChangedModal(this.app, {
       onKeepLocal: () => {
-        if (this.file !== capturedFile || this.notepad !== capturedNotepad) {
+        if (this.file !== capturedFile || this.um !== capturedUm) {
           return;
         }
         void this.flushSave("conflict-keep-local", true, true);
       },
       onTakeDisk: () => {
-        if (this.file !== capturedFile || this.notepad !== capturedNotepad) {
+        if (this.file !== capturedFile || this.um !== capturedUm) {
           return;
         }
         // Reload behind the save chain: an in-flight autosave must not
@@ -4336,14 +4337,14 @@ export class NotepadView extends FileView {
    *  - no unsaved local edits → silently reload from disk;
    *  - unsaved local edits (conflict) → ask the user which version wins. */
   private async processExternalChange(): Promise<void> {
-    const notepad = this.notepad;
+    const um = this.um;
     const file = this.file;
-    if (!notepad || !file || this.conflictModalOpen) return;
+    if (!um || !file || this.conflictModalOpen) return;
 
     const fingerprint = await umFingerprint(this.app.vault, file);
-    if (fingerprint === notepad.savedFingerprint) return; // our own save
+    if (fingerprint === um.savedFingerprint) return; // our own save
 
-    if (notepad.dirtyNotes.size > 0 || notepad.structureChanged || this.dirty) {
+    if (um.dirtyNotes.size > 0 || um.structureChanged || this.dirty) {
       this.openConflictModal();
       return;
     }
@@ -4361,10 +4362,10 @@ export class NotepadView extends FileView {
       // The rebuild below resets everything the sections own — keep the
       // user's view of the notepad (issues/um-external-change-watch): the
       // open pages and the scroll position survive the silent reload.
-      const ui = this.captureNotepadUiState();
+      const ui = this.captureUmUiState();
       this.destroyAllSections();
-      this.notepad?.destroy();
-      this.notepad = fresh;
+      this.um?.destroy();
+      this.um = fresh;
       // The pending composer's anchor lived in the replaced document (its
       // page id may not even exist on disk anymore) — the old notepad is
       // dropped wholesale, so the composer goes with it.
@@ -4372,7 +4373,7 @@ export class NotepadView extends FileView {
       this.threadsCache = null;
       this.dirty = false;
       this.render();
-      await this.restoreNotepadUiState(ui);
+      await this.restoreUmUiState(ui);
       // The panel (if open) must drop the pre-reload cards — the fresh
       // notepad's threads replace them.
       this.refreshCommentsUI();
@@ -4387,7 +4388,7 @@ export class NotepadView extends FileView {
 
   /** The user-visible state a silent disk reload must preserve: which
    *  sections are open and where the scroller was. */
-  private captureNotepadUiState(): {
+  private captureUmUiState(): {
     scrollTop: number | null;
     expanded: string[];
   } {
@@ -4417,12 +4418,12 @@ export class NotepadView extends FileView {
    *  disk version marks them expanded, or the reload would leave extra
    *  pages open and shift the layout around the restored scroll) and put
    *  the scroller back. */
-  private async restoreNotepadUiState(state: {
+  private async restoreUmUiState(state: {
     scrollTop: number | null;
     expanded: string[];
   }): Promise<void> {
-    const notepad = this.notepad;
-    if (!notepad) return;
+    const um = this.um;
+    if (!um) return;
     // render() kicks its manifest-driven expandSections off with `void` —
     // wait for those in-flight toggles to finish, or the open-section
     // snapshot below misses sections that are still mounting (PR #22
@@ -4437,7 +4438,7 @@ export class NotepadView extends FileView {
     // expanded — pages the user had closed must fold before the scroll
     // restore measures the layout.
     const toClose = [...openIds].filter(
-      (id) => !wasOpen.has(id) && notepad.note(id) != null,
+      (id) => !wasOpen.has(id) && um.note(id) != null,
     );
     if (toClose.length > 0) {
       // Silent reload — no fold animation on someone else's write.
@@ -4446,7 +4447,7 @@ export class NotepadView extends FileView {
       );
     }
     const missing = state.expanded.filter(
-      (id) => !openIds.has(id) && notepad.note(id) != null,
+      (id) => !openIds.has(id) && um.note(id) != null,
     );
     if (missing.length > 0) {
       await Promise.all(

@@ -45,10 +45,10 @@ async function mountDoc(
   await page.goto("/tests/e2e/harness/index.html");
   await page.waitForFunction(
     () =>
-      Boolean((window as unknown as { __e2eNotepad?: unknown }).__e2eNotepad),
+      Boolean((window as unknown as { __e2eUm?: unknown }).__e2eUm),
   );
   await page.evaluate(
-    (pages) => window.__e2eNotepad.mount(pages),
+    (pages) => window.__e2eUm.mount(pages),
     [{ id: "align-page", paragraphs: 0, doc: doc.content?.slice(1) as unknown[] }],
   );
   await page.waitForTimeout(150);
@@ -86,12 +86,12 @@ async function openStylesLayer(
 
 /** The mounted editors' doc JSON (the notepad harness has no __e2e raw
  *  editor — docJson targets that one). */
-async function notepadJson(
+async function umJson(
   page: import("@playwright/test").Page,
 ): Promise<JsonNode> {
   return page.evaluate(() => {
     const pages: unknown[] = [];
-    for (const ed of window.__e2eNotepad.editors()) {
+    for (const ed of window.__e2eUm.editors()) {
       pages.push(ed.getJSON());
     }
     return { type: "bundle", content: pages } as unknown as JsonNode;
@@ -142,7 +142,7 @@ test.describe("text align", () => {
     await page.waitForTimeout(200);
 
     expect(await blockTextAlign(page, "hello world")).toBe("center");
-    const paraNode = JSON.stringify(await notepadJson(page));
+    const paraNode = JSON.stringify(await umJson(page));
     expect(paraNode).toContain('"align":"center"');
   });
 
@@ -158,7 +158,7 @@ test.describe("text align", () => {
     await layer2.locator(".bb-al").nth(2).click();
     await page.waitForTimeout(200);
     expect(await blockTextAlign(page, "hello world")).toBe("");
-    const json = await notepadJson(page);
+    const json = await umJson(page);
     const pages = (json.content ?? []) as JsonNode[];
     const blocks = pages.flatMap((ed) => (ed.content ?? []) as JsonNode[]);
     const para = blocks.find((n) =>
@@ -176,7 +176,7 @@ test.describe("text align", () => {
     await page.waitForTimeout(200);
 
     expect(await blockTextAlign(page, "Head")).toBe("right");
-    const headNode = JSON.stringify(await notepadJson(page));
+    const headNode = JSON.stringify(await umJson(page));
     expect(headNode).toContain('"align":"right"');
   });
 });

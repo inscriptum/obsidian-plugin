@@ -13,6 +13,11 @@ beforeAll(() => {
   // Obsidian patches createDiv onto HTMLElement (object form: cls + attr);
   // jsdom has none.
   const proto = HTMLElement.prototype as unknown as Record<string, unknown>;
+  proto["createSpan"] ??= function (this: HTMLElement) {
+    const el = document.createElement("span");
+    this.appendChild(el);
+    return el;
+  };
   proto["createDiv"] ??= function (
     this: HTMLElement,
     attrs?: string | { cls?: string; attr?: Record<string, string> },
@@ -34,7 +39,7 @@ beforeAll(() => {
 });
 
 interface FakePluginThis {
-  createQuickNotepad: () => unknown;
+  createQuickUm: () => unknown;
   createNewNote: () => unknown;
 }
 
@@ -67,83 +72,37 @@ function labelsOf(container: HTMLElement): string[] {
 }
 
 describe("NotesPlugin.ensureFileExplorerButton", () => {
-  it("injects um + inscriptum buttons right after the first native button", () => {
+  it("leaves notebook file rows without plugin icons", () => {
     const container = buildExplorer();
-    const createQuickNotepad = vi.fn();
-    const createNewNote = vi.fn();
-
-    ensureFileExplorerButton.call({ createQuickNotepad, createNewNote });
-
-    expect(labelsOf(container)).toEqual([
-      "New note",
-      "New um",
-      "New inscriptum",
-    ]);
-    const um = container.querySelector<HTMLElement>(".inscriptum-nav-new-um");
-    expect(um).not.toBeNull();
-    expect(um!.getAttribute("type")).toBe("button");
-    const note = container.querySelector<HTMLElement>(
-      ".inscriptum-nav-new-note",
-    );
-    expect(note).not.toBeNull();
-    expect(note!.getAttribute("type")).toBe("button");
-    // the injected buttons never match the native-only selector
-    const nativeOnly = container.querySelector<HTMLElement>(
-      ".nav-action-button:not(.inscriptum-nav-new-um):not(.inscriptum-nav-new-note)",
-    );
-    expect(nativeOnly!.getAttribute("aria-label")).toBe("New note");
+    const row = document.createElement("div");
+    row.className = "nav-file-title";
+    row.dataset.path = "book.um";
+    container.parentElement!.append(row);
+    ensureFileExplorerButton.call({ createQuickUm: vi.fn(), createNewNote: vi.fn() });
+    expect(row.children).toHaveLength(0);
   });
 
-  it("is idempotent — a second call injects nothing", () => {
+  it("inserts a single notebook action after the native New note action", () => {
     const container = buildExplorer();
-    const callbacks = { createQuickNotepad: vi.fn(), createNewNote: vi.fn() };
-
+    const createQuickUm = vi.fn();
+    const callbacks = { createQuickUm, createNewNote: vi.fn() };
     ensureFileExplorerButton.call(callbacks);
     ensureFileExplorerButton.call(callbacks);
-
-    expect(labelsOf(container)).toEqual([
-      "New note",
-      "New um",
-      "New inscriptum",
-    ]);
+    expect(labelsOf(container)).toEqual(["New note", "New notebook"]);
+    const button = container.querySelector<HTMLElement>(".inscriptum-nav-new-um")!;
+    expect(button.getAttribute("type")).toBe("button");
+    expect(container.querySelector(".inscriptum-nav-new-note")).toBeNull();
+    button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(createQuickUm).toHaveBeenCalledTimes(1);
+    expect(callbacks.createNewNote).not.toHaveBeenCalled();
   });
 
-  it("re-orders misplaced buttons instead of duplicating them", () => {
+  it("restores the notebook action after Obsidian rearranges the toolbar", () => {
     const container = buildExplorer();
-    const callbacks = { createQuickNotepad: vi.fn(), createNewNote: vi.fn() };
+    const callbacks = { createQuickUm: vi.fn(), createNewNote: vi.fn() };
     ensureFileExplorerButton.call(callbacks);
-
-    // Obsidian rebuilt the nav bar order (or a theme moved ours): um sits
-    // before the native button. A re-run must repair the order.
-    const um = container.querySelector<HTMLElement>(".inscriptum-nav-new-um")!;
-    container.insertBefore(um, container.firstChild);
-    expect(labelsOf(container)).toEqual(["New um", "New note", "New inscriptum"]);
-
+    container.insertBefore(container.lastElementChild!, container.firstChild);
     ensureFileExplorerButton.call(callbacks);
-
-    expect(container.children).toHaveLength(3);
-    expect(labelsOf(container)).toEqual([
-      "New note",
-      "New um",
-      "New inscriptum",
-    ]);
-  });
-
-  it("wires the button clicks to the plugin callbacks", () => {
-    const container = buildExplorer();
-    const createQuickNotepad = vi.fn();
-    const createNewNote = vi.fn();
-
-    ensureFileExplorerButton.call({ createQuickNotepad, createNewNote });
-
-    container
-      .querySelector<HTMLElement>(".inscriptum-nav-new-um")!
-      .dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    container
-      .querySelector<HTMLElement>(".inscriptum-nav-new-note")!
-      .dispatchEvent(new MouseEvent("click", { bubbles: true }));
-
-    expect(createQuickNotepad).toHaveBeenCalledTimes(1);
-    expect(createNewNote).toHaveBeenCalledTimes(1);
+    expect(labelsOf(container)).toEqual(["New note", "New notebook"]);
   });
 });

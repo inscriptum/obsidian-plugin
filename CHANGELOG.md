@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- Create notebooks with one action and organize their content into pages. Existing .note files remain supported.
+- Notebooks now have a distinctive icon on tabs and when creating a notebook.
+
 ## [0.21.1] - 2026-12-15
 
 ### Fixed

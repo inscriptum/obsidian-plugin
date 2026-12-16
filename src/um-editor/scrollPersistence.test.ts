@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { NotepadView } from "../NotepadView";
+import { UmView } from "../UmView";
 
 describe("notepad scroll teardown", () => {
   it("saves the last observed position when Obsidian detaches the scroller", () => {
     const save = vi.fn();
-    const view = Object.create(NotepadView.prototype) as { saveScroll(): void };
+    const view = Object.create(UmView.prototype) as { saveScroll(): void };
     Object.assign(view, {
       app: { saveLocalStorage: save },
       scrollPath: "a.um",
@@ -19,7 +19,7 @@ describe("notepad scroll teardown", () => {
 
   it("does not overwrite a saved position when closing during restoration", () => {
     const save = vi.fn();
-    const view = Object.create(NotepadView.prototype) as { saveScroll(): void };
+    const view = Object.create(UmView.prototype) as { saveScroll(): void };
     Object.assign(view, {
       app: { saveLocalStorage: save },
       scrollPath: "a.um",

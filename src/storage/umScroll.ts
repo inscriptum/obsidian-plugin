@@ -3,7 +3,7 @@ import type { FoldStorageApp } from "./foldPersistence";
 const PREFIX = "inscriptum-notepad-scroll-";
 const CURSOR_PREFIX = "inscriptum-notepad-cursor-";
 
-export interface NotepadCursor { pageId: string; anchor: number; head: number }
+export interface UmCursor { pageId: string; anchor: number; head: number }
 
 function load(app: FoldStorageApp, key: string): unknown {
   if (typeof app.loadLocalStorage === "function") return app.loadLocalStorage(key);
@@ -25,7 +25,7 @@ function save(app: FoldStorageApp, key: string, value: unknown): void {
 }
 
 /** Move both device-local positions for a note when its path changes. */
-export function moveNotepadScrollState(app: FoldStorageApp, oldPath: string, newPath: string): void {
+export function moveUmScrollState(app: FoldStorageApp, oldPath: string, newPath: string): void {
   if (oldPath === newPath) return;
   try {
     const scroll = load(app, PREFIX + oldPath);
@@ -37,7 +37,7 @@ export function moveNotepadScrollState(app: FoldStorageApp, oldPath: string, new
   } catch { /* editing must work without local storage */ }
 }
 
-export function readNotepadCursor(app: FoldStorageApp, path: string): NotepadCursor | null {
+export function readUmCursor(app: FoldStorageApp, path: string): UmCursor | null {
   try {
     const data = load(app, CURSOR_PREFIX + path);
     if (data && typeof data === "object" && "pageId" in data && typeof data.pageId === "string" &&
@@ -49,13 +49,13 @@ export function readNotepadCursor(app: FoldStorageApp, path: string): NotepadCur
   return null;
 }
 
-export function writeNotepadCursor(app: FoldStorageApp, path: string, cursor: NotepadCursor): void {
+export function writeUmCursor(app: FoldStorageApp, path: string, cursor: UmCursor): void {
   try {
     save(app, CURSOR_PREFIX + path, cursor);
   } catch { /* editing must work without local storage */ }
 }
 
-export function readNotepadScroll(app: FoldStorageApp, path: string): number | null {
+export function readUmScroll(app: FoldStorageApp, path: string): number | null {
   try {
     const data = load(app, PREFIX + path);
     if (data && typeof data === "object" && "top" in data && typeof data.top === "number" && Number.isFinite(data.top) && data.top >= 0) return data.top;
@@ -63,7 +63,7 @@ export function readNotepadScroll(app: FoldStorageApp, path: string): number | n
   return null;
 }
 
-export function writeNotepadScroll(app: FoldStorageApp, path: string, top: number): void {
+export function writeUmScroll(app: FoldStorageApp, path: string, top: number): void {
   if (!Number.isFinite(top) || top < 0) return;
   try {
     save(app, PREFIX + path, { top });

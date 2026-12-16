@@ -1,5 +1,5 @@
 import { describe, expect, it, afterEach, vi } from "vitest";
-import { NotepadView } from "../NotepadView";
+import { UmView } from "../UmView";
 
 /**
  * focusStartPage without mounting the view: the method only touches
@@ -13,22 +13,22 @@ type EditorStub = {
   view: { focus: ReturnType<typeof vi.fn> };
 };
 type SectionStub = { editor: EditorStub | null };
-type NotepadStub = {
+type UmStub = {
   notes(): Array<{ id: string; order: number; path: string }>;
 };
 
 function fakeView(
-  notepad: NotepadStub | null,
+  um: UmStub | null,
   sections: Map<string, SectionStub>,
-): NotepadView {
-  const view = Object.create(NotepadView.prototype) as NotepadView & {
-    notepad: NotepadStub | null;
+): UmView {
+  const view = Object.create(UmView.prototype) as UmView & {
+    um: UmStub | null;
     sections: Map<string, SectionStub>;
   };
-  return Object.assign(view, { notepad, sections });
+  return Object.assign(view, { um, sections });
 }
 
-describe("NotepadView.focusStartPage", () => {
+describe("UmView.focusStartPage", () => {
   afterEach(() => {
     vi.useRealTimers();
   });
@@ -61,16 +61,16 @@ describe("NotepadView.focusStartPage", () => {
   it("aborts without focusing when the notepad changes while waiting", async () => {
     vi.useFakeTimers();
     const focus = vi.fn();
-    const notepadA: NotepadStub = {
+    const umA: UmStub = {
       notes: () => [{ id: "n1", order: 0, path: "0.md" }],
     };
-    const notepadB: NotepadStub = { notes: () => [] };
-    const view = fakeView(notepadA, new Map([["n1", { editor: null }]]));
+    const umB: UmStub = { notes: () => [] };
+    const view = fakeView(umA, new Map([["n1", { editor: null }]]));
     const pending = view.focusStartPage();
     await vi.advanceTimersByTimeAsync(50); // first tick: editor still missing
     // the view reloaded (or closed) mid-wait — notepad is private on the
     // view, the fake swaps it through the structural shape
-    (view as unknown as { notepad: NotepadStub | null }).notepad = notepadB;
+    (view as unknown as { um: UmStub | null }).um = umB;
     await vi.advanceTimersByTimeAsync(50); // second tick sees the swap
     await pending;
     expect(focus).not.toHaveBeenCalled();
