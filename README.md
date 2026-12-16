@@ -2,68 +2,44 @@
 
 **Multi-page documents for Obsidian.**
 
-One file. Many pages. Local-first rich text editing for Obsidian.
-
 [![Obsidian plugin](https://img.shields.io/badge/Obsidian-plugin-blueviolet?logo=obsidian&logoColor=white)](https://community.obsidian.md/plugins/inscriptum)
 [![Latest release](https://img.shields.io/github/v/release/inscriptum/obsidian-plugin?logo=github)](https://github.com/inscriptum/obsidian-plugin/releases/latest)
 [![License](https://img.shields.io/github/license/inscriptum/obsidian-plugin)](LICENSE)
 
-Inscriptum lets you create and edit rich documents without having to write Markdown. Work in notebooks — one file that keeps many related pages together. Your documents stay local and under your control: no cloud, no account, no lock-in.
+![Inscriptum: one file, many pages, with a project notebook open in Obsidian](demo/cover.png)
 
+## One project. All its pages. One file.
 
-![Project notebook with an overview and related pages on desktop](demo/project-desktop.png)
+Turn a collection of related notes into a notebook you can actually navigate. Keep the plan, meeting notes, decisions, and resources together; fold away what you don't need and search the whole project when you do.
 
-![Project notebook with the text menu open on mobile](demo/project-mobile.png)
+**[Install Inscriptum](https://community.obsidian.md/plugins/inscriptum)** · **[Try the sample notebook](demo/Project.um?raw=1)** · **[Share feedback](https://github.com/inscriptum/obsidian-plugin/issues)**
 
-The Obsidian plugin brings Inscriptum to your Obsidian vault, allowing you to use the editor alongside your existing notes and workflow.
+## A notebook that grows with your ideas
 
-If Inscriptum is useful to you, consider [starring it on GitHub](https://github.com/inscriptum/obsidian-plugin) or leaving a [rating and review](https://www.obsidianstats.com/plugins/inscriptum). Questions and feedback are welcome in [Issues](https://github.com/inscriptum/obsidian-plugin/issues).
+**Write naturally.** Format as you go with headings, checklists, tables, images, links, code blocks, and Mermaid diagrams. Select text for quick formatting or use the toolbar to add a block.
 
-Inscriptum notebooks use the `.um` format, a ZIP container with pages and embedded assets; they are not Markdown files and require Inscriptum to edit. Your existing `.md` notes continue to work in Obsidian as usual. You can also export a notebook as a self-contained website.
+**Keep the big picture.** Give each part of your project a page, navigate from the pages menu, and search across the whole notebook — even inside folded sections.
 
-Try it: [download Project.um](demo/Project.um?raw=1), save it in your vault, and open it after enabling Inscriptum. It contains a sample project with a plan, meeting notes, decisions, and resources.
+**Pick up where you left off.** The same notebook works on desktop and mobile. On your phone, the toolbar puts text, lists, tables, and media within reach.
 
-## Getting started
+![Desktop project plan with tasks, a table and a diagram alongside the notebook and text menu on mobile](demo/workspace.png)
 
-1. **Create a notebook.** Click **New notebook** in the file explorer, right-click a folder, or run **Inscriptum: New notebook** from the command palette.
-2. **Add pages.** Each notebook is one `.um` file with a cover and as many pages as you need. Use **Add page** to add another page and search across the whole notebook. Existing documents remain available.
-3. **Format as you go.** Select any text and the bubble menu appears — bold, headings, colors, links, comments. The toolbar above the page covers block types, tables, images, diagrams and attachments.
-4. **Tune it in settings.** Open **Settings → Inscriptum** for the website export folder, the comment author name, experimental options and the diagnostic log.
+**Keep your work local.** Notebooks live in your vault as `.um` files; there is no account or cloud service. An `.um` file is a ZIP container with its pages and embedded assets, not a Markdown file, and requires Inscriptum to edit. Your existing `.md` notes keep working in Obsidian as usual. Export a notebook as a self-contained website when you want to share it.
 
-## Features
+## Try it in a minute
 
-* **WYSIWYG rich text editing** — headings, lists, quotes, highlights, text alignment (left, center, right) and code blocks, all without Markdown syntax
+1. [Install and enable Inscriptum](https://community.obsidian.md/plugins/inscriptum) in Obsidian.
+2. [Download Project.um](demo/Project.um?raw=1) into the root of your vault and open it to explore a sample project. Its example page link assumes that location.
+3. Start your own with **New notebook** in the file explorer or command palette. Add pages, write, and make it yours.
 
-* **Bubble menu** for quick formatting right above your selection
-* **Notebooks** (`.um`): many pages in one file, with a cover page, a pages drawer and notebook-wide search
+## More to explore
 
-* **Cover properties**: add fields (description, tags, status, any name) to a notebook's cover, as text or lists
-* **Headings and structured documents**, with foldable sections
-* **Comments** (in notebooks): select text, hit «Comment» and discuss it in a side panel — threads with replies, resolve/unresolve and an Open/Resolved filter
-
-* **Internal links**: type «[[» and pick a file from the suggestion popup to link files and notebooks together; links open on click and survive edits
-
-* **Tables**: cell selection, cell fill colors, Word-style borders and images inside cells; duplicate rows and columns with one click
-
-* **Spreadsheet exchange**: table cells copied from Inscriptum paste into Excel and Google Sheets as proper cells — and spreadsheet data pastes into your tables cell by cell
-* **Search that reaches folded sections** — in a page or across a whole notebook; jumping to a match hidden in a folded section unfolds just that section, so the hit is on screen
-
-* **Images**: resizing, text wrap layouts, and a gallery viewer with zoom and pan
-* **Mermaid diagrams**: insert from the toolbar, edit the source with live syntax checks, render as theme-aware images
-* **Todo lists and regular lists**, including nested subtasks — and an experimental «Dependent sub-tasks» mode where checking a parent checks its children (off by default, enable it in settings)
-* **Links and automatic URL/email linking**
-* **Attachments**: link vault files in place or copy them into the document
-* **Code blocks with syntax highlighting**, with switchable highlighting themes
-* **Undo and redo buttons** in the mobile toolbar — on a phone you can take an edit back with a tap
-* **Guard rails**: changes made to the file you are editing outside the app — a git sync, another editor — are noticed and never silently overwritten
-* **Follows your theme**: selection menus and task colors pick up your Obsidian accent color
-* Works on desktop, phones and tablets
-
-## Local-first
-
-Inscriptum keeps your documents in your Obsidian vault.
-
-There is no cloud service, no account, and no external storage required. Your documents and data remain on your device and under your control.
+- **Cover properties** for descriptions, tags, status, and other fields.
+- **Comments** with replies and resolved threads; internal links to other vault files and pages.
+- **Tables** with cell colors, borders, images, and copy/paste with spreadsheets.
+- **Headings and nested tasks** that fold, plus optional dependent subtasks.
+- **Images and attachments**, Mermaid diagrams, syntax-highlighted code, and theme-aware formatting.
+- **Safer editing** that detects external changes rather than silently overwriting them.
 
 ## Installation
 
@@ -111,6 +87,8 @@ copy). Everything else in the vault syncs as usual.
 ## Contributing
 
 Development setup, tests and the release process are described in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+If Inscriptum is useful to you, consider [starring the project](https://github.com/inscriptum/obsidian-plugin) or leaving a [rating and review](https://www.obsidianstats.com/plugins/inscriptum). Questions and feedback are welcome in [Issues](https://github.com/inscriptum/obsidian-plugin/issues).
 
 ## License
 
