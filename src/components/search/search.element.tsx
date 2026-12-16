@@ -111,12 +111,12 @@ export const SearchElement = litView.element({
         <div
           class={`inscriptum-search-bar${isOpen ? " is-open" : ""}`}
           role="search"
-          aria-label="Find in note"
+          aria-label="Search in document"
         >
           <input
             type="search"
-            placeholder="Find in note"
-            aria-label="Search this note"
+            placeholder="Search in document"
+            aria-label="Search this document"
             autocomplete="off"
             spellcheck="false"
             value={query}

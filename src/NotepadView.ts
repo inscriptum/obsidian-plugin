@@ -1,3 +1,4 @@
+import { textForLocale } from "./ui/locale";
 import { moveNotepadScrollState, readNotepadCursor, readNotepadScroll, writeNotepadCursor, writeNotepadScroll, type NotepadCursor } from "./storage/notepadScroll";
 import { TextSelection } from "prosemirror-state";
 import { addSpellcheckMenu, applySpellcheck, readSpellcheckOverride } from "./storage/spellcheck";
@@ -540,7 +541,7 @@ export class NotepadView extends FileView {
   }
 
   getDisplayText(): string {
-    return this.file?.basename ?? "Notepad";
+    return this.file?.basename ?? "Notebook";
   }
 
   getIcon(): string {
@@ -562,7 +563,7 @@ export class NotepadView extends FileView {
     if (Platform.isPhone && editor && !editor.isDestroyed) {
       menu.addItem((item) =>
         item
-          .setTitle("Undo")
+          .setTitle(textForLocale("Undo", "Отменить"))
           .setIcon("undo")
           .setDisabled(!editor.can().undo())
           .onClick(() => editor.chain().focus().undo().run()),
@@ -577,13 +578,13 @@ export class NotepadView extends FileView {
     }
     menu.addItem((item) =>
       item
-        .setTitle("Find in notepad")
+        .setTitle(textForLocale("Search in notebook", "Поиск в блокноте"))
         .setIcon("search")
         .onClick(() => this.openNotepadSearch()),
     );
     menu.addItem((item) =>
       item
-        .setTitle("Comments")
+        .setTitle(textForLocale("Comments", "Комментарии"))
         .setIcon("message-square")
         .onClick(() => this.openCommentsPanel()),
     );
@@ -595,7 +596,7 @@ export class NotepadView extends FileView {
     );
     menu.addItem((item) =>
       item
-        .setTitle("Add note")
+        .setTitle(textForLocale("New page", "Новая страница"))
         .setIcon("plus")
         .onClick(() => this.addNote()),
     );
@@ -874,7 +875,7 @@ export class NotepadView extends FileView {
   wikiPages(): { id: string; title: string; order: number }[] {
     return this.notepad?.notes().map((note) => ({
       id: note.id,
-      title: note.title || "Untitled",
+      title: note.title || textForLocale("Page", "Страница"),
       order: note.order,
     })) ?? [];
   }
@@ -977,7 +978,7 @@ export class NotepadView extends FileView {
     const box = this.contentEl.createDiv({ cls: "inscriptum-unreadable-note" });
     box.createEl("p", {
       cls: "inscriptum-unreadable-note-title",
-      text: "This notepad could not be opened.",
+      text: textForLocale("This notebook could not be opened.", "Не удалось открыть блокнот."),
     });
     box.createEl("p", {
       text:
@@ -1055,7 +1056,7 @@ export class NotepadView extends FileView {
     if (order > 0) orderLabel.setText(String(order));
     if (!isTitlePage && !isUnsupported) {
       const gutter = createEl("button", { cls: "notepad-section-gutter" });
-      gutter.setAttribute("aria-label", "Toggle note");
+      gutter.setAttribute("aria-label", textForLocale("Toggle page", "Развернуть или свернуть страницу"));
       gutter.appendChild(chevronSvg());
       // Click toggles the fold; a pointer drag reorders the page.
       gutter.addEventListener("click", () => {
@@ -1099,13 +1100,13 @@ export class NotepadView extends FileView {
     const controls = body.createDiv("notepad-section-controls");
     if (!isTitlePage) {
       const addBtn = createEl("button", { cls: "notepad-section-control" });
-      addBtn.setAttribute("aria-label", "Add note after");
+      addBtn.setAttribute("aria-label", textForLocale("New page after", "Новая страница после"));
       setIcon(addBtn, "plus");
       addBtn.addEventListener("click", () => this.addNoteAfter(id));
       controls.appendChild(addBtn);
       if (!isUnsupported) {
         const copyBtn = createEl("button", { cls: "notepad-section-control" });
-        copyBtn.setAttribute("aria-label", "Duplicate note");
+        copyBtn.setAttribute("aria-label", textForLocale("Duplicate page", "Дублировать страницу"));
         setIcon(copyBtn, "copy");
         copyBtn.addEventListener("click", () => this.duplicateNote(id));
         controls.appendChild(copyBtn);
@@ -1186,7 +1187,7 @@ export class NotepadView extends FileView {
       text.setText(title);
     } else {
       label.addClass("is-empty");
-      text.setText("Untitled");
+      text.setText(textForLocale("Page", "Страница"));
     }
     // A printed-contents line: dotted leader, then a quiet meta — the page's
     // last-update time first, word count second. The invariant date anchors
@@ -1262,13 +1263,13 @@ export class NotepadView extends FileView {
       text.setText(title);
     } else {
       label.addClass("is-empty");
-      text.setText("Untitled");
+      text.setText(textForLocale("Page", "Страница"));
     }
   }
 
   private buildAddNoteRow(): HTMLElement {
     const row = createEl("button", { cls: "notepad-add-note" });
-    row.setText("Add note");
+    row.setText(textForLocale("New page", "Новая страница"));
     row.addEventListener("click", () => this.addNote());
     return row;
   }
@@ -2308,7 +2309,7 @@ export class NotepadView extends FileView {
       if (title) header.setText(title);
       else {
         header.addClass("is-empty");
-        header.setText("Untitled");
+        header.setText(textForLocale("Page", "Страница"));
       }
       if (!this.notepad.isNoteOpenable(descriptor.id)) {
         item.addClass("is-unsupported");
@@ -2770,7 +2771,7 @@ export class NotepadView extends FileView {
       cls: "notepad-search-input",
       attr: {
         type: "text",
-        placeholder: "Search notepad",
+        placeholder: textForLocale("Search in notebook", "Поиск в блокноте"),
         spellcheck: "false",
       },
     });
@@ -3427,13 +3428,13 @@ export class NotepadView extends FileView {
     if (!notepad || !descriptor) return;
     const menu = new Menu().setUseNativeMenu(false);
     menu.addItem((item) => item
-      .setTitle("Export page as website")
+      .setTitle(textForLocale("Export page as website", "Экспортировать страницу как сайт"))
       .setIcon("globe")
       .onClick(() => NotepadView.onPageExportRequested?.(this, id)));
     if (descriptor.order !== 0 && notepad.isNoteOpenable(id)) {
       menu.addSeparator();
       menu.addItem((item) => item
-        .setTitle("Delete page")
+        .setTitle(textForLocale("Delete page", "Удалить страницу"))
         .setIcon("trash-2")
         .setWarning(true)
         .onClick(() => this.deleteNote(id)));
@@ -3473,7 +3474,7 @@ export class NotepadView extends FileView {
     if (title) titleEl.setText(title);
     else {
       titleEl.addClass("is-empty");
-      titleEl.setText("Untitled");
+      titleEl.setText(textForLocale("Page", "Страница"));
     }
     const words = this.countNoteWords(id);
     const meta: string[] = [];
@@ -3503,17 +3504,17 @@ export class NotepadView extends FileView {
     };
     const addDivider = () => sheet.createDiv("notepad-sheet-divider");
 
-    addRow("list", "All pages", () => this.setNavOpen(true, { animate: true }));
-    addRow("search", "Find in document", () => this.openNotepadSearch());
-    addRow("message-square", "Comments", () => this.openCommentsPanel());
+    addRow("list", textForLocale("All pages", "Все страницы"), () => this.setNavOpen(true, { animate: true }));
+    addRow("search", textForLocale("Search in notebook", "Поиск в блокноте"), () => this.openNotepadSearch());
+    addRow("message-square", textForLocale("Comments", "Комментарии"), () => this.openCommentsPanel());
     addDivider();
-    addRow("globe", "Export page as website", () =>
+    addRow("globe", textForLocale("Export page as website", "Экспортировать страницу как сайт"), () =>
       NotepadView.onPageExportRequested?.(this, id),
     );
-    addRow("plus", "Add page below", () => this.addNoteAfter(id));
+    addRow("plus", textForLocale("New page below", "Новая страница ниже"), () => this.addNoteAfter(id));
     if (notepad.isNoteOpenable(id) && descriptor.order !== 0) {
-      addRow("copy", "Duplicate", () => this.duplicateNote(id));
-      addRow("arrow-up-down", "Move…", () => this.enterMoveMode(id));
+      addRow("copy", textForLocale("Duplicate page", "Дублировать страницу"), () => this.duplicateNote(id));
+      addRow("arrow-up-down", textForLocale("Move page…", "Переместить страницу…"), () => this.enterMoveMode(id));
     }
     if (descriptor.order !== 0) {
       addRow(
@@ -3524,7 +3525,7 @@ export class NotepadView extends FileView {
     }
     if (notepad.isNoteOpenable(id) && descriptor.order !== 0) {
       addDivider();
-      addRow("trash-2", "Delete", () => this.deleteNote(id), "is-danger");
+      addRow("trash-2", textForLocale("Delete page", "Удалить страницу"), () => this.deleteNote(id), "is-danger");
     }
 
     window.addEventListener(
@@ -4014,10 +4015,10 @@ export class NotepadView extends FileView {
     if (descriptor.order === 0 || !notepad.isNoteOpenable(id)) return;
 
     new ConfirmModal(this.app, {
-      title: "Delete note",
-      message: "The page will be deleted. Continue?",
-      confirmText: "Delete",
-      cancelText: "Cancel",
+      title: textForLocale("Delete page", "Удалить страницу"),
+      message: textForLocale("The page will be deleted. Continue?", "Страница будет удалена. Продолжить?"),
+      confirmText: textForLocale("Delete", "Удалить"),
+      cancelText: textForLocale("Cancel", "Отмена"),
       onConfirm: () => {
         if (this.notepad == null || this.notepad.note(id) == null) return;
         const removed = this.notepad.removeNote(id);
@@ -4028,10 +4029,10 @@ export class NotepadView extends FileView {
 
         const name = removed.descriptor.title?.trim();
         const notice = new Notice(
-          name ? `Note "${name}" deleted` : "Note deleted",
+          name ? `Page "${name}" deleted` : textForLocale("Page deleted", "Страница удалена"),
           7000,
         );
-        this.addNoticeAction(notice, "Undo", () => {
+        this.addNoticeAction(notice, textForLocale("Undo", "Отменить"), () => {
           if (this.notepad == null) return;
           // The restored descriptor carries its persisted expanded flag.
           this.notepad.restoreNote(removed);
@@ -4228,7 +4229,7 @@ export class NotepadView extends FileView {
       for (const id of dirtySnapshot) notepad.dirtyNotes.add(id);
       notepad.structureChanged = structureSnapshot || notepad.structureChanged;
       this.dirty = true;
-      new Notice(`Failed to save notepad: ${String(err)}`);
+      new Notice(`Failed to save notebook: ${String(err)}`);
       return;
     }
     // The flush succeeded: release the lease only when the document came

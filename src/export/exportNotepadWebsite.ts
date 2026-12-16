@@ -94,7 +94,7 @@ export async function exportNotepadAsWebsite(
   const fileModified = file.stat.mtime;
   const titleDescriptor = pages[0];
   if (titleDescriptor == null) {
-    throw new Error("The notepad has no pages to export.");
+    throw new Error("The notebook has no pages to export.");
   }
   const titleDoc = notepad.noteContent(titleDescriptor.id);
 
@@ -272,7 +272,7 @@ export async function exportNotepadAsWebsite(
     const parts: string[] = [];
     if (missing.size > 0) {
       parts.push(
-        `${missing.size} image${missing.size > 1 ? "s" : ""} unavailable in the notepad or vault`,
+        `${missing.size} image${missing.size > 1 ? "s" : ""} unavailable in the notebook or vault`,
       );
     }
     if (removedAttachments > 0) {

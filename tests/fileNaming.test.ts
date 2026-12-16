@@ -2,18 +2,18 @@ import { describe, it, expect, afterEach, vi } from "vitest";
 import { nextFreeNotepadName } from "../src/storage/fileNaming";
 
 describe("nextFreeNotepadName", () => {
-  it("returns the base name when the vault has no Notepad.um", () => {
-    expect(nextFreeNotepadName(() => false)).toBe("Notepad");
+  it("returns the base name when the vault has no Untitled.um", () => {
+    expect(nextFreeNotepadName(() => false)).toBe("Untitled");
   });
 
   it("walks to the first free numbered name", () => {
-    const taken = new Set(["Notepad", "Notepad 1", "Notepad 2"]);
-    expect(nextFreeNotepadName((n) => taken.has(n))).toBe("Notepad 3");
+    const taken = new Set(["Untitled", "Untitled 1", "Untitled 2"]);
+    expect(nextFreeNotepadName((n) => taken.has(n))).toBe("Untitled 3");
   });
 
   it("skips only the taken names, leaving gaps behind", () => {
-    const taken = new Set(["Notepad", "Notepad 2"]);
-    expect(nextFreeNotepadName((n) => taken.has(n))).toBe("Notepad 1");
+    const taken = new Set(["Untitled", "Untitled 2"]);
+    expect(nextFreeNotepadName((n) => taken.has(n))).toBe("Untitled 1");
   });
 
   describe("timestamp fallback (pinned clock)", () => {

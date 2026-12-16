@@ -3,7 +3,7 @@
  *
  * Obsidian has no public API to add actions to the empty view; the owner
  * approved a scoped DOM integration. The adapter appends two pill actions
- * ("New um", then "New inscriptum") to every visible empty view's action
+ * to every visible empty view's action
  * list and removes them again. Selection is structural only (never by
  * localized labels); lifecycle is driven by public workspace events from
  * main.ts, so this module stays free of plugin-instance coupling.

@@ -96,7 +96,7 @@ export function imageOnSetViewPropsContainer(
     let state = props.state;
     const url = notepad.assetUrl(id);
     if (url == null) {
-      const error = `Asset not found in notepad: ${data?.filename || id}`;
+      const error = `Asset not found in notebook: ${data?.filename || id}`;
       if (state?.error !== error || state?.src != null) {
         state = { ...state, src: undefined, error };
         update({ data: props.data, state }, true);

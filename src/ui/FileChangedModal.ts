@@ -10,7 +10,7 @@ export interface FileChangedModalOptions {
 }
 
 /**
- * Conflict dialog shown when the note file was changed externally
+ * Conflict dialog shown when the document file was changed externally
  * (e.g. git sync) while the editor holds unsaved changes.
  *
  * Neither option is silent: keeping local changes overwrites the disk
@@ -29,10 +29,10 @@ export class FileChangedModal extends Modal {
 
   onOpen(): void {
     this.modalEl.addClass("inscriptum-file-changed-modal");
-    this.titleEl.setText("Note changed on disk");
+    this.titleEl.setText("Document changed on disk");
 
     this.contentEl.createEl("p", {
-      text: "This note was modified outside the editor (for example by a sync) while you have unsaved changes.",
+      text: "This document was modified outside the editor (for example by a sync) while you have unsaved changes.",
     });
 
     const keep = new Setting(this.contentEl).addButton((btn) =>

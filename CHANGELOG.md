@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Create notebooks with one action and organize their content into pages. Existing .note files remain supported.
 - Notebooks now have a distinctive icon in the file explorer and when creating a notebook.
 
 ## [0.21.1] - 2026-12-15

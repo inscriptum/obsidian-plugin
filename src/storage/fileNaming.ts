@@ -78,7 +78,7 @@ export function getDesiredFileName(doc: JSONContent): string | null {
  */
 export function nextFreeNotepadName(
   exists: (name: string) => boolean,
-  base = "Notepad",
+  base = "Untitled",
   limit = 1000,
 ): string {
   if (!exists(base)) return base;

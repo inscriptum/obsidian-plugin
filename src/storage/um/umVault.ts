@@ -21,7 +21,7 @@ export async function readUmFile(
   if (file.stat.size > UM_MAX_FILE_BYTES) {
     throw new UmError(
       "too-large",
-      `Notepad file exceeds the size limit: ${file.stat.size} bytes (max ${UM_MAX_FILE_BYTES})`,
+      `Notebook file exceeds the size limit: ${file.stat.size} bytes (max ${UM_MAX_FILE_BYTES})`,
     );
   }
   const buffer = await vault.readBinary(file);

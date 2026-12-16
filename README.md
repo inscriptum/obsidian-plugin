@@ -8,7 +8,7 @@
 
 **A comfortable editor for creating structured documents.**
 
-Inscriptum lets you create and edit rich documents without having to write Markdown. Work in single notes or in notepads — one file that keeps many related pages together. Your documents stay local and under your control: no cloud, no account, no lock-in.
+Inscriptum lets you create and edit rich documents without having to write Markdown. Work in notebooks — one file that keeps many related pages together. Your documents stay local and under your control: no cloud, no account, no lock-in.
 
 
 ![Rich text editing example](demo/hero.webp)
@@ -17,9 +17,9 @@ The Obsidian plugin brings Inscriptum to your Obsidian vault, allowing you to us
 
 ## Getting started
 
-1. **Create a document.** Click the «New inscriptum» button in the file explorer (next to «New note»), right-click any folder for the same action, or run **New note** / **New notepad (.um)** from the command palette.
-2. **Note or notepad?** A *note* (`.note`) is one document. A *notepad* (`.um`) is one file with many pages: a cover with properties, pages that fold away when you don't need them, and search across everything. Pick a note for a single document, a notepad for something structured — a journal, a guide, a project hub.
-3. **Format as you go.** Select any text and the bubble menu appears — bold, headings, colors, links, comments. The toolbar above the note covers block types, tables, images, diagrams and attachments.
+1. **Create a notebook.** Click **New notebook** in the file explorer, right-click a folder, or run **Inscriptum: New notebook** from the command palette.
+2. **Add pages.** Each notebook is one `.um` file with a cover and as many pages as you need. Use **New page** to add another page and search across the whole notebook. Existing documents remain available.
+3. **Format as you go.** Select any text and the bubble menu appears — bold, headings, colors, links, comments. The toolbar above the page covers block types, tables, images, diagrams and attachments.
 4. **Tune it in settings.** Open **Settings → Inscriptum** for the website export folder, the comment author name, experimental options and the diagnostic log.
 
 ## Features
@@ -29,17 +29,17 @@ The Obsidian plugin brings Inscriptum to your Obsidian vault, allowing you to us
   ![Rich text editing in Inscriptum: formatted document with a task checklist, a colored table and the formatting bubble menu](demo/editing.png)
 
 * **Bubble menu** for quick formatting right above your selection
-* **Notepads** (`.um`): many pages in one file, with a cover page, a pages drawer and notebook-wide search
+* **Notebooks** (`.um`): many pages in one file, with a cover page, a pages drawer and notebook-wide search
 
-  ![Notepad: cover with properties and the pages drawer](demo/notepad.png)
+  ![Notebook: cover with properties and the pages drawer](demo/notepad.png)
 
-* **Cover properties**: add fields (description, tags, status, any name) to a notepad's cover, as text or lists
+* **Cover properties**: add fields (description, tags, status, any name) to a notebook's cover, as text or lists
 * **Headings and structured documents**, with foldable sections
-* **Comments** (in notepads): select text, hit «Comment» and discuss it in a side panel — threads with replies, resolve/unresolve and an Open/Resolved filter
+* **Comments** (in notebooks): select text, hit «Comment» and discuss it in a side panel — threads with replies, resolve/unresolve and an Open/Resolved filter
 
   ![Comments panel with two threads beside the highlighted anchors](demo/comments.png)
 
-* **Internal links**: type «[[» and pick a file from the suggestion popup to link notes and notebooks together; links open on click and survive edits
+* **Internal links**: type «[[» and pick a file from the suggestion popup to link files and notebooks together; links open on click and survive edits
 
   ![Internal link suggestion popup over typed text](demo/links.png)
 
@@ -48,15 +48,15 @@ The Obsidian plugin brings Inscriptum to your Obsidian vault, allowing you to us
   ![Table with selected cells and the cell fill palette open](demo/tables.png)
 
 * **Spreadsheet exchange**: table cells copied from Inscriptum paste into Excel and Google Sheets as proper cells — and spreadsheet data pastes into your tables cell by cell
-* **Search that reaches folded sections** — in a note or across a whole notepad; jumping to a match hidden in a folded section unfolds just that section, so the hit is on screen
+* **Search that reaches folded sections** — in a page or across a whole notebook; jumping to a match hidden in a folded section unfolds just that section, so the hit is on screen
 
-  ![Notepad search: jumping to a match unfolded the Notes page and highlighted the hit](demo/search.png)
+  ![Notebook search: jumping to a match unfolded the Notes page and highlighted the hit](demo/search.png)
 
 * **Images**: resizing, text wrap layouts, and a gallery viewer with zoom and pan
 * **Mermaid diagrams**: insert from the toolbar, edit the source with live syntax checks, render as theme-aware images
 * **Todo lists and regular lists**, including nested subtasks — and an experimental «Dependent sub-tasks» mode where checking a parent checks its children (off by default, enable it in settings)
 * **Links and automatic URL/email linking**
-* **Attachments**: link vault files in place or copy them into the note
+* **Attachments**: link vault files in place or copy them into the document
 * **Code blocks with syntax highlighting**, with switchable highlighting themes
 * **Undo and redo buttons** in the mobile toolbar — on a phone you can take an edit back with a tap
 * **Guard rails**: changes made to the file you are editing outside the app — a git sync, another editor — are noticed and never silently overwritten
