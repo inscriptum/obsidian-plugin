@@ -18,7 +18,7 @@ The Obsidian plugin brings Inscriptum to your Obsidian vault, allowing you to us
 ## Getting started
 
 1. **Create a notebook.** Click **New notebook** in the file explorer, right-click a folder, or run **Inscriptum: New notebook** from the command palette.
-2. **Add pages.** Each notebook is one `.um` file with a cover and as many pages as you need. Use **New page** to add another page and search across the whole notebook. Existing documents remain available.
+2. **Add pages.** Each notebook is one `.um` file with a cover and as many pages as you need. Use **Add page** to add another page and search across the whole notebook. Existing documents remain available.
 3. **Format as you go.** Select any text and the bubble menu appears — bold, headings, colors, links, comments. The toolbar above the page covers block types, tables, images, diagrams and attachments.
 4. **Tune it in settings.** Open **Settings → Inscriptum** for the website export folder, the comment author name, experimental options and the diagnostic log.
 

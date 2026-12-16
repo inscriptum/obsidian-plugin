@@ -201,7 +201,7 @@ export default class NotesPlugin extends Plugin {
 
     this.addCommand({
       id: "notepad-new-page",
-      name: textForLocale("New page", "Новая страница"),
+      name: textForLocale("Add page", "Добавить страницу"),
       checkCallback: (checking) => {
         const view = this.app.workspace.getActiveViewOfType(UmView);
         if (!view) return false;

@@ -596,7 +596,7 @@ export class UmView extends FileView {
     );
     menu.addItem((item) =>
       item
-        .setTitle(textForLocale("New page", "Новая страница"))
+        .setTitle(textForLocale("Add page", "Добавить страницу"))
         .setIcon("plus")
         .onClick(() => this.addNote()),
     );
@@ -1100,7 +1100,7 @@ export class UmView extends FileView {
     const controls = body.createDiv("notepad-section-controls");
     if (!isTitlePage) {
       const addBtn = createEl("button", { cls: "notepad-section-control" });
-      addBtn.setAttribute("aria-label", textForLocale("New page after", "Новая страница после"));
+      addBtn.setAttribute("aria-label", textForLocale("Add page after", "Добавить страницу после"));
       setIcon(addBtn, "plus");
       addBtn.addEventListener("click", () => this.addNoteAfter(id));
       controls.appendChild(addBtn);
@@ -1269,7 +1269,7 @@ export class UmView extends FileView {
 
   private buildAddNoteRow(): HTMLElement {
     const row = createEl("button", { cls: "notepad-add-note" });
-    row.setText(textForLocale("New page", "Новая страница"));
+    row.setText(textForLocale("Add page", "Добавить страницу"));
     row.addEventListener("click", () => this.addNote());
     return row;
   }
@@ -3511,7 +3511,7 @@ export class UmView extends FileView {
     addRow("globe", textForLocale("Export page as website", "Экспортировать страницу как сайт"), () =>
       UmView.onPageExportRequested?.(this, id),
     );
-    addRow("plus", textForLocale("New page below", "Новая страница ниже"), () => this.addNoteAfter(id));
+    addRow("plus", textForLocale("Add page below", "Добавить страницу ниже"), () => this.addNoteAfter(id));
     if (um.isNoteOpenable(id) && descriptor.order !== 0) {
       addRow("copy", textForLocale("Duplicate page", "Дублировать страницу"), () => this.duplicateNote(id));
       addRow("arrow-up-down", textForLocale("Move page…", "Переместить страницу…"), () => this.enterMoveMode(id));
