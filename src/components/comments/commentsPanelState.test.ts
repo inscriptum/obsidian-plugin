@@ -54,6 +54,43 @@ describe("comments panel state", () => {
     ]);
   });
 
+  it("separates blocks without splitting a word at a formatting change", () => {
+    const anchor = { type: "comment", attrs: { id: "A" } };
+    const [model] = buildThreadViewModels([thread("A")], () => ({
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "fi", marks: [anchor] },
+            { type: "text", text: "rst", marks: [anchor, { type: "bold" }] },
+          ],
+        },
+        {
+          type: "paragraph",
+          content: [{ type: "text", text: "second", marks: [anchor] }],
+        },
+      ],
+    }));
+    expect(model.quote).toBe("first second");
+  });
+
+  it("keeps words separated across an unmarked hard break", () => {
+    const marks = [{ type: "comment", attrs: { id: "A" } }];
+    const [model] = buildThreadViewModels([thread("A")], () => ({
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "one", marks },
+            { type: "hardBreak" },
+            { type: "text", text: "two", marks },
+          ],
+        },
+      ],
+    }));
+    expect(model.quote).toBe("one two");
+  });
+
   it("lastActivityAt uses the newest touch (updatedAt beats createdAt)", () => {
     expect(
       lastActivityAt(

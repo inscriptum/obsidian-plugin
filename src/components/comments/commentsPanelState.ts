@@ -19,17 +19,30 @@ export function buildThreadViewModels(
     let quotes = pages.get(thread.noteId);
     if (!quotes) {
       const runs = new Map<string, string>();
-      const visit = (node: JSONContent) => {
+      // Inline formatting splits text nodes within the same text block.
+      const lastSegment = new Map<string, JSONContent>();
+      const visit = (node: JSONContent, parentSegment: JSONContent) => {
         for (const mark of node.marks ?? []) {
           const id = mark.attrs?.id;
           if (mark.type === "comment" && typeof id === "string") {
-            runs.set(id, (runs.get(id) ?? "") + (node.text ?? " "));
+            const previous = runs.get(id) ?? "";
+            const text = node.text ?? " ";
+            const separate =
+              lastSegment.get(id) !== parentSegment &&
+              /\S$/.test(previous) &&
+              /^\S/.test(text);
+            runs.set(id, previous + (separate ? " " : "") + text);
+            lastSegment.set(id, parentSegment);
           }
         }
-        node.content?.forEach(visit);
+        let segment = node;
+        for (const child of node.content ?? []) {
+          visit(child, segment);
+          if (child.type === "hardBreak") segment = child;
+        }
       };
       const doc = readPage(thread.noteId);
-      if (doc) visit(doc);
+      if (doc) visit(doc, doc);
       pages.set(thread.noteId, runs);
       quotes = runs;
     }

@@ -26,6 +26,7 @@
   --ins-border: var(--background-modifier-border);
   --ins-border-strong: color-mix(in srgb, var(--text-normal) 22%, transparent);
   --ins-radius: 10px;
+  --nav-page-gap: 25px;
   /* Fold morph timing (row ↔ page): WAAPI drives the height in TS; these
      time the chrome that rides along — frame fade, margin rhythm, gutter
      glide. One curve everywhere so the whole section moves as one body. */
@@ -91,7 +92,7 @@
 }
 
 .notepad-view-container.notepad-nav-push.notepad-nav-open .notepad-sections {
-  margin-left: 25px; /* hug the drawer instead of centering */
+  margin-left: var(--nav-page-gap); /* hug the drawer instead of centering */
 }
 
 /* Overlay only: the drawer floats above the content, so it needs the

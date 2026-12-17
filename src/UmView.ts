@@ -2254,17 +2254,21 @@ export class UmView extends FileView {
     if (!Number.isFinite(max)) return false;
     const pad = getComputedStyle(scroller);
     const padLeft = parseFloat(pad.paddingLeft) || 0;
+    const commentsMargin = parseFloat(pad.marginRight) || 0;
     // The container itself must not hold side padding either — it is zeroed
     // in styles/um.css, but the check reads the live value so a future
     // theme change cannot silently skew the fit.
     const container = getComputedStyle(this.contentEl);
+    const pageGap = parseFloat(container.getPropertyValue("--nav-page-gap")) || 0;
     const containerPadX =
       (parseFloat(container.paddingLeft) || 0) +
       (parseFloat(container.paddingRight) || 0);
     return (
       this.contentEl.clientWidth -
         containerPadX -
+        commentsMargin -
         NAV_WIDTH -
+        pageGap -
         padLeft -
         this.scrollbarWidth() >=
       max
@@ -3033,6 +3037,7 @@ export class UmView extends FileView {
     }
     this.contentEl.appendChild(panel);
     this.contentEl.addClass("comments-open");
+    this.updateNavMode();
   }
 
   private openCommentsPanel(): void {
@@ -3053,7 +3058,10 @@ export class UmView extends FileView {
     this.commentsPanelEl?.remove();
     this.commentsPanelEl = null;
     this.commentsActiveThreadId = null;
-    this.contentEl.removeClass("comments-open");
+    if (this.contentEl.hasClass("comments-open")) {
+      this.contentEl.removeClass("comments-open");
+      this.updateNavMode();
+    }
   }
 
   /** Focus the start page's editor (cursor lands in its title node). The
