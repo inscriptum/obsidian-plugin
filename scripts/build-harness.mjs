@@ -56,6 +56,7 @@ fs.writeFileSync(
     "export class Vault { constructor() { this.adapter = new DataAdapter(); } on() { return () => {}; } getName() { return 'harness'; } }",
     "export class WorkspaceLeaf { constructor() { this.view = null; } }",
     "export class App {}",
+    "export class Scope { register() {} }",
     "export class View { constructor(leaf) { this.leaf = leaf; this.app = null; this.navigation = true; this.contentEl = document.createElement('div'); } onLoad() {} onUnload() {} }",
     "export class FileView extends View { get vault() { return this.app ? this.app.vault : null; } }",
     "export class Modal { constructor(app) { this.app = app; this.modalEl = document.createElement('div'); this.titleEl = document.createElement('div'); this.contentEl = document.createElement('div'); } open() {} close() {} onOpen() {} onClose() {} }",

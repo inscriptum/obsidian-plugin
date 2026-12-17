@@ -14,6 +14,12 @@ import {
 const cls = (...parts: Array<string | false | null | undefined>) =>
   parts.filter(Boolean).join(" ");
 
+const isSubmitShortcut = (event: KeyboardEvent) =>
+  event.key === "Enter" &&
+  (event.metaKey || event.ctrlKey) &&
+  !event.shiftKey &&
+  !event.isComposing;
+
 const dateFormat = new Intl.DateTimeFormat(undefined, {
   month: "short",
   day: "numeric",
@@ -172,6 +178,13 @@ export const CommentsPanelElement = litView.element({
                       editingKey = `${thread.id}:${comment.id}`;
                       editDraft = comment.content;
                       refresh();
+                      window.requestAnimationFrame(() => {
+                        root
+                          .querySelector<HTMLTextAreaElement>(
+                            ".ins-comments-edit-editor textarea",
+                          )
+                          ?.focus();
+                      });
                     }}
                   >
                     {bubbleIconNodes.pencil()}
@@ -200,7 +213,8 @@ export const CommentsPanelElement = litView.element({
                     editDraft = (e.target as HTMLTextAreaElement).value;
                   }}
                   onkeydown={(e: KeyboardEvent) => {
-                    if (e.key === "Enter" && !e.shiftKey) {
+                    if (isSubmitShortcut(e)) {
+                      e.stopPropagation();
                       e.preventDefault();
                       submitEdit(thread.id, comment.id);
                     } else if (e.key === "Escape") {
@@ -375,7 +389,11 @@ export const CommentsPanelElement = litView.element({
                 });
               }}
               onkeydown={(e: KeyboardEvent) => {
-                if (e.key === "Escape") {
+                if (isSubmitShortcut(e)) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (composerDraft.trim()) submitComposer();
+                } else if (e.key === "Escape") {
                   e.preventDefault();
                   composerDraft = "";
                   props.onCancelComposer();

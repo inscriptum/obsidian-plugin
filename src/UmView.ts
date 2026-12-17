@@ -7,6 +7,7 @@ import {
   Menu,
   Notice,
   Platform,
+  Scope,
   setIcon,
   TFile,
   WorkspaceLeaf,
@@ -533,6 +534,19 @@ export class UmView extends FileView {
 
   constructor(leaf: WorkspaceLeaf) {
     super(leaf);
+    if (!this.app?.scope) return; // Standalone harness has no host keymap.
+    // Obsidian consumes Mod+Enter before the textarea receives keydown.
+    this.scope = new Scope(this.app.scope);
+    this.scope.register(["Mod"], "Enter", (event) => {
+      const field = event.target;
+      if (!(field instanceof HTMLTextAreaElement) || !this.commentsPanelEl?.contains(field)) return;
+      if (!event.isComposing && field.value.trim()) {
+        field.parentElement?.querySelector<HTMLButtonElement>(
+          ".ins-comments-primary, .ins-comments-tool",
+        )?.click();
+      }
+      return false;
+    });
   }
 
   getViewType(): string {

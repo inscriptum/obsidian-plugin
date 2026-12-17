@@ -1520,7 +1520,7 @@ button.notepad-sheet-row.is-danger svg {
    cut rendered default gray buttons with zero-width svgs). ── */
 
 .notepad-view-container.comments-open:not(.is-phone) .notepad-scroller {
-  margin-right: clamp(0px, (100% - 640px) * 100, 320px);
+  margin-right: min(320px, max(0px, 100% - 240px));
 }
 
 .notepad-comments {
