@@ -88,7 +88,6 @@ import {
 import {
   findCommentRanges,
   getCommentRanges,
-  jsonHasCommentMark,
   refreshComments,
   stripCommentMarkFromJson,
   type CommentThread,
@@ -444,7 +443,7 @@ export class UmView extends FileView {
   /** Composer state of a brand-new thread (bubble-menu flow): the anchor
    *  mark is already set; the thread itself is created only when the first
    *  comment is saved. Cancel → the anchor is discarded. */
-  private commentsComposer: { threadId: string; noteId: string } | null = null;
+  private commentsComposer: { threadId: string; noteId: string; quote: string } | null = null;
   /** Thread card the panel highlights (last jumped to). */
   private commentsActiveThreadId: string | null = null;
   /** Read cache over the notepad's thread store — the decoration hooks run
@@ -2960,17 +2959,9 @@ export class UmView extends FileView {
   private refreshCommentsModels(): void {
     const um = this.um;
     if (!this.commentsPanelEl || !um) return;
-    const noteTitles = new Map<string, string>();
-    for (const descriptor of um.notes()) {
-      noteTitles.set(descriptor.id, descriptor.title ?? "");
-    }
     const models: ThreadViewModel[] = buildThreadViewModels(
       this.allThreads(),
-      noteTitles,
-      (thread) => {
-        const doc = um.noteContent(thread.noteId);
-        return doc ? jsonHasCommentMark(doc, thread.id) : false;
-      },
+      (id) => um.noteContent(id),
     );
     this.commentsPanelEl.props.threads = models;
     this.commentsPanelEl.props.composer = this.commentsComposer;
@@ -3111,7 +3102,7 @@ export class UmView extends FileView {
       new Notice("Comments are not supported in this content");
       return;
     }
-    this.commentsComposer = { threadId, noteId: handle.id };
+    this.commentsComposer = { threadId, noteId: handle.id, quote: state.doc.textBetween(from, to, " ") };
     this.openCommentsPanel();
   }
 

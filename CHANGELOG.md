@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- See the highlighted passage while writing a multiline comment and in each discussion. On wide screens, the document moves aside to keep the text visible.
 - Explore a richer sample notebook and a new visual tour in the README.
 - Find GitHub, feedback, and review links in Inscriptum settings; the README now explains notebooks and their format.
 
