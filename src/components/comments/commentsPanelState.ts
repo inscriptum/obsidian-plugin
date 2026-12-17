@@ -1,30 +1,53 @@
+import type { JSONContent } from "../../texto/core/@types";
 import type { CommentThread } from "../../texto/extensions/comment";
 
 /** Sidebar segment filter: Open / Resolved. */
 export type CommentsFilter = "open" | "resolved";
 
-/** What the panel renders for one thread: the thread plus everything the
- *  view resolved for it (anchor presence for the orphan badge, page title). */
 export interface ThreadViewModel {
   thread: CommentThread;
-  /** False → the anchor text is gone from the page ("anchor removed",
-   *  orphan policy: the thread stays until deleted manually). */
-  hasAnchor: boolean;
-  noteTitle: string;
+  quote: string | null;
 }
 
-/** View models for the panel. `anchorPresence` and the title map come from
- *  the view — the panel itself stays editor-free. */
+/** Collect marked runs once per page, including runs split by formatting. */
 export function buildThreadViewModels(
   threads: CommentThread[],
-  noteTitles: Map<string, string>,
-  anchorPresence: (thread: CommentThread) => boolean,
+  readPage: (id: string) => JSONContent | null | undefined,
 ): ThreadViewModel[] {
-  return threads.map((thread) => ({
-    thread,
-    hasAnchor: anchorPresence(thread),
-    noteTitle: noteTitles.get(thread.noteId) ?? "",
-  }));
+  const pages = new Map<string, Map<string, string>>();
+  return threads.map((thread) => {
+    let quotes = pages.get(thread.noteId);
+    if (!quotes) {
+      const runs = new Map<string, string>();
+      // Inline formatting splits text nodes within the same text block.
+      const lastSegment = new Map<string, JSONContent>();
+      const visit = (node: JSONContent, parentSegment: JSONContent) => {
+        for (const mark of node.marks ?? []) {
+          const id = mark.attrs?.id;
+          if (mark.type === "comment" && typeof id === "string") {
+            const previous = runs.get(id) ?? "";
+            const text = node.text ?? " ";
+            const separate =
+              lastSegment.get(id) !== parentSegment &&
+              /\S$/.test(previous) &&
+              /^\S/.test(text);
+            runs.set(id, previous + (separate ? " " : "") + text);
+            lastSegment.set(id, parentSegment);
+          }
+        }
+        let segment = node;
+        for (const child of node.content ?? []) {
+          visit(child, segment);
+          if (child.type === "hardBreak") segment = child;
+        }
+      };
+      const doc = readPage(thread.noteId);
+      if (doc) visit(doc, doc);
+      pages.set(thread.noteId, runs);
+      quotes = runs;
+    }
+    return { thread, quote: quotes.get(thread.id)?.trim() ?? null };
+  });
 }
 
 /** Newest comment touch (creation or edit) — the Open list sorts by it. */

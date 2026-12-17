@@ -20,43 +20,86 @@ const thread = (
   noteId: opts.noteId ?? "page1",
   resolved: opts.resolved ?? false,
   ...(opts.resolvedAt != null ? { resolvedAt: opts.resolvedAt } : {}),
-  comments:
-    opts.comments?.map(([content, createdAt, updatedAt], i) => ({
-      id: `${id}-c${i}`,
-      author: "You",
-      content,
-      createdAt,
-      ...(updatedAt != null ? { updatedAt } : {}),
-    })) ?? [
-      { id: `${id}-c0`, author: "You", content: "first", createdAt: 1000 },
-    ],
+  comments: opts.comments?.map(([content, createdAt, updatedAt], i) => ({
+    id: `${id}-c${i}`,
+    author: "You",
+    content,
+    createdAt,
+    ...(updatedAt != null ? { updatedAt } : {}),
+  })) ?? [{ id: `${id}-c0`, author: "You", content: "first", createdAt: 1000 }],
 });
 
 const model = (thread: CommentThread, hasAnchor = true): ThreadViewModel => ({
   thread,
-  hasAnchor,
-  noteTitle: thread.noteId === "page1" ? "Page one" : "Page two",
+  quote: hasAnchor ? "Text" : null,
 });
 
 describe("comments panel state", () => {
-  it("builds view models with anchor presence and page titles", () => {
+  it("joins formatted runs and isolates threads and missing anchors", () => {
+    const run = (id: string, text: string) => ({
+      type: "text",
+      text,
+      marks: [{ type: "comment", attrs: { id } }],
+    });
     const models = buildThreadViewModels(
-      [thread("T1"), thread("T2", { noteId: "page2" })],
-      new Map([
-        ["page1", "Page one"],
-        ["page2", "Page two"],
-      ]),
-      (t) => t.id !== "T2", // T2's anchor is gone
+      [thread("A"), thread("B"), thread("C")],
+      () => ({
+        content: [run("A", "first "), run("A", "quote"), run("B", "second")],
+      }),
     );
-    expect(models).toHaveLength(2);
-    expect(models[0]).toMatchObject({ hasAnchor: true, noteTitle: "Page one" });
-    expect(models[1]).toMatchObject({ hasAnchor: false, noteTitle: "Page two" });
+    expect(models.map((item) => item.quote)).toEqual([
+      "first quote",
+      "second",
+      null,
+    ]);
+  });
+
+  it("separates blocks without splitting a word at a formatting change", () => {
+    const anchor = { type: "comment", attrs: { id: "A" } };
+    const [model] = buildThreadViewModels([thread("A")], () => ({
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "fi", marks: [anchor] },
+            { type: "text", text: "rst", marks: [anchor, { type: "bold" }] },
+          ],
+        },
+        {
+          type: "paragraph",
+          content: [{ type: "text", text: "second", marks: [anchor] }],
+        },
+      ],
+    }));
+    expect(model.quote).toBe("first second");
+  });
+
+  it("keeps words separated across an unmarked hard break", () => {
+    const marks = [{ type: "comment", attrs: { id: "A" } }];
+    const [model] = buildThreadViewModels([thread("A")], () => ({
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "one", marks },
+            { type: "hardBreak" },
+            { type: "text", text: "two", marks },
+          ],
+        },
+      ],
+    }));
+    expect(model.quote).toBe("one two");
   });
 
   it("lastActivityAt uses the newest touch (updatedAt beats createdAt)", () => {
     expect(
       lastActivityAt(
-        thread("T1", { comments: [["a", 1000], ["b", 2000, 3000]] }),
+        thread("T1", {
+          comments: [
+            ["a", 1000],
+            ["b", 2000, 3000],
+          ],
+        }),
       ),
     ).toBe(3000);
     expect(lastActivityAt(thread("T1"))).toBe(1000);

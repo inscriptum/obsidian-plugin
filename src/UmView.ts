@@ -7,6 +7,7 @@ import {
   Menu,
   Notice,
   Platform,
+  Scope,
   setIcon,
   TFile,
   WorkspaceLeaf,
@@ -88,7 +89,6 @@ import {
 import {
   findCommentRanges,
   getCommentRanges,
-  jsonHasCommentMark,
   refreshComments,
   stripCommentMarkFromJson,
   type CommentThread,
@@ -444,7 +444,7 @@ export class UmView extends FileView {
   /** Composer state of a brand-new thread (bubble-menu flow): the anchor
    *  mark is already set; the thread itself is created only when the first
    *  comment is saved. Cancel → the anchor is discarded. */
-  private commentsComposer: { threadId: string; noteId: string } | null = null;
+  private commentsComposer: { threadId: string; noteId: string; quote: string } | null = null;
   /** Thread card the panel highlights (last jumped to). */
   private commentsActiveThreadId: string | null = null;
   /** Read cache over the notepad's thread store — the decoration hooks run
@@ -534,6 +534,19 @@ export class UmView extends FileView {
 
   constructor(leaf: WorkspaceLeaf) {
     super(leaf);
+    if (!this.app?.scope) return; // Standalone harness has no host keymap.
+    // Obsidian consumes Mod+Enter before the textarea receives keydown.
+    this.scope = new Scope(this.app.scope);
+    this.scope.register(["Mod"], "Enter", (event) => {
+      const field = event.target;
+      if (!(field instanceof HTMLTextAreaElement) || !this.commentsPanelEl?.contains(field)) return;
+      if (!event.isComposing && field.value.trim()) {
+        field.parentElement?.querySelector<HTMLButtonElement>(
+          ".ins-comments-primary, .ins-comments-tool",
+        )?.click();
+      }
+      return false;
+    });
   }
 
   getViewType(): string {
@@ -2241,17 +2254,21 @@ export class UmView extends FileView {
     if (!Number.isFinite(max)) return false;
     const pad = getComputedStyle(scroller);
     const padLeft = parseFloat(pad.paddingLeft) || 0;
+    const commentsMargin = parseFloat(pad.marginRight) || 0;
     // The container itself must not hold side padding either — it is zeroed
     // in styles/um.css, but the check reads the live value so a future
     // theme change cannot silently skew the fit.
     const container = getComputedStyle(this.contentEl);
+    const pageGap = parseFloat(container.getPropertyValue("--nav-page-gap")) || 0;
     const containerPadX =
       (parseFloat(container.paddingLeft) || 0) +
       (parseFloat(container.paddingRight) || 0);
     return (
       this.contentEl.clientWidth -
         containerPadX -
+        commentsMargin -
         NAV_WIDTH -
+        pageGap -
         padLeft -
         this.scrollbarWidth() >=
       max
@@ -2960,17 +2977,9 @@ export class UmView extends FileView {
   private refreshCommentsModels(): void {
     const um = this.um;
     if (!this.commentsPanelEl || !um) return;
-    const noteTitles = new Map<string, string>();
-    for (const descriptor of um.notes()) {
-      noteTitles.set(descriptor.id, descriptor.title ?? "");
-    }
     const models: ThreadViewModel[] = buildThreadViewModels(
       this.allThreads(),
-      noteTitles,
-      (thread) => {
-        const doc = um.noteContent(thread.noteId);
-        return doc ? jsonHasCommentMark(doc, thread.id) : false;
-      },
+      (id) => um.noteContent(id),
     );
     this.commentsPanelEl.props.threads = models;
     this.commentsPanelEl.props.composer = this.commentsComposer;
@@ -3028,6 +3037,7 @@ export class UmView extends FileView {
     }
     this.contentEl.appendChild(panel);
     this.contentEl.addClass("comments-open");
+    this.updateNavMode();
   }
 
   private openCommentsPanel(): void {
@@ -3048,7 +3058,10 @@ export class UmView extends FileView {
     this.commentsPanelEl?.remove();
     this.commentsPanelEl = null;
     this.commentsActiveThreadId = null;
-    this.contentEl.removeClass("comments-open");
+    if (this.contentEl.hasClass("comments-open")) {
+      this.contentEl.removeClass("comments-open");
+      this.updateNavMode();
+    }
   }
 
   /** Focus the start page's editor (cursor lands in its title node). The
@@ -3111,7 +3124,7 @@ export class UmView extends FileView {
       new Notice("Comments are not supported in this content");
       return;
     }
-    this.commentsComposer = { threadId, noteId: handle.id };
+    this.commentsComposer = { threadId, noteId: handle.id, quote: state.doc.textBetween(from, to, " ") };
     this.openCommentsPanel();
   }
 

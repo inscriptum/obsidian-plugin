@@ -14,6 +14,12 @@ import {
 const cls = (...parts: Array<string | false | null | undefined>) =>
   parts.filter(Boolean).join(" ");
 
+const isSubmitShortcut = (event: KeyboardEvent) =>
+  event.key === "Enter" &&
+  (event.metaKey || event.ctrlKey) &&
+  !event.shiftKey &&
+  !event.isComposing;
+
 const dateFormat = new Intl.DateTimeFormat(undefined, {
   month: "short",
   day: "numeric",
@@ -33,14 +39,17 @@ const formatTime = (ms: number) => dateFormat.format(new Date(ms));
 export const CommentsPanelElement = litView.element({
   props: {
     threads: p.req<ThreadViewModel[]>(),
-    composer: p.req<{ threadId: string; noteId: string } | null>(),
+    composer: p.req<{
+      threadId: string;
+      noteId: string;
+      quote: string;
+    } | null>(),
     activeThreadId: p.req<string | null>(),
     onSubmitComposer: p.req<(threadId: string, text: string) => void>(),
     onCancelComposer: p.req<() => void>(),
     onReply: p.req<(threadId: string, text: string) => void>(),
-    onEditComment: p.req<
-      (threadId: string, commentId: string, text: string) => void
-    >(),
+    onEditComment:
+      p.req<(threadId: string, commentId: string, text: string) => void>(),
     onDeleteComment: p.req<(threadId: string, commentId: string) => void>(),
     onResolveThread: p.req<(threadId: string, resolved: boolean) => void>(),
     onDeleteThread: p.req<(threadId: string) => void>(),
@@ -65,9 +74,10 @@ export const CommentsPanelElement = litView.element({
 
   // eslint-disable-next-line @typescript-eslint/no-this-alias -- generator component: needs external this reference for the composer focus lookup
   const root: HTMLElement = this;
+  const headingId = "comments-" + crypto.randomUUID();
 
   const getComposerInput = () =>
-    root.querySelector<HTMLInputElement>(".ins-comments-composer input");
+    root.querySelector<HTMLTextAreaElement>(".ins-comments-composer textarea");
 
   const refresh = () => {
     void this.next();
@@ -128,7 +138,7 @@ export const CommentsPanelElement = litView.element({
             title="Reveal in text"
             onclick={() => props.onOpenThread(thread.id)}
           >
-            {item.noteTitle || "Page"}
+            {item.quote ?? "Anchor removed"}
           </button>
           <span class="ins-comments-card-tools">
             <button
@@ -140,25 +150,17 @@ export const CommentsPanelElement = litView.element({
             >
               {bubbleIconNodes.check()}
             </button>
-            <button
-              type="button"
-              class="ins-comments-tool is-danger"
-              title="Delete thread"
-              aria-label="Delete thread"
-              onclick={() => props.onDeleteThread(thread.id)}
-            >
-              {bubbleIconNodes.trash()}
-            </button>
           </span>
         </header>
 
         {thread.resolved ? (
           <div class="ins-comments-resolved-banner">
-            Resolved{thread.resolvedAt ? ` · ${formatTime(thread.resolvedAt)}` : ""}
+            Resolved
+            {thread.resolvedAt ? ` · ${formatTime(thread.resolvedAt)}` : ""}
           </div>
         ) : null}
 
-        {thread.comments.map((comment) => (
+        {thread.comments.map((comment, index) => (
           <div class="ins-comments-entry" key={comment.id}>
             <div class="ins-comments-entry-head">
               <span class="ins-comments-entry-author">{comment.author}</span>
@@ -166,17 +168,53 @@ export const CommentsPanelElement = litView.element({
                 {formatTime(comment.createdAt)}
                 {comment.updatedAt ? " (edited)" : ""}
               </span>
+              {isEditing(comment.id) ? null : (
+                <div class="ins-comments-entry-actions">
+                  <button
+                    type="button"
+                    class="ins-comments-tool"
+                    aria-label="Edit comment"
+                    onclick={() => {
+                      editingKey = `${thread.id}:${comment.id}`;
+                      editDraft = comment.content;
+                      refresh();
+                      window.requestAnimationFrame(() => {
+                        root
+                          .querySelector<HTMLTextAreaElement>(
+                            ".ins-comments-edit-editor textarea",
+                          )
+                          ?.focus();
+                      });
+                    }}
+                  >
+                    {bubbleIconNodes.pencil()}
+                  </button>
+                  <button
+                    type="button"
+                    class="ins-comments-tool is-danger"
+                    aria-label={index === 0 ? "Delete thread" : "Delete reply"}
+                    onclick={() =>
+                      index === 0
+                        ? props.onDeleteThread(thread.id)
+                        : props.onDeleteComment(thread.id, comment.id)
+                    }
+                  >
+                    {bubbleIconNodes.trash()}
+                  </button>
+                </div>
+              )}
             </div>
             {isEditing(comment.id) ? (
               <div class="ins-comments-inline-editor ins-comments-edit-editor">
-                <input
-                  type="text"
+                <textarea
+                  aria-label="Edit comment"
                   value={editDraft}
                   oninput={(e: Event) => {
-                    editDraft = (e.target as HTMLInputElement).value;
+                    editDraft = (e.target as HTMLTextAreaElement).value;
                   }}
                   onkeydown={(e: KeyboardEvent) => {
-                    if (e.key === "Enter") {
+                    if (isSubmitShortcut(e)) {
+                      e.stopPropagation();
                       e.preventDefault();
                       submitEdit(thread.id, comment.id);
                     } else if (e.key === "Escape") {
@@ -197,36 +235,10 @@ export const CommentsPanelElement = litView.element({
                 </button>
               </div>
             ) : (
-              <>
-                <div class="ins-comments-entry-text">{comment.content}</div>
-                <div class="ins-comments-entry-actions">
-                  <button
-                    type="button"
-                    class="ins-comments-entry-action"
-                    onclick={() => {
-                      editingKey = `${thread.id}:${comment.id}`;
-                      editDraft = comment.content;
-                      refresh();
-                    }}
-                  >
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    class="ins-comments-entry-action"
-                    onclick={() => props.onDeleteComment(thread.id, comment.id)}
-                  >
-                    Delete
-                  </button>
-                </div>
-              </>
+              <div class="ins-comments-entry-text">{comment.content}</div>
             )}
           </div>
         ))}
-
-        {!item.hasAnchor ? (
-          <div class="ins-comments-orphan">Anchor removed</div>
-        ) : null}
 
         {replyThreadId === thread.id ? (
           <div class="ins-comments-inline-editor ins-comments-reply-editor">
@@ -310,16 +322,25 @@ export const CommentsPanelElement = litView.element({
     const visible = filterThreads(items, filter);
 
     props = yield (
-      <div class="ins-comments-panel" role="complementary" aria-label="Comments">
+      <div
+        class="ins-comments-panel"
+        role="complementary"
+        aria-labelledby={headingId}
+      >
         {/* Phone-only drag affordance; the drag-dismiss handler also
             engages from the header. Hidden on desktop via CSS. */}
         <div class="ins-comments-grab"></div>
         <header class="ins-comments-head">
-          <span class="ins-comments-title">Comments</span>
+          <span id={headingId} class="ins-comments-title">
+            Comments
+          </span>
           <div class="ins-comments-filter" role="tablist">
             <button
               type="button"
-              class={cls("ins-comments-filter-seg", filter === "open" && "is-active")}
+              class={cls(
+                "ins-comments-filter-seg",
+                filter === "open" && "is-active",
+              )}
               onclick={() => {
                 filter = "open";
                 refresh();
@@ -329,7 +350,10 @@ export const CommentsPanelElement = litView.element({
             </button>
             <button
               type="button"
-              class={cls("ins-comments-filter-seg", filter === "resolved" && "is-active")}
+              class={cls(
+                "ins-comments-filter-seg",
+                filter === "resolved" && "is-active",
+              )}
               onclick={() => {
                 filter = "resolved";
                 refresh();
@@ -351,17 +375,24 @@ export const CommentsPanelElement = litView.element({
 
         {composer ? (
           <div class="ins-comments-composer">
-            <input
-              type="text"
+            <div class="ins-comments-quote">{composer.quote}</div>
+            <textarea
+              rows={2}
               placeholder="Add comment…"
               value={composerDraft}
               oninput={(e: Event) => {
-                composerDraft = (e.target as HTMLInputElement).value;
+                const field = e.target as HTMLTextAreaElement;
+                composerDraft = field.value;
+                field.setCssProps({ "--composer-height": "auto" });
+                field.setCssProps({
+                  "--composer-height": field.scrollHeight + 2 + "px",
+                });
               }}
               onkeydown={(e: KeyboardEvent) => {
-                if (e.key === "Enter") {
+                if (isSubmitShortcut(e)) {
                   e.preventDefault();
-                  submitComposer();
+                  e.stopPropagation();
+                  if (composerDraft.trim()) submitComposer();
                 } else if (e.key === "Escape") {
                   e.preventDefault();
                   composerDraft = "";
@@ -371,13 +402,6 @@ export const CommentsPanelElement = litView.element({
             />
             <button
               type="button"
-              class="ins-comments-primary"
-              onclick={submitComposer}
-            >
-              Comment
-            </button>
-            <button
-              type="button"
               class="ins-comments-reply"
               onclick={() => {
                 composerDraft = "";
@@ -385,6 +409,13 @@ export const CommentsPanelElement = litView.element({
               }}
             >
               Cancel
+            </button>
+            <button
+              type="button"
+              class="ins-comments-primary"
+              onclick={submitComposer}
+            >
+              Comment
             </button>
           </div>
         ) : null}
