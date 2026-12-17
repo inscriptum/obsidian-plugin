@@ -677,6 +677,23 @@ export default class NotesPlugin extends Plugin {
   }
 }
 
+function supportLinks(): DocumentFragment {
+  const fragment = createFragment();
+  for (const [index, [label, url]] of [
+    ["Star on GitHub", "https://github.com/inscriptum/obsidian-plugin"],
+    ["Feedback and issues", "https://github.com/inscriptum/obsidian-plugin/issues"],
+    ["Rate & review", "https://www.obsidianstats.com/plugins/inscriptum"],
+  ].entries()) {
+    if (index) fragment.append(" · ");
+    const link = createEl("a");
+    link.href = url;
+    link.textContent = label;
+    link.className = "external-link";
+    fragment.append(link);
+  }
+  return fragment;
+}
+
 class InscriptumSettingTab extends PluginSettingTab {
   plugin: NotesPlugin;
 
@@ -691,6 +708,7 @@ class InscriptumSettingTab extends PluginSettingTab {
    *  framework skips `display()` when this returns a non-empty array. */
   getSettingDefinitions(): SettingDefinitionItem[] {
     return [
+      { name: "Support", desc: supportLinks() },
       {
         control: {
           type: "text",
@@ -774,6 +792,8 @@ class InscriptumSettingTab extends PluginSettingTab {
   display(): void {
     const { containerEl } = this;
     containerEl.empty();
+
+    new Setting(containerEl).setName("Support").setDesc(supportLinks());
 
     new Setting(containerEl)
       .setName("Export folder")

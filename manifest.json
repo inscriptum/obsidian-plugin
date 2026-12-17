@@ -3,7 +3,7 @@
   "name": "Inscriptum",
   "version": "0.21.1",
   "minAppVersion": "1.6.6",
-  "description": "Local-first rich text editor.",
+  "description": "Multi-page documents for Obsidian.",
   "author": "sumbad",
   "isDesktopOnly": false
 }

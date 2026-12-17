@@ -19,7 +19,7 @@ resaves it, so a notebook can hold pages of several ages at once.
 ## Where the content comes from
 
 The body is the public demo document
-[`demo/Inscriptum — Project Brief.note`](../../../demo/Inscriptum%20—%20Project%20Brief.note),
+[`demo/Inscriptum — Project Brief.note`](Inscriptum%20—%20Project%20Brief.note),
 written by an early plugin build and unchanged since 2026-08-23. The pages
 here put that document into the header and version shapes of their time:
 

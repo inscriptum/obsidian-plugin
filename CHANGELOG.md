@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Explore a richer sample notebook and a new visual tour in the README.
+- Find GitHub, feedback, and review links in Inscriptum settings; the README now explains notebooks and their format.
+
 - Create notebooks with one action and organize their content into pages. Existing .note files remain supported.
 - Notebooks now have a distinctive icon on tabs and when creating a notebook.
 
