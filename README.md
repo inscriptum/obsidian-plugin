@@ -2,29 +2,37 @@
 
 **Multi-page documents for Obsidian.**
 
+*Structure your thoughts. Make sense of complexity.*
+
 [![Obsidian plugin](https://img.shields.io/badge/Obsidian-plugin-blueviolet?logo=obsidian&logoColor=white)](https://community.obsidian.md/plugins/inscriptum)
 [![Latest release](https://img.shields.io/github/v/release/inscriptum/obsidian-plugin?logo=github)](https://github.com/inscriptum/obsidian-plugin/releases/latest)
 [![License](https://img.shields.io/github/license/inscriptum/obsidian-plugin)](LICENSE)
 
 ![Inscriptum: one file, many pages, with a project notebook open in Obsidian](demo/cover.png)
 
-## One project. All its pages. One file.
+## One file. Many pages. A clearer picture.
 
-Turn a collection of related notes into a notebook you can actually navigate. Keep the plan, meeting notes, decisions, and resources together; fold away what you don't need and search the whole project when you do.
+Complex ideas are easier to understand when you can see how their parts fit together.
+
+Inscriptum brings structured, multi-page documents to Obsidian. Break a complex topic into pages, highlight what matters, visualize relationships, and explore details at your own pace.
+
+Whether you're reviewing a technical report, studying a new subject, planning a business, or working alongside an AI agent, Inscriptum helps you keep the bigger picture in sight.
+
+Each notebook lives in a single `.um` file inside your vault.
 
 **[Install Inscriptum](https://community.obsidian.md/plugins/inscriptum)** · **[Explore the sample notebook](#try-it-in-a-minute)** · **[Share feedback](https://github.com/inscriptum/obsidian-plugin/issues)**
 
 ## A notebook that grows with your ideas
 
-**Write naturally.** Format as you go with headings, checklists, tables, images, links, code blocks, and Mermaid diagrams. Select text for quick formatting or use the toolbar to add a block.
+**Read at your own pace.** Start with an overview, then open the page that interests you. Fold sections to focus on the essentials and search the whole notebook, even inside folded sections.
 
-**Keep the big picture.** Give each part of your project a page, navigate from the pages menu, and search across the whole notebook — even inside folded sections.
+**Write naturally.** Format as you go with headings, checklists, tables, images, links, code blocks, and Mermaid diagrams. Select text for quick formatting or use the toolbar to add a block.
 
 **Pick up where you left off.** The same notebook works on desktop and mobile. On your phone, the toolbar puts text, lists, tables, and media within reach.
 
 ![Desktop project plan with tasks, a table and a diagram alongside the notebook and text menu on mobile](demo/workspace.png)
 
-**Keep your work local.** Notebooks live in your vault as `.um` files; there is no account or cloud service. An `.um` file is a ZIP container with its pages and embedded assets, not a Markdown file, and requires Inscriptum to edit. Your existing `.md` notes keep working in Obsidian as usual. Export a notebook as a self-contained website when you want to share it.
+**Keep your work local.** No account or cloud service is required. Each `.um` file is a ZIP container holding the pages and embedded assets. You need Inscriptum to edit it in Obsidian. Your existing Markdown notes keep working as usual. Export a notebook as a self-contained website when you want to share it.
 
 ## Try it in a minute
 
@@ -84,11 +92,17 @@ the Standard plan, so the plugin folder is **not synced** there: on your other
 devices, install or update Inscriptum yourself (community list or a manual
 copy). Everything else in the vault syncs as usual.
 
+## Support Inscriptum
+
+Inscriptum is free and open source. If it helps you structure your thoughts and make sense of complexity, consider supporting the project.
+
+- ⭐ **[Star on GitHub](https://github.com/inscriptum/obsidian-plugin)** — help others discover Inscriptum.
+- 💜 **[Rate & review on ObsidianStats](https://www.obsidianstats.com/plugins/inscriptum)** — share your experience.
+- 💬 **[Share feedback](https://github.com/inscriptum/obsidian-plugin/issues)** — help shape its future.
+
 ## Contributing
 
 Development setup, tests and the release process are described in [CONTRIBUTING.md](CONTRIBUTING.md).
-
-If Inscriptum is useful to you, consider [starring the project](https://github.com/inscriptum/obsidian-plugin) or leaving a [rating and review](https://www.obsidianstats.com/plugins/inscriptum). Questions and feedback are welcome in [Issues](https://github.com/inscriptum/obsidian-plugin/issues).
 
 ## License
 
