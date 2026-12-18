@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+---
+
+## [Unreleased]
+
+### Changed
+
+- Use allowed description inside manifest
+
+---
+
 ## [0.22.0] - 2026-12-17
 
 ### Changed
@@ -12,9 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - See the highlighted passage while writing a multiline comment and in each discussion. Press Cmd+Enter or Ctrl+Enter to post or save changes. When comments are open, page navigation moves over the document if there isn’t room for both panels beside it.
 - Explore a richer sample notebook and a new visual tour in the README.
 - Find GitHub, feedback, and review links in Inscriptum settings; the README now explains notebooks and their format.
-
 - Create notebooks with one action and organize their content into pages. Existing .note files remain supported.
 - Notebooks now have a distinctive icon on tabs and when creating a notebook.
+
+---
 
 ## [0.21.1] - 2026-12-15
 
@@ -25,6 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Website exports now name their local stylesheet `main.css`.
+
+---
 
 ## [0.21.0] - 2026-12-11
 
@@ -37,6 +50,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notepad page profiles are included in the schema used by the plugin and Node export kit.
 - The Node export kit upgrades older notepad pages to the current format with the plugin's own migrations, so notebooks saved by earlier versions can be exported by insum.
 
+---
+
 ## [0.20.0] - 2026-12-03
 
 ### Added
@@ -48,6 +63,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Wikilinks report unavailable files and offer a choice before opening hidden files externally.
 - Task list text uses the available line width consistently across themes.
+
+---
 
 ## [0.19.0] - 2026-11-30
 
@@ -73,6 +90,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - HTML exports load Mermaid from a pinned CDN and retain source text when scripts or the network are unavailable or rendering fails.
 - Shared HTML export core for browser and Node hosts, with portable resource adapters and notebook page diagnostics.
 
+---
+
 ## [0.18.0] - 2026-11-28
 
 ### Added
@@ -83,18 +102,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Wikilink suggestions stay closed after leaving the editor and no longer scan Git internals. Printing a notepad website includes all pages without changing their saved fold state.
-
 - Full notepad exports keep the cover open and match the editor’s folded rows, including page numbers, word counts and update dates; expand and collapse controls now live in the pages menu in both the editor and exports.
-
 - Text copied from a table cell now pastes at the cursor or replaces the selected text without replacing the whole cell.
 - Unchecked task checkboxes are easier to see in Obsidian's default light and dark themes.
+
+---
 
 ## [0.17.0] - 2026-11-26
 
 ### Added
 
 - A quick "New um" action — ribbon, explorer, folder menu, the empty-tab screen and a command with hotkey support create a notepad in one step, named Notepad, Notepad 1 and so on in the folder Obsidian uses for new notes.
-
 - Export any notepad page as a standalone website from its page menu, with only that page’s content and images. The desktop page menu also holds Delete to keep the toolbar compact.
 
 ### Added
@@ -104,7 +122,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Escape closes document search from the search field or editor and returns focus to the editor.
-
 - Page website exports now handle Windows-reserved titles and keep private source paths out of ownership files, including when re-exporting older folders.
 - Page website exports now use readable folder names from their titles, with suffixes only when names collide.
 - The picture menu again sits right next to the selected picture in themes that add their own margins around images (like Notation 2).
@@ -113,12 +130,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notepad website exports now include images linked from the vault as well as pictures packed inside the notepad.
 - Repeated page exports keep their pictures when started together, and exporting a small page uses less memory in large notepads.
 
+---
+
 ## [0.16.0] - 2026-11-19
 
 ### Changed
 
 - Mobile editor menus now distinguish the open panel from active formatting.
-
 - Highlight text in one tap and choose its color from the marker menu; your last choice is remembered on desktop and mobile. New highlights start yellow, the palette fits in one row, and on phones the marker sits beside Bold and Italic without hiding the keyboard.
 - Comment anchors use a translucent theme accent so they stand apart from text highlights.
 - On phones, Bold, Italic and Link now sit right in the editor menu bar — one tap instead of opening a panel first — and the button shows when a mixed selection is only partly formatted.
@@ -130,11 +148,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Highlight shortcuts now remove an existing highlight regardless of its color; the color picker and mobile menu icons update correctly.
-
 - On phones, the editor keeps the selection or caret visible while menus are open, and selecting a diagram no longer opens the keyboard.
 - Phone menu panels now stay aligned and keep the keyboard hidden while applying formatting.
 - Long selections keep their formatting menu, right-aligned text stays clear of page controls, and custom color palettes remain usable on touch screens and short windows.
 - The selection menus now stay clear of the note toolbar: a selection in the first row opens the menu below itself instead of covering the toolbar, and panels that don't fit on screen scroll inside instead of spilling past the window edge.
+
+---
 
 ## [0.15.0] - 2026-11-15
 
@@ -154,6 +173,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Android: resizing an image no longer opens the app's side panel — the drag on its resize handles is no longer mistaken for a shell swipe, and the width commits as before.
 - Tabs for .um notepad files now show an icon — the same notebook-pen as regular notes. The app had been asking Obsidian for an icon name that doesn't exist, so the tab stayed blank.
 
+---
+
 ## [0.14.1] - 2026-11-06
 
 ### Added
@@ -164,6 +185,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Android: resizing the edge columns of a table no longer opens the app's side panel — the resize drag is no longer mistaken for a shell swipe, and the new column width applies as before.
 - Android: the table toolbar's Copy then Paste now puts the copied values into the target cells instead of raw table markup.
+
+---
 
 ## [0.14.0] - 2026-11-05
 
@@ -188,6 +211,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A quick drag across table cells now ends with the cells selected: the text no longer highlights along the way, and the selection no longer resets when you release the mouse. On mobile, a touch that starts on a table border can no longer summon the text selection either.
 - The hidden line ids inside code blocks stay put now: editing a code block no longer silently regenerates them on every keystroke. Your console no longer fills with "repaired block ids" notices while you type in a code block, and external tools can rely on a line's address.
 
+---
+
 ## [0.13.0] - 2026-11-03
 
 ### Added
@@ -207,6 +232,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The editor looks the same, but link underlines, the wiki-link hover dots and the finished-task strikethrough are now drawn without the CSS properties the Obsidian plugin review dislikes — future reviews stay clean.
 - A bundled HTML-sanitizing library (DOMPurify) was updated past a security advisory. Nothing visible changes.
 
+---
+
 ## [0.12.1] - 2026-10-22
 
 ### Changed
@@ -216,6 +243,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - On Obsidian 1.13 and newer the settings screen shows your saved values instead of empty fields.
+
+---
 
 ## [0.12.0] - 2026-10-21
 
@@ -228,6 +257,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Pasting is safer: a crafted snippet pasted into a note can no longer smuggle in active markup.
 - Diagrams are rendered by a newer Mermaid engine, which also updates the maths renderer inside it.
+
+---
 
 ## [0.11.0] - 2026-10-16
 
@@ -244,6 +275,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Diagrams look like pictures now: no card or frame in the editor, exactly as on a published page.
 - Attached files are linked, not copied: vault files are referenced in place, outside files (desktop) ask once whether to copy or link, and removing an attachment never deletes the file.
+
+---
 
 ## [0.10.0] - 2026-10-06
 
@@ -271,6 +304,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Saving a notepad can no longer damage its own contents, and media used by pages this version cannot read stays in the file.
 - Opening an oversized `.um` file fails cleanly with a "too large" error instead of exhausting memory.
 - Toggling the plugin off and on no longer breaks images and attachments.
+
+---
 
 ## [0.9.0] - 2026-09-18
 
