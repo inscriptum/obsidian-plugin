@@ -3,7 +3,7 @@
   "name": "Inscriptum",
   "version": "0.22.0",
   "minAppVersion": "1.6.6",
-  "description": "Multi-page documents for Obsidian.",
+  "description": "Create and explore structured, multi-page documents in a single file.",
   "author": "sumbad",
   "isDesktopOnly": false
 }

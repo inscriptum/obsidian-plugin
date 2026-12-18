@@ -1,6 +1,6 @@
 # <img src="assets/identity/D1-notebook.svg" width="48" height="48" align="absmiddle" alt=""> Inscriptum
 
-**Multi-page documents for Obsidian.**
+**A comfortable editor for multi-page rich text documents.**
 
 *Structure your thoughts. Make sense of complexity.*
 
