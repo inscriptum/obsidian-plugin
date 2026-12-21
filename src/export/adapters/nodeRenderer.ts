@@ -20,6 +20,7 @@
  * of silently dropping content.
  */
 
+import { countPageWords, formatPageWordCount } from "../pageWords";
 import { Buffer } from "node:buffer";
 import createDOMPurify from "dompurify";
 import { JSDOM } from "jsdom";
@@ -76,6 +77,7 @@ export interface NodeRendererInputImage {
  *  untrusted input, so an input-provided MIME can never widen it. */
 
 export interface NodeRendererInputPage {
+  modifiedAt?: number | null;
   document: JSONContent | null;
   order: number;
   title: string;
@@ -91,6 +93,7 @@ export interface NodeRendererInput {
   pages: NodeRendererInputPage[];
   images?: NodeRendererInputImage[];
   options?: {
+    localStylesheet?: boolean;
     foldPages?: boolean;
     showContents?: boolean;
     includeSectionIds?: boolean;
@@ -396,7 +399,16 @@ export async function renderNodeExport(input: NodeRendererInput): Promise<NodeRe
         title: input.title,
         created: input.created,
         modified: input.modified,
-        pages: input.pages,
+        pages: input.pages.map(page => {
+          if (!input.options?.foldPages || page.foldMetadata) return page;
+          const date = new Date(page.modifiedAt ?? NaN);
+          const valid = Number.isFinite(date.getTime());
+          return { ...page, foldMetadata: {
+            date: valid ? date.toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" }) : "",
+            timestamp: valid ? date.toISOString() : "",
+            words: formatPageWordCount(countPageWords(page.document)),
+          } };
+        }),
         foldPages: input.options?.foldPages,
         showContents: input.options?.showContents,
         includeSectionIds: input.options?.includeSectionIds,

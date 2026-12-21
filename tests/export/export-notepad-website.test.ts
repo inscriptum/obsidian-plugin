@@ -1129,3 +1129,40 @@ describe("portable and private page export folders", () => {
     expect(marker).not.toContain("source");
   });
 });
+
+it.runIf(process.env.INSUM_EXPORT_CLI)("matches the installed CLI notebook layout and stylesheet", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { mkdtempSync, writeFileSync, readFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const root = mkdtempSync(join(tmpdir(), "export-parity-"));
+  const { um, page } = makeUm();
+  const asset = um.addAsset(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64"), "pic.png", "image/png");
+  const doc = plainPageDoc();
+  doc.content!.push(
+    { type: "table", content: [{ type: "tableRow", content: [{ type: "tableCell", content: [{ type: "paragraph", content: [{ type: "text", text: "Cell" }] }] }] }] },
+    { type: "image", attrs: { data: { id: asset.id, filename: "pic.png" } } },
+    { type: "mermaid", attrs: { code: "graph TD\nA-->B", align: "center" } },
+  );
+  um.setNoteContent(page.id, doc);
+  const file = join(root, "sample.um");
+  writeFileSync(file, um.serialize());
+  const { app, writes } = makeApp();
+  const { folder } = await exportUmAsWebsite(app as never, makeFile(), um, "export");
+  const local = writes.get(folder + "/index.html") as string;
+  writeFileSync(join(root, "plugin.html"), local);
+  writeFileSync(join(root, "main.css"), writes.get(folder + "/main.css") as string);
+  console.log("Parity artifacts", root);
+  execFileSync(process.env.INSUM_EXPORT_CLI!, ["export", "html", file, join(root, "cli")]);
+  const layout = (html: string) => {
+    const dom = new DOMParser().parseFromString(html, "text/html");
+    expect(dom.querySelectorAll("details.export-page[open]")).toHaveLength(1);
+    dom.querySelectorAll(".export-page__meta").forEach(el => el.remove());
+    const image = dom.querySelector("article img")!;
+    expect(image.getAttribute("src")).toMatch(/^images\/.*\.png$/);
+    image.setAttribute("src", "normalized.png");
+    return [dom.querySelector("article")!.outerHTML, dom.querySelector(".toc-drawer")!.outerHTML];
+  };
+  expect(layout(readFileSync(join(root, "cli/index.html"), "utf8"))).toEqual(layout(local));
+  expect(readFileSync(join(root, "cli/main.css"), "utf8")).toBe(writes.get(folder + "/main.css"));
+});

@@ -186,6 +186,7 @@ if (!supported) {
 const load = () => import("./renderer.mjs");
 export const renderNodeExport = async (...args) => {
   const output = await (await load()).renderNodeExport(...args);
+  if (args[0]?.options?.localStylesheet === true) return output;
   const expected = '<link href="main.css" rel="stylesheet">';
   if (!output.html.includes(expected)) throw new Error("Renderer stylesheet placeholder missing");
   const link = '<link href="' + MANIFEST.stylesheet.url + '" rel="stylesheet" integrity="' + MANIFEST.stylesheet.integrity + '" crossorigin="anonymous">';

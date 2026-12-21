@@ -197,16 +197,12 @@ export async function exportUmAsWebsite(
       },
     };
   });
-  const availablePages = exportPages.filter((page) => page.openable && page.document != null);
-  const showContents = availablePages.length >= 2 ||
-    (pageId === undefined && availablePages.some((page) => page.order > 0));
   const mapped = await exportDocument({
     title,
     created: new Date(fileCreated).toISOString(),
     modified: new Date(modifiedStamp > 0 ? modifiedStamp : fileModified).toISOString(),
     pages: exportPages,
     foldPages: pageId === undefined,
-    showContents,
     includeSectionIds: true,
   }, { resolveImage: resolveTarget });
   const pageHtml = mapped.html;

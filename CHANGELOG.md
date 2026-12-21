@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Full notebook exports from the matching insum CLI now share the plugin’s page folding, navigation and local stylesheet.
+
 ### Added
 
 - Open files in the current vault from Mermaid diagrams. [Link a Kanban ticket or diagram node](docs/mermaid-links.md) to an existing file.

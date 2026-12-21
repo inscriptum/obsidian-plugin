@@ -51,6 +51,8 @@ export async function exportDocument(
 ): Promise<ExportCoreResult> {
   if (input.pages.length === 0) throw new Error("No pages to export");
   const pages = input.pages.filter((page): page is ExportCorePage & { document: JSONContent } => page.openable !== false && page.document != null);
+  const showContents = input.showContents ?? (input.foldPages &&
+    (pages.length >= 2 || pages.some((page) => page.order > 0)));
   const skippedPages = input.pages.length - pages.length;
   const sections: string[] = [];
   const images = new Set<string>();
@@ -81,7 +83,7 @@ export async function exportDocument(
   const preview = titleDoc == null ? null : extractPreview(titleDoc);
   const previewName = preview?.previewImageId == null ? null : adapters.resolveImage(preview.previewImageId);
   const sectionIds = pages.map((page) => `page-${page.order + 1}`);
-  const toc: ExportTocEntry[] | undefined = input.showContents
+  const toc: ExportTocEntry[] | undefined = showContents
     ? pages.map((page, index) => ({
         href: `#${sectionIds[index]}`,
         label: escapeDescription(page.title.trim() || "Untitled"),
@@ -96,7 +98,7 @@ export async function exportDocument(
     created: escapeDescription(input.created),
     modified: escapeDescription(input.modified),
     sections,
-    sectionIds: pages.length > 1 || input.foldPages || input.showContents || input.includeSectionIds ? sectionIds : undefined,
+    sectionIds: pages.length > 1 || input.foldPages || showContents || input.includeSectionIds ? sectionIds : undefined,
     toc,
     foldLabels: input.foldPages ? pages.map((page) => escapeDescription(page.title.trim() || "Untitled")) : undefined,
     foldMetadata: input.foldPages ? pages.map((page) => ({
