@@ -33,6 +33,7 @@ import {
   type UmSearchMatch,
 } from "./um-editor/umSearch";
 import { getExtensions, type ExtensionHooks } from "./texto/getExtensions";
+import { openDiagramLink } from "./tools/diagramLink";
 import { createWikiHooks } from "./tools/wikiHooks";
 import {
   assignBlockIds,
@@ -2031,6 +2032,7 @@ export class UmView extends FileView {
           openAttachmentFile(app, attrs.data);
         },
       },
+      openDiagramLink: (uri) => openDiagramLink(app, uri),
       wiki: createWikiHooks(app, () => this.file?.path ?? ""),
       comments: {
         findThread: (id) => {

@@ -58,6 +58,7 @@ export interface ExtensionHooks {
   /** Vault file provider for the «[[» links (WikiLink mark + suggest
    *  popup). Absent — the feature is off: «[[» stays plain text. */
   wiki?: WikiHooks;
+  openDiagramLink?: (uri: string) => Promise<void>;
   /** Comment thread store of the open notepad (.um pages only). Absent —
    *  anchors render inert (mark registered, no decorations). */
   comments?: CommentHooks;
@@ -125,7 +126,7 @@ export function getExtensions(
     HljsCodeBlock,
     HljsCodeBlockRow,
     HljsMark,
-    Mermaid,
+    Mermaid.configure({ openDiagramLink: hooks.openDiagramLink }),
     Table.configure({
       resizable: true,
       isMobileView: options.isMobileView ?? false,

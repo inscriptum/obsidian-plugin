@@ -1,3 +1,4 @@
+import { prepareLinks } from "./links";
 import { isFunction, mergeAttributes, Node } from "../../core";
 import { elTag } from "../../../tags";
 import { openSvgLightbox } from "../../../ui/imageLightbox";
@@ -27,6 +28,7 @@ export type MermaidOptionsAttrs = {
 };
 
 export interface MermaidOptions {
+  openDiagramLink?: (uri: string) => Promise<void>;
   HTMLAttributes?: Record<string, string>;
 }
 
@@ -212,7 +214,8 @@ export const Mermaid = Node.create<MermaidOptions>({
         element.classList.toggle("is-loading", on);
       };
 
-      const mountSvg = (svg: string): boolean => {
+      let linkAt: (target: EventTarget | null) => string | null = () => null;
+      const mountSvg = (svg: string, links: ReturnType<typeof prepareLinks>): boolean => {
         const host = svgHost();
         const root = parseSvgElement(svg);
         if (host == null) return false;
@@ -220,7 +223,9 @@ export const Mermaid = Node.create<MermaidOptions>({
           host.replaceChildren();
           return false;
         }
-        host.replaceChildren(document.importNode(root, true));
+        const mounted = document.importNode(root, true);
+        linkAt = links.bind(mounted);
+        host.replaceChildren(mounted);
         return true;
       };
 
@@ -228,9 +233,10 @@ export const Mermaid = Node.create<MermaidOptions>({
         const token = (renderToken += 1);
         setLoading(true);
         try {
-          const svg = await renderMermaid(lastCode);
+          const links = prepareLinks(lastCode);
+          const svg = await renderMermaid(links.code);
           if (token !== renderToken) return;
-          if (!mountSvg(svg)) {
+          if (!mountSvg(svg, links)) {
             setMessage("The rendered diagram markup was not well-formed.");
           } else {
             setMessage(null);
@@ -306,10 +312,11 @@ export const Mermaid = Node.create<MermaidOptions>({
         const session = editSession;
         setStatus(null);
         try {
-          const svg = await renderMermaid(draft);
+          const links = prepareLinks(draft);
+          const svg = await renderMermaid(links.code);
           if (!editing || editSession !== session) return;
           renderToken += 1; // invalidate any in-flight view render (theme flip)
-          if (!mountSvg(svg)) {
+          if (!mountSvg(svg, links)) {
             setStatus("The rendered diagram markup was not well-formed.");
             return;
           }
@@ -390,7 +397,18 @@ export const Mermaid = Node.create<MermaidOptions>({
           "ProseMirror-selectednode",
         );
       };
+      const webLink = (target: EventTarget | null) =>
+        target instanceof Element && target.closest(".mermaid-view__svg a[href]") != null;
+      const follow = (event: Event) => {
+        const uri = linkAt(event.target);
+        if (!uri) return false;
+        event.preventDefault();
+        event.stopPropagation();
+        void this.options.openDiagramLink?.(uri).catch(console.error);
+        return true;
+      };
       const onViewClick = (event: MouseEvent) => {
+        if (webLink(event.target) || follow(event)) return;
         const svg = mermaidLightboxTarget(element, event.target);
         if (svg == null || !selectedAtMousedown) return;
         event.stopPropagation();
@@ -413,6 +431,7 @@ export const Mermaid = Node.create<MermaidOptions>({
         const touch = Array.from(event.changedTouches).find((item) => item.identifier === start?.id);
         if (event.touches.length !== 0) return;
         if (!start || !touch || Date.now() - start.time >= 600 || Math.hypot(touch.clientX - start.x, touch.clientY - start.y) >= 12) return;
+        if (webLink(event.target) || follow(event)) return;
         if (element.classList.contains("ProseMirror-selectednode")) {
           const svg = mermaidLightboxTarget(element, event.target);
           event.preventDefault();
@@ -442,7 +461,7 @@ export const Mermaid = Node.create<MermaidOptions>({
         // ProseMirror for NodeSelection.
         stopEvent: (event) => {
           const target = event.target as Element | null;
-          if (target?.closest?.(".mermaid-editor")) return true;
+          if (webLink(target) || linkAt(target) || target?.closest?.(".mermaid-editor")) return true;
           return false;
         },
 

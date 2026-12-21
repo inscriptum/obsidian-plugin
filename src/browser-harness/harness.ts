@@ -391,6 +391,7 @@ function mountEditor(doc: unknown): string {
     content: doc as JSONContent,
     extensions: getExtensions(
       {
+        openDiagramLink: async (uri) => { window.__e2eWiki.opens.push(uri); },
         wiki: {
           listFiles: wikiFiles,
           isResolved: (path) => wikiFiles().some((f) => f.path === path),
