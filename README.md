@@ -14,9 +14,7 @@
 
 Complex ideas are easier to understand when you can see how their parts fit together.
 
-Inscriptum brings structured, multi-page documents to Obsidian. Break a complex topic into pages, highlight what matters, visualize relationships, and explore details at your own pace.
-
-Whether you're reviewing a technical report, studying a new subject, planning a business, or working alongside an AI agent, Inscriptum helps you keep the bigger picture in sight.
+Organize a technical report, research project, business plan, or personal journal into pages. Highlight what matters, visualize relationships, and explore details at your own pace.
 
 Each notebook lives in a single `.um` file inside your vault.
 
@@ -32,7 +30,7 @@ Each notebook lives in a single `.um` file inside your vault.
 
 ![Desktop project plan with tasks, a table and a diagram alongside the notebook and text menu on mobile](demo/workspace.png)
 
-**Keep your work local.** No account or cloud service is required. Each `.um` file is a ZIP container holding the pages and embedded assets. You need Inscriptum to edit it in Obsidian. Your existing Markdown notes keep working as usual. Export a notebook as a self-contained website when you want to share it.
+**Keep your work local.** Your pages and embedded assets stay in your vault. No account or cloud service is required.
 
 ## Try it in a minute
 
@@ -60,37 +58,57 @@ Each notebook lives in a single `.um` file inside your vault.
 
 Alternatively, open the plugin page directly: [Inscriptum on Obsidian Plugins](https://community.obsidian.md/plugins/inscriptum).
 
-### Via BRAT
+<details>
+<summary>Install via BRAT</summary>
 
-If you want to try the latest development versions before they are released, install Inscriptum using [BRAT](https://obsidian.md/plugins?id=obsidian42-brat).
+1. Install and enable [BRAT](https://obsidian.md/plugins?id=obsidian42-brat).
+2. Run **BRAT → Add Beta Plugin**.
+3. Enter `inscriptum/obsidian-plugin` and install Inscriptum.
+4. Enable **Inscriptum** under **Settings → Community plugins**.
 
-1. Install **BRAT** in Obsidian.
+</details>
 
-2. Open **BRAT → Add Beta Plugin**.
+<details>
+<summary>Install manually</summary>
 
-3. Add:
+1. Download `main.js`, `manifest.json`, and `styles.css` from the [latest release](https://github.com/inscriptum/obsidian-plugin/releases/latest).
+2. Create `.obsidian/plugins/inscriptum/` inside your vault and copy all three files into it.
+3. Reload Obsidian and enable **Inscriptum** under **Settings → Community plugins**.
 
-   `inscriptum/obsidian-plugin`
+</details>
 
-4. Install and enable **Inscriptum**.
+<details>
+<summary>Using Obsidian Sync with .um notebooks</summary>
 
-### Manually
+On each device, open **Settings → Sync → Selective sync**, enable **Sync all other types**, and restart Obsidian. This allows Sync to include `.um` files.
 
-1. Download `main.js`, `manifest.json`, and `styles.css` from the [latest release](https://github.com/inscriptum/obsidian-plugin/releases).
-2. Create the plugin directory:
+Embedded images and attachments count toward the size of each notebook. [Obsidian Sync limits](https://help.obsidian.md/sync/settings) each file to **5 MB on Standard** or **200 MB on Plus**. A notebook over your plan’s limit won’t sync. Check that your latest edits have arrived before switching devices.
 
-   `.obsidian/plugins/inscriptum/`
-3. Copy the downloaded files into it.
-4. Reload Obsidian.
-5. Enable **Inscriptum** under **Settings → Community plugins**.
+On Standard, install and update Inscriptum separately on each device. The plugin’s `main.js` alone is about 6 MB.
 
-### A note on Obsidian Sync
+</details>
 
-The plugin ships as a single `main.js` of about 6 MB (the Mermaid engine for
-diagrams is bundled in). Obsidian Sync does not transfer files above 5 MB on
-the Standard plan, so the plugin folder is **not synced** there: on your other
-devices, install or update Inscriptum yourself (community list or a manual
-copy). Everything else in the vault syncs as usual.
+## FAQ
+
+**Can I edit my existing Markdown files with Inscriptum?**
+
+Inscriptum edits `.um` notebooks. Your existing `.md` files stay unchanged and open in Obsidian as usual.
+
+**What’s inside a `.um` file?**
+
+Each notebook is a ZIP archive containing page data in JSON and embedded assets such as images.
+
+**Can I access my content without Inscriptum?**
+
+Yes. Make a copy of the notebook, rename the copy from `.um` to `.zip`, and extract it to access the data. To read the formatted pages in a browser, export the notebook as a website while Inscriptum is installed.
+
+**Does Inscriptum work on mobile?**
+
+Yes. Install the plugin on your phone or tablet and open the same notebook there. If you use Obsidian Sync, enable **Sync all other types** on each device.
+
+**How can I share a notebook with someone who doesn’t use Obsidian?**
+
+Choose **Export as website** and send the entire exported folder as a ZIP. The recipient can extract it and open `index.html` in a browser.
 
 ## Support Inscriptum
 
