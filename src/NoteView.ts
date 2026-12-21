@@ -36,6 +36,7 @@ import {
   openAttachmentFile,
 } from "./tools/attachment";
 import { getExtensions, type ExtensionHooks } from "./texto/getExtensions";
+import { openDiagramLink } from "./tools/diagramLink";
 import { createWikiHooks } from "./tools/wikiHooks";
 import {
   assignBlockIds,
@@ -1668,6 +1669,7 @@ export class NoteView extends FileView {
           openAttachmentFile(app, attrs.data);
         },
       },
+      openDiagramLink: (uri) => openDiagramLink(app, uri),
       wiki: createWikiHooks(app, () => noteFile.path),
     };
   }

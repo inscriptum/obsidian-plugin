@@ -1,0 +1,70 @@
+# Open vault files from Mermaid diagrams
+
+In a note or notebook, click or tap a linked element to open an existing file. Use its full path from the vault root, including the extension. Encode spaces as `%20`, slashes as `%2F` and literal plus signs as `%2B`. Omit the vault name to use the local copy. To restrict a link to one vault, use `obsidian://open?vault=Moonbase&file=Guide.md`.
+
+Missing files, hidden paths, other vaults and other Obsidian commands are ignored. Links do not create files. These examples apply to the editor. HTML export uses the original Mermaid source.
+
+## Kanban
+
+Click the ticket number. Use letters A–Z, digits, dots, underscores and hyphens in ticket IDs. A number in the card text alone is plain text.
+
+```mermaid
+---
+config:
+  kanban:
+    ticketBaseUrl: 'obsidian://open?file=Projects%2FMoonbase%2FTasks%2F#TICKET#.um'
+---
+kanban
+  todo[Todo]
+    c1[Build a greenhouse]@{ ticket: 'MOON-21', priority: 'High' }
+  done[Done]
+    c2[Map the landing site]@{ ticket: 'MOON-32' }
+```
+
+## Flowchart
+
+Assign links by node ID, even when labels match.
+
+```mermaid
+flowchart TD
+  A[Same] --> B[Same]
+  click A "obsidian://open?file=My%20Folder%2Fa.md"
+  click B "obsidian://open?file=My%20Folder%2Fb.um"
+```
+
+## Class and state diagrams
+
+```mermaid
+classDiagram
+  class A
+  link A "obsidian://open?file=Guide.md"
+```
+
+```mermaid
+stateDiagram-v2
+  A --> B
+  click A href "obsidian://open?file=Guide.md"
+```
+
+## Gantt
+
+Use a simple task ID and a separate click line. Both the bar and its text open the file.
+
+```mermaid
+gantt
+  dateFormat YYYY-MM-DD
+  Work :a, 2026-01-01, 1d
+  click a href "obsidian://open?file=Guide.md"
+```
+
+## Sequence diagrams
+
+Tap the visible menu entry under the participant. Leave room for the menu.
+
+```mermaid
+sequenceDiagram
+  A->>B: Hi
+  link A: View @ obsidian://open?file=Guide.md
+```
+
+Other diagram types without native element links have no automatic label matching. JavaScript callbacks are disabled.
