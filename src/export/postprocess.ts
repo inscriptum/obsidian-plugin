@@ -334,6 +334,14 @@ export async function postProcessForExport(
     parsed.body.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'),
   )) {
     input.setAttribute("disabled", "");
+    const item = input.closest('li[data-type="taskItem"]');
+    if (!item || !input.parentElement?.matches("label")) continue;
+    item.classList.add("texto-extension-task-item-host");
+    // Match the editor's SVG hooks so the copied theme can style the tick.
+    input.insertAdjacentHTML("beforebegin", `<svg class="texto-task-check" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <rect class="texto-task-check__box" x="0.5" y="0.5" width="15" height="15" rx="4.5" stroke-width="1"/>
+      <path class="texto-task-check__mark" d="M4.8 8L7.1 10.3L11.7 3.4" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`);
   }
 
   return {

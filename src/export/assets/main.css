@@ -128,9 +128,24 @@ article .hljs-codeblock.is-wrapped code {
 
 /* 3. Task checkboxes are disabled by the exporter — keep them from looking
       interactive. */
-article ul[data-type="taskList"] input[type="checkbox"]:disabled {
+.note ul[data-type="taskList"] { list-style: none; padding: 0; }
+.note ul[data-type="taskList"] p { margin: 0; padding: 0; }
+.note li.texto-extension-task-item-host { display: flex; align-items: flex-start; padding: 0; }
+.note li.texto-extension-task-item-host > div { flex: 1; min-width: 0; }
+.note li.texto-extension-task-item-host > label {
+  flex: none;
+  margin: calc((1lh - var(--check-size)) / 2) 18px 0 0;
   cursor: default;
+  --check-size: 16px;
 }
+.has-theme .note li.texto-extension-task-item-host > label { --check-size: 20px; }
+.note .texto-task-check { width: var(--check-size); height: var(--check-size); display: block; overflow: visible; }
+.note .texto-task-check__box { stroke: color-mix(in srgb, currentColor 55%, transparent); }
+:where(.note) .texto-task-check__mark { stroke: transparent; }
+:where(.texto-extension-task-item-host[data-checked="true"] > label) .texto-task-check__mark {
+  stroke: var(--color-accent, var(--text-accent, currentColor));
+}
+.note li.texto-extension-task-item-host > label > :is(input, span) { display: none; }
 
 /* 4. Image layout — port of the plugin's image host model
       (src/texto/extensions/image/style.css): the figure plays the host role
@@ -229,11 +244,14 @@ article figure.mermaid-figure[data-align="right"] img {
 }
 
 article figure.mermaid-figure svg {
-  display: block;
+  display: inline-block;
+  vertical-align: baseline;
   max-width: 100%;
   height: auto;
 }
 
+article figure.mermaid-figure[data-align="center"] { text-align: center; }
+article figure.mermaid-figure[data-align="right"] { text-align: right; }
 article figure.mermaid-figure[data-align="center"] svg,
 article pre.mermaid-source[data-align="center"] {
   margin-inline: auto;
@@ -266,8 +284,8 @@ article pre.mermaid-source {
 .toc-toggle {
   /* Rides with the drawer (a child of it), exactly like the editor's
      pages navigator: closed — the bare ☰ hangs outside at the page's left
-     edge (the -102% shift carries it there); open — it travels with the
-     drawer and ends up hanging just past its right edge. */
+     edge (the -100% shift carries it there); open — it travels with the
+     drawer and docks inside its right edge. */
   position: absolute;
   top: 8px;
   right: -48px;
@@ -281,7 +299,8 @@ article pre.mermaid-source {
   border: none;
   border-radius: 0;
   background: transparent;
-  color: #999;
+  color: var(--text-faint, #999);
+  transition: right 0.35s, color 0.2s;
   cursor: pointer;
   visibility: visible; /* the closed drawer hides everything but this */
 }
@@ -322,7 +341,7 @@ article pre.mermaid-source {
 /* Keyboard users keep a visible ring; hover alone is not a focus cue. */
 .toc-toggle:focus-visible {
   color: #222;
-  outline: 2px solid #bbb;
+  outline: 2px solid var(--interactive-accent, #888);
   outline-offset: 2px;
 }
 
@@ -335,10 +354,10 @@ article pre.mermaid-source {
   display: flex;
   flex-direction: column;
   width: min(300px, 86vw);
-  background: #f2f3f5;
-  border-right: 1px solid #ddd;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-  transform: translateX(-102%);
+  background: var(--background-secondary, #f2f3f5);
+  border-right: 1px solid var(--background-modifier-border, #ddd);
+  box-shadow: var(--shadow-s, 0 4px 16px rgb(0 0 0 / 24%));
+  transform: translateX(-100%);
   visibility: hidden;
   transition:
     transform 0.35s,
@@ -466,6 +485,12 @@ article figure:focus-visible {
   cursor: default;
 }
 
+.site-lightbox img {
+  width: 95vw;
+  height: 92vh;
+  object-fit: contain;
+  box-shadow: none;
+}
 .site-lightbox svg {
   width: auto;
   height: auto;
@@ -699,8 +724,16 @@ body:where(.has-theme, .theme-dark) {
 .theme-dark article :is(th, td, .export-page[open], .export-page__leader) { border-color: var(--background-modifier-border); }
 .theme-dark article :is(th, td) { color: inherit; background-color: transparent; }
 .theme-dark article :is(.note-property-name, figcaption) { color: var(--text-muted); }
-.theme-dark :is(.toc-drawer, .toc-toggle, .toc-list) { background: var(--background-secondary); color: var(--text-normal); }
-.theme-dark .toc-drawer :is(a, button, .toc-header, .toc-numb) { color: var(--text-normal); }
+body .toc-drawer { box-sizing: border-box; font-family: var(--font-interface, Inter, sans-serif); }
+.toc-drawer .toc-toggle.is-open { right: 6px; }
+.toc-drawer .page-fold-controls { padding-right: 52px; min-height: 38px; align-items: center; }
+.toc-drawer .toc-header { font-family: inherit; }
+.toc-drawer .toc-item, .toc-drawer .page-fold-controls button { color: var(--text-muted, #666); }
+.toc-drawer .toc-numb, .toc-drawer .toc-item.is-empty .toc-header { color: var(--text-faint, #999); }
+.toc-drawer .toc-item:hover { color: var(--text-normal, #222); background: var(--background-modifier-hover, #8882); }
+.toc-drawer .toc-item[aria-current] { background: color-mix(in srgb, var(--interactive-accent, #7c6af7) 14%, transparent); }
+.toc-drawer .toc-item[aria-current] .toc-header { color: var(--text-accent, var(--link-color, #765aca)); }
+.toc-drawer .toc-toggle:is(:hover,:focus-visible) { color: var(--text-normal, #222); }
 .note article { overflow-wrap: anywhere; }
 .note article img { max-width: 100%; height: auto; }
 .note article :is(.table-wrapper, .hljs-codeblock, pre) { max-width: 100%; overflow-x: auto; }
@@ -746,6 +779,7 @@ body:where(.has-theme, .theme-dark) {
 /* Keep the selector out of the text column and the contents drawer. */
 body.theme-dark { color-scheme: dark; }
 :where(body.has-theme) {
+  --color-accent: hsl(var(--accent-h, 255), var(--accent-s, 75%), var(--accent-l, 65%));
   --background-primary: var(--color-base-00);
   --text-normal: var(--color-base-100);
   --background-secondary: var(--color-base-10, var(--background-primary));

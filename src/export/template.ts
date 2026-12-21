@@ -1,3 +1,4 @@
+import { animateFold, fadeFoldContent, FOLD_MORPH_MS } from "../um-editor/foldMotion";
 import { colorSchemeControl } from "./colorScheme";
 
 /**
@@ -61,40 +62,69 @@ const PAGE_FOLD_SCRIPT = `(function () {
   var beforePrint = null;
   try { saved = JSON.parse(localStorage.getItem(key) || "{}") || {}; } catch (e) {}
   var requested = new URLSearchParams(location.search).get("pages");
+  var motion = new Map();
+  var fade = ${fadeFoldContent.toString()};
+  var morph = ${animateFold.toString()};
+  function target(page) { return motion.has(page) ? motion.get(page).open : page.open; }
   function persist() {
     var state = {};
-    pages.forEach(function (page) { state[page.parentElement.id] = page.open; });
+    pages.forEach(function (page) { state[page.parentElement.id] = target(page); });
     try { localStorage.setItem(key, JSON.stringify(state)); } catch (e) {}
   }
   pages.forEach(function (page) {
     var id = page.parentElement.id;
     page.open = requested === "open" ? true : requested === "closed" ? false : saved[id] === true;
   });
-  // Keep native details semantics and save the target state immediately.
-  // Measure the group in batches so bulk commands do not reflow per page.
-  var motion = new Map();
+  function stop(page) {
+    var active = motion.get(page);
+    if (!active) return;
+    motion.delete(page);
+    active.animation.cancel();
+    page.style.overflowY = "";
+  }
   function setOpen(items, open) {
-    var changed = items.filter(function (page) { return page.open !== open; });
+    var changed = items.filter(function (page) { return target(page) !== open; });
     var animate = !printing && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    var from = changed.map(function (page) { return animate ? page.getBoundingClientRect().height : 0; });
-    changed.forEach(function (page) {
-      if (motion.has(page)) motion.get(page).cancel();
-      page.open = open;
-    });
-    if (!animate) return;
-    var to = changed.map(function (page) { return page.getBoundingClientRect().height; });
+    var from = changed.map(function (page) { return animate ? page.offsetHeight : 0; });
     changed.forEach(function (page, index) {
-      if (!page.animate || from[index] === to[index]) return;
-      var animation = page.animate([
-        { height: from[index] + "px", overflowY: "clip" },
-        { height: to[index] + "px", overflowY: "clip" }
-      ], { duration: 280, easing: "cubic-bezier(.25,.8,.25,1)" });
-      motion.set(page, animation);
-      animation.onfinish = animation.oncancel = function () {
-        if (motion.get(page) === animation) motion.delete(page);
+      stop(page);
+      if (!animate || !page.animate || page.open === open) {
+        page.open = open;
+        return;
+      }
+      var row = page.querySelector("summary");
+      var content = page.querySelector(".export-page__content");
+      var outgoing = open ? row : content;
+      var incoming = open ? content : row;
+      var active = { open: open, animation: fade(outgoing) };
+      motion.set(page, active);
+      active.animation.onfinish = function () {
+        if (motion.get(page) !== active) return;
+        active.animation.cancel();
+        page.open = open;
+        page.style.overflowY = "clip";
+        active.animation = morph(page, incoming, from[index], page.offsetHeight, ${FOLD_MORPH_MS});
+        active.animation.onfinish = function () {
+          if (motion.get(page) === active) stop(page);
+        };
       };
     });
   }
+  function pageAddress(id) {
+    if (location.hash === (id ? "#" + id : "")) return;
+    var url = new URL(location.href);
+    url.hash = id;
+    try { history.pushState(null, "", url); } catch (_) { location.hash = id; }
+    highlight();
+  }
+  function highlight() {
+    document.querySelectorAll(".toc-item").forEach(function (link) {
+      if (link.hash === location.hash) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+    });
+  }
+  window.addEventListener("hashchange", highlight);
+  highlight();
   function reveal(hash) {
     var id;
     try { id = decodeURIComponent(hash.slice(1)); } catch (e) { return; }
@@ -113,6 +143,7 @@ const PAGE_FOLD_SCRIPT = `(function () {
     var action = button && button.getAttribute("data-pages");
     if (action !== "open" && action !== "closed") return;
     setOpen(pages, action === "open");
+    if (action === "closed" && pages.some(function (p) { return location.hash === "#" + p.parentElement.id; })) pageAddress("");
     persist();
   });
   pages.forEach(function (page) {
@@ -120,7 +151,10 @@ const PAGE_FOLD_SCRIPT = `(function () {
     // can happen before they fire. Save synchronously with the action.
     page.querySelector("summary").addEventListener("click", function (event) {
       event.preventDefault();
-      setOpen([page], !page.open);
+      var open = !target(page);
+      setOpen([page], open);
+      var id = page.parentElement.id;
+      if (open || location.hash === "#" + id) pageAddress(open ? id : "");
       persist();
     });
     page.addEventListener("toggle", function () { if (!printing) persist(); });
@@ -128,8 +162,8 @@ const PAGE_FOLD_SCRIPT = `(function () {
   window.addEventListener("beforeprint", function () {
     if (printing) return;
     printing = true;
-    motion.forEach(function (animation) { animation.cancel(); });
-    beforePrint = pages.map(function (page) { return page.open; });
+    beforePrint = pages.map(target);
+    pages.forEach(stop);
     pages.forEach(function (page) { page.open = true; });
   });
   window.addEventListener("afterprint", function () {

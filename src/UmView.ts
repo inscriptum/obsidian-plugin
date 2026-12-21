@@ -1,3 +1,4 @@
+import { animateFold, fadeFoldContent, FOLD_MORPH_MS } from "./um-editor/foldMotion";
 import { textForLocale } from "./ui/locale";
 import { moveUmScrollState, readUmCursor, readUmScroll, writeUmCursor, writeUmScroll, type UmCursor } from "./storage/umScroll";
 import { TextSelection } from "prosemirror-state";
@@ -1297,7 +1298,6 @@ export class UmView extends FileView {
   // the editor builds after an await, and a CSS-only transition would
   // animate an empty body. Chrome (frame, margins, gutter) rides along via
   // CSS transitions timed by --ins-morph.
-  private static readonly FOLD_MORPH_MS = 280;
 
   private prefersReducedMotion(): boolean {
     return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -1339,10 +1339,7 @@ export class UmView extends FileView {
    *  a plain swap produces. */
   private hideFoldContent(handle: SectionHandle): Animation {
     handle.morphFade?.cancel();
-    const fade = handle.content.animate(
-      [{ opacity: 1 }, { opacity: 0 }],
-      { duration: 110, easing: "ease-out", fill: "forwards" },
-    );
+    const fade = fadeFoldContent(handle.content);
     handle.morphFade = fade;
     return fade;
   }
@@ -1383,23 +1380,7 @@ export class UmView extends FileView {
       return;
     }
     body.setCssProps({ "--fold-pin-height": `${fromH}px` });
-    const anim = body.animate(
-      [{ height: `${fromH}px` }, { height: `${toH}px` }],
-      {
-        duration: UmView.FOLD_MORPH_MS,
-        easing: "cubic-bezier(0.25, 0.8, 0.25, 1)",
-      },
-    );
-    // The swapped-in content rises into the growing frame as it fades —
-    // starting from fully hidden, so no intermediate state of the two
-    // text styles is ever visible at full opacity.
-    handle.content.animate(
-      [
-        { opacity: 0, transform: "translateY(6px)" },
-        { opacity: 1, transform: "none" },
-      ],
-      { duration: UmView.FOLD_MORPH_MS, easing: "ease-out" },
-    );
+    const anim = animateFold(body, handle.content, fromH, toH, FOLD_MORPH_MS);
     handle.morphAnim = anim;
     const finishMorph = () => {
       if (handle.morphAnim !== anim) return;
@@ -1433,7 +1414,7 @@ export class UmView extends FileView {
     // Hidden panes freeze WAAPI: never let the pin outlive the morph by
     // more than a grace period — the fold then completes without the
     // animation instead of never (same reasoning as the collapse race).
-    window.setTimeout(finishMorph, UmView.FOLD_MORPH_MS + 400);
+    window.setTimeout(finishMorph, FOLD_MORPH_MS + 400);
   }
 
   /** Resolve once the section's height-affecting assets are laid out:
@@ -1469,7 +1450,7 @@ export class UmView extends FileView {
     this.contentEl.addClass("is-jumping");
     window.setTimeout(
       () => this.contentEl.removeClass("is-jumping"),
-      UmView.FOLD_MORPH_MS + 70,
+      FOLD_MORPH_MS + 70,
     );
   }
 
@@ -1590,7 +1571,7 @@ export class UmView extends FileView {
         else
           window.setTimeout(() => {
             if (!editor.isDestroyed) editor.view.focus();
-          }, UmView.FOLD_MORPH_MS + 20);
+          }, FOLD_MORPH_MS + 20);
       }
     } finally {
       this.pendingExpansions.delete(id);
@@ -1621,7 +1602,7 @@ export class UmView extends FileView {
         await Promise.race([
           fade.finished.catch(() => {}),
           new Promise<void>((resolve) =>
-            window.setTimeout(resolve, UmView.FOLD_MORPH_MS),
+            window.setTimeout(resolve, FOLD_MORPH_MS),
           ),
         ]);
       }
