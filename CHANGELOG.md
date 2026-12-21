@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Open files in the current vault from Mermaid diagrams. [Link a Kanban ticket or diagram node](docs/mermaid-links.md) to an existing file.
 
+---
+
 ## [0.22.1] - 2026-12-18
 
 ### Changed
