@@ -13,3 +13,11 @@ After building, run `node tests/export/core-node.mjs` and `node tests/export/cor
 Run `node tests/export/mermaid-browser.mjs` after building to check Mermaid loading, desktop/mobile viewports, network failure, disabled JavaScript and CSP.
 
 The CLI requests `options.localStylesheet: true` so the kit keeps the same local main.css as the plugin. Without this flag the packaged server entry retains its versioned CDN link and integrity check. For the cross-host test, build the kit, put its unpacked contents in `renderer/` beside the matching CLI executable and run `INSUM_EXPORT_CLI=/absolute/path/to/insum npm test -- tests/export/export-notepad-website.test.ts`. The test compares article markup, navigation and CSS, allowing host-specific filenames and localized metadata. The cover stays visible. Only regular pages fold. Heading chevrons are editor decorations and are absent from both static exports.
+
+## Local appearance
+
+Obsidian starts reading the selected theme when export begins and records the current light or dark palette on the body. A notebook, one page and a standalone note all use the same reading containers. Default and missing themes use main.css alone. A custom theme is copied verbatim to theme.css and linked after main.css. Reusing a folder may leave an unreferenced older theme.css. Export does not delete unrelated files. The CLI and renderer kit do not package the vault theme.
+
+Only share exports with themes you trust. Embedded resources remain intact. The exporter does not fetch imports, images or fonts or rewrite relative paths. A browser opening the page may contact external servers. Relative resources may be missing. Snippets, workspace panels, editing controls and app-specific settings are absent. Selectors requiring the Obsidian shell may not match. Font availability, antialiasing, table scrolling and responsive margins can differ. The exported palette class stays fixed. A third-party stylesheet can still contain its own media queries.
+
+Run the browser harness with `npm run build:harness`, then `INSCRIPTUM_THEME=/path/to/theme.css COMMUNITY_THEME=/path/to/another/theme.css npx playwright test tests/e2e/export-appearance.spec.ts`. Default runs without either variable. Paired screenshots use a read-only editor and equal article widths at 390 and 1280 pixels with the browser requesting the opposite color scheme.

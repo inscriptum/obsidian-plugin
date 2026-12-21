@@ -105,3 +105,13 @@ describe("built-in Mermaid runtime", () => {
     expect(result.html).toContain("fig.querySelector(\"img, svg\")");
   });
 });
+
+it("falls back to the captured palette when a theme file disappears", async () => {
+  const { captureAppearance } = await import("./appearance");
+  const readBinary = vi.fn().mockRejectedValue(new Error("missing"));
+  const host = { customCss: { theme: "Unavailable" }, vault: { configDir: ".obsidian", adapter: { readBinary } } };
+  expect(await captureAppearance(host as never)).toEqual({ palette: "light", theme: null });
+  host.customCss.theme = "../outside";
+  expect((await captureAppearance(host as never)).theme).toBeNull();
+  expect(readBinary).toHaveBeenCalledTimes(1);
+});

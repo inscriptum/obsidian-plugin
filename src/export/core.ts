@@ -1,3 +1,4 @@
+import type { ExportAppearance } from "./appearance";
 import type { JSONContent } from "../texto/core/@types";
 import { generateHTML } from "../texto/core/helpers/generateHTML";
 import { getExportExtensions } from "./extensions";
@@ -15,6 +16,7 @@ export interface ExportCorePage {
 }
 
 export interface ExportCoreInput {
+  appearance?: ExportAppearance;
   title: string;
   created: string;
   modified: string;
@@ -92,6 +94,8 @@ export async function exportDocument(
       }))
     : undefined;
   const meta: ExportPageMeta = {
+    palette: input.appearance?.palette,
+    themed: input.appearance?.theme != null,
     title: escapeDescription(input.title),
     description: preview?.description ?? "",
     previewImageSrc: previewName == null ? null : escapeDescription(`images/${previewName}`),

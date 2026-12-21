@@ -341,3 +341,10 @@ describe("node renderer sanitization", () => {
     expect(svg).not.toContain("script");
   });
 });
+
+it("keeps vault themes out of server output even with extra input keys", async () => {
+  const result = await renderNodeExport({ ...input(), ...{ appearance: { palette: "dark", theme: "unexpected" } } });
+  expect(result.html).toContain('<body class="theme-light">');
+  expect(result.html).not.toContain("theme.css");
+  expect(fileByName(result, "theme.css")).toBeUndefined();
+});

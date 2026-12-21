@@ -1,3 +1,4 @@
+import { captureAppearance } from "./appearance";
 import { Notice, normalizePath, TFile, type App } from "obsidian";
 
 import type { JSONContent } from "../texto/core/@types";
@@ -97,6 +98,7 @@ export async function exportNoteAsWebsite(
   doc: JSONContent,
   exportFolder: string,
 ): Promise<ExportWebsiteResult> {
+  const snapshot = captureAppearance(app);
   const title = extractNoteTitle(doc).trim() || file.basename;
   // A title outside the Latin/Cyrillic maps (e.g. CJK) slugs down to
   // dashes only — fall back to a neutral name.
@@ -104,7 +106,9 @@ export async function exportNoteAsWebsite(
 
   const allocator = createExportNameAllocator();
   const resolveTarget = createImageNameResolver(app, allocator);
+  const appearance = await snapshot;
   const mapped = await exportDocument({
+    appearance,
     title,
     created: new Date(file.stat.ctime).toISOString(),
     modified: new Date(file.stat.mtime).toISOString(),
@@ -114,6 +118,7 @@ export async function exportNoteAsWebsite(
 
   const folder = normalizePath(`${exportFolder}/${slug}`);
   await ensureFolder(app, folder);
+  if (appearance.theme) await app.vault.adapter.writeBinary(`${folder}/theme.css`, appearance.theme);
   await app.vault.adapter.write(`${folder}/index.html`, pageHtml);
   await app.vault.adapter.write(`${folder}/main.css`, EXPORT_NOTE_CSS);
 

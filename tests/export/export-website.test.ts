@@ -515,7 +515,7 @@ describe("buildPageHtml", () => {
     expect(html).toContain(
       '<meta property="article:published_time" content="2026-01-01T00:00:00.000Z">',
     );
-    expect(html).toContain("<article>");
+    expect(html).toContain('<article class="texto-editor">');
     expect(html).toContain("<p>hello</p>");
     expect(html).not.toContain('class="export-page"');
     // assets and links are relative — the page is location-independent

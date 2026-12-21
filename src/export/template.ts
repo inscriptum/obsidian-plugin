@@ -22,6 +22,8 @@ export interface ExportTocEntry {
 }
 
 export interface ExportPageMeta {
+  palette?: "light" | "dark";
+  themed?: boolean;
   title: string;
   /** Already attribute-escaped (see escapeDescription). */
   description: string;
@@ -362,12 +364,14 @@ ${meta.toc
     <meta name="twitter:card" content="summary">
     <meta name="twitter:title" content="${meta.title}">
     <meta name="twitter:description" content="${meta.description}">
-    <link href="main.css" rel="stylesheet">
+    <link href="main.css" rel="stylesheet">${meta.themed ? '\n    <link href="theme.css" rel="stylesheet">' : ""}
   </head>
-  <body>${toc}
-    <article>
+  <body class="theme-${meta.palette === "dark" ? "dark" : "light"}${meta.themed ? " has-theme" : ""}">${toc}
+    <main class="note markdown-preview-view markdown-rendered">
+    <article class="texto-editor">
 ${sections}
     </article>
+    </main>
     <script>${COPY_SCRIPT}</script>${lightboxScript}${tocScript}${foldScript}
   </body>
 </html>

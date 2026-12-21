@@ -596,3 +596,77 @@ article .export-page__content { padding: 0 1rem 1rem; }
 @media print {
   .page-fold-controls, article .export-page > summary { display: none; }
 }
+
+/* Obsidian's public theme variables, with standalone defaults. */
+body.theme-light { color-scheme: light; }
+:where(body.theme-dark) {
+  color-scheme: dark;
+  --background-primary: #1e1e1e;
+  --background-secondary: #262626;
+  --background-modifier-border: #454545;
+  --text-normal: #dadada;
+  --text-muted: #ababab;
+  --link-color: #b9a9ff;
+}
+body:where(.has-theme, .theme-dark) {
+  --font-text: var(--font-text-theme, Inter, sans-serif);
+  --font-interface: var(--font-interface-theme, Inter, sans-serif);
+  --font-monospace: var(--font-monospace-theme, JetBrainsMono, monospace);
+  --font-text-size: 16px;
+  background: var(--background-primary, white);
+  color: var(--text-normal, #222);
+}
+:where(.has-theme, .theme-dark) article.texto-editor {
+  color: var(--text-normal, #222);
+  font-family: var(--font-text);
+  max-width: var(--file-line-width, 732px);
+}
+:where(.has-theme, .theme-dark) article a[href] { color: var(--link-color, currentColor); }
+:where(.has-theme, .theme-dark) article :not(pre) > code { color: var(--code-normal, inherit); }
+.theme-dark article mark { background-color: var(--text-highlight-bg, #68581d); color: inherit; }
+.theme-dark article :is(th, td, .export-page, .export-page__leader) { border-color: var(--background-modifier-border); }
+.theme-dark article :is(th, td, .export-page > summary) { color: inherit; background-color: transparent; }
+.theme-dark article :is(.export-page__meta, .note-property-name, figcaption) { color: var(--text-muted); }
+.theme-dark :is(.toc-drawer, .toc-toggle, .toc-list) { background: var(--background-secondary); color: var(--text-normal); }
+.theme-dark .toc-drawer :is(a, button, .toc-header, .toc-numb) { color: var(--text-normal); }
+.note article { overflow-wrap: anywhere; }
+.note article img { max-width: 100%; height: auto; }
+.note article :is(.table-wrapper, .hljs-codeblock, pre) { max-width: 100%; overflow-x: auto; }
+
+/* Match the reading column without clipping notebook controls in its gutter. */
+.note > .texto-editor {
+  box-sizing: border-box;
+  font: 16px/1.7 var(--font-text, Inter, sans-serif);
+}
+.note article > section:not(.export-cover, .export-fold-section) {
+  margin: 0;
+  padding: 32px 48px 120px;
+}
+.note :is(h1, h2, h3, h4, p) { margin: 0 0 12px; }
+.note h1 { font-size: 34px; line-height: 1.22; }
+.note h2 { font-size: 24px; line-height: 1.3; letter-spacing: -0.015em; }
+.note h3 { font-size: 20px; line-height: 1.4; }
+.note h4 { font-size: 17px; }
+.note blockquote {
+  margin: 24px 0;
+  padding: 2px 0 2px 18px;
+  border-left: 2px solid var(--background-modifier-border, #aaa);
+  color: var(--text-muted, inherit);
+  font-style: normal;
+  line-height: 1.7;
+}
+.note blockquote p, .note table p { margin: 0; }
+.note .table-wrapper { margin: 22px 0 32px; padding-top: 10px; }
+.note .table-wrapper table {
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  width: auto;
+  table-layout: auto;
+}
+.note .table-wrapper :is(th, td) {
+  min-width: 100px;
+  padding: 10px 12px;
+  font-size: 14px;
+  border-width: 1px;
+}

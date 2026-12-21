@@ -1166,3 +1166,32 @@ it.runIf(process.env.INSUM_EXPORT_CLI)("matches the installed CLI notebook layou
   expect(layout(readFileSync(join(root, "cli/index.html"), "utf8"))).toEqual(layout(local));
   expect(readFileSync(join(root, "cli/main.css"), "utf8")).toBe(writes.get(folder + "/main.css"));
 });
+
+it.each(["note", "notebook", "page"])("freezes the %s palette and copies the original theme bytes", async mode => {
+  const { exportNoteAsWebsite } = await import("../../src/export/exportWebsite");
+  const { app, writes } = makeApp();
+  const host = app as { vault: { configDir: string; adapter: { readBinary: (path: string) => Promise<ArrayBuffer> } }; customCss: { theme: string } };
+  host.customCss = { theme: "Example" };
+  host.vault.configDir = ".custom";
+  const bytes = new Uint8Array([239, 187, 191, 47, 42, 42, 47, 13, 10]).buffer;
+  const read = vi.fn(async () => bytes);
+  host.vault.adapter.readBinary = read;
+  const { um, page } = makeUm();
+  document.body.classList.add("theme-dark");
+  try {
+    const pending = mode === "note"
+      ? exportNoteAsWebsite(app as never, makeFile("Test.note"), titlePageDoc(), "export")
+      : exportUmAsWebsite(app as never, makeFile(), um, "export", mode === "page" ? { pageId: page.id } : {});
+    host.customCss.theme = "Other";
+    document.body.classList.remove("theme-dark");
+    const { folder } = await pending;
+    expect(read).toHaveBeenCalledWith(".custom/themes/Example/theme.css");
+    expect(writes.get(folder + "/theme.css")).toEqual(bytes);
+    const html = writes.get(folder + "/index.html") as string;
+    expect(html).toContain('<body class="theme-dark has-theme">');
+    expect(html).toMatch(/href="main.css"[^>]*>\s*<link href="theme.css"/);
+    expect(html).not.toMatch(/contenteditable|ProseMirror|resize-handle/);
+  } finally {
+    document.body.classList.remove("theme-dark");
+  }
+});

@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Website exports keep the light or dark appearance selected in Obsidian and include a local copy of the active theme. [Theme resources and limitations](src/export/README.md#local-appearance).
+
 ### Fixed
 
 - Full notebook exports from the matching insum CLI now share the plugin’s page folding, navigation and local stylesheet.
