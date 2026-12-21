@@ -2,6 +2,11 @@
 export function colorSchemeControl(unavailable = false): string {
   return `
     <label class="export-scheme" hidden>
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <g data-mode="auto"><circle cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 3a9 9 0 0 1 0 18Z"/></g>
+        <g data-mode="light"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></g>
+        <path data-mode="dark" d="M21 13A9 9 0 0 1 11 3a7 7 0 0 0 10 10Z"/>
+      </svg>
       <select aria-label="Color scheme">
         <option value="auto">Auto</option>
         <option value="light">Light</option>
@@ -29,6 +34,8 @@ export function colorSchemeControl(unavailable = false): string {
       } catch (_) {}
 
       function apply() {
+        control.dataset.scheme = select.value;
+        control.title = select.title = select.getAttribute("aria-label") + " · " + select.selectedOptions[0].text;
         var dark = select.value === "auto" ? system.matches : select.value === "dark";
         var changed = body.classList.contains("theme-dark") !== dark;
         body.classList.toggle("theme-dark", dark);

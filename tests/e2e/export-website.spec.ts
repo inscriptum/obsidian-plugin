@@ -250,6 +250,29 @@ test("full notepad folding respects navigation, saved state and URL overrides", 
   await page.setViewportSize({ width: 1280, height: 720 });
   await expect(pages.nth(0)).not.toHaveAttribute("open", "");
   await expect(pages.nth(1)).not.toHaveAttribute("open", "");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(pages.first()).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+  await expect(pages.first()).toHaveCSS("width", "844px");
+  await expect(pages.first()).toHaveCSS("height", "85px");
+  const picker = page.getByRole("combobox", { name: "Color scheme" });
+  await expect(page.locator('.export-scheme [data-mode="auto"]')).toBeVisible();
+  await picker.selectOption("light");
+  await expect(page.locator('.export-scheme [data-mode="light"]')).toBeVisible();
+  await picker.selectOption("dark");
+  await expect(page.locator('.export-scheme [data-mode="dark"]')).toBeVisible();
+  await picker.selectOption("auto");
+  for (const reducedMotion of ["no-preference", "reduce"] as const) {
+    await page.emulateMedia({ reducedMotion });
+    for (const opening of [true, false]) {
+      const state = await pages.first().evaluate(el => {
+        el.querySelector("summary")!.click();
+        return { open: el.hasAttribute("open"), moving: el.getAnimations().some(a => a instanceof Animation && a.effect?.getTiming().duration === 280) };
+      });
+      expect(state).toEqual({ open: opening, moving: reducedMotion === "no-preference" });
+      await pages.first().evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)).then(() => undefined));
+    }
+  }
+  await page.emulateMedia({ reducedMotion: "no-preference", colorScheme: "light" });
   await expect(pages.nth(1).locator(".export-page__label")).toHaveText("Untitled");
   await expect(pages.nth(0).locator(".export-page__leader")).toBeVisible();
   await expect(pages.nth(0).locator(".export-page__meta")).toContainText("4 words");

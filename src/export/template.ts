@@ -61,15 +61,40 @@ const PAGE_FOLD_SCRIPT = `(function () {
   var beforePrint = null;
   try { saved = JSON.parse(localStorage.getItem(key) || "{}") || {}; } catch (e) {}
   var requested = new URLSearchParams(location.search).get("pages");
-  function persist(changedPage, nextOpen) {
+  function persist() {
     var state = {};
-    pages.forEach(function (page) { state[page.parentElement.id] = page === changedPage ? nextOpen : page.open; });
+    pages.forEach(function (page) { state[page.parentElement.id] = page.open; });
     try { localStorage.setItem(key, JSON.stringify(state)); } catch (e) {}
   }
   pages.forEach(function (page) {
     var id = page.parentElement.id;
     page.open = requested === "open" ? true : requested === "closed" ? false : saved[id] === true;
   });
+  // Keep native details semantics and save the target state immediately.
+  // Measure the group in batches so bulk commands do not reflow per page.
+  var motion = new Map();
+  function setOpen(items, open) {
+    var changed = items.filter(function (page) { return page.open !== open; });
+    var animate = !printing && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var from = changed.map(function (page) { return animate ? page.getBoundingClientRect().height : 0; });
+    changed.forEach(function (page) {
+      if (motion.has(page)) motion.get(page).cancel();
+      page.open = open;
+    });
+    if (!animate) return;
+    var to = changed.map(function (page) { return page.getBoundingClientRect().height; });
+    changed.forEach(function (page, index) {
+      if (!page.animate || from[index] === to[index]) return;
+      var animation = page.animate([
+        { height: from[index] + "px", overflowY: "clip" },
+        { height: to[index] + "px", overflowY: "clip" }
+      ], { duration: 280, easing: "cubic-bezier(.25,.8,.25,1)" });
+      motion.set(page, animation);
+      animation.onfinish = animation.oncancel = function () {
+        if (motion.get(page) === animation) motion.delete(page);
+      };
+    });
+  }
   function reveal(hash) {
     var id;
     try { id = decodeURIComponent(hash.slice(1)); } catch (e) { return; }
@@ -77,7 +102,7 @@ const PAGE_FOLD_SCRIPT = `(function () {
     if (!section) return;
     var page = section.querySelector(".export-page");
     if (!page) return;
-    page.open = true;
+    setOpen([page], true);
     persist();
     section.scrollIntoView();
   }
@@ -87,20 +112,23 @@ const PAGE_FOLD_SCRIPT = `(function () {
     var button = event.target && event.target.closest ? event.target.closest("[data-pages]") : null;
     var action = button && button.getAttribute("data-pages");
     if (action !== "open" && action !== "closed") return;
-    pages.forEach(function (page) { page.open = action === "open"; });
+    setOpen(pages, action === "open");
     persist();
   });
   pages.forEach(function (page) {
     // Native toggle events are queued; a reload immediately after a click
     // can happen before they fire. Save synchronously with the action.
-    page.querySelector("summary").addEventListener("click", function () {
-      persist(page, !page.open);
+    page.querySelector("summary").addEventListener("click", function (event) {
+      event.preventDefault();
+      setOpen([page], !page.open);
+      persist();
     });
     page.addEventListener("toggle", function () { if (!printing) persist(); });
   });
   window.addEventListener("beforeprint", function () {
     if (printing) return;
     printing = true;
+    motion.forEach(function (animation) { animation.cancel(); });
     beforePrint = pages.map(function (page) { return page.open; });
     pages.forEach(function (page) { page.open = true; });
   });
@@ -316,7 +344,7 @@ export function buildPageHtml(meta: ExportPageMeta): string {
       const attr = id != null ? ` id="${id}"` : "";
       if (meta.foldLabels) {
         if (id === "page-1") return `      <section${attr} class="export-cover">\n        ${html}\n      </section>`;
-        return `      <section${attr} class="export-fold-section">\n        <details class="export-page" open><summary><svg class="export-page__chevron" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 6 15 12 9 18"></polyline></svg><span class="export-page__label${meta.foldMetadata?.[index]?.empty ? " is-empty" : ""}">${meta.foldLabels[index]}</span><span class="export-page__leader" aria-hidden="true"></span><span class="export-page__meta" title="${meta.foldMetadata?.[index]?.timestamp ?? ""}">${meta.foldMetadata?.[index]?.date ?? ""} · ${meta.foldMetadata?.[index]?.words ?? ""}<span class="export-page__order">${meta.foldMetadata?.[index]?.order ?? ""}</span></span></summary><div class="export-page__content">${html}</div></details>\n      </section>`;
+        return `      <section${attr} class="export-fold-section">\n        <details class="export-page" open><summary><svg class="export-page__chevron" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 6 15 12 9 18"></polyline></svg><span class="export-page__label${meta.foldMetadata?.[index]?.empty ? " is-empty" : ""}">${meta.foldLabels[index]}</span><span class="export-page__leader" aria-hidden="true"></span><span class="export-page__meta" title="${meta.foldMetadata?.[index]?.timestamp ?? ""}">${meta.foldMetadata?.[index]?.date ?? ""} · ${meta.foldMetadata?.[index]?.words ?? ""}<span class="export-page__order">${meta.foldMetadata?.[index]?.order ?? ""}</span></span></summary><div class="export-page__content" data-page-number="${meta.foldMetadata?.[index]?.order ?? ""}">${html}</div></details>\n      </section>`;
       }
       return `      <section${attr}>\n        ${html}\n      </section>`;
     })

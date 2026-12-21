@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Notebook websites match the editor’s page width, property typography and folded rows. Pages animate when toggled unless reduced motion is enabled. The color scheme menu now shows an icon.
+
 - Full notebook exports from the matching insum CLI now share the plugin’s page folding, navigation and local stylesheet.
 
 ### Added
