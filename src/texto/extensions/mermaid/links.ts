@@ -23,7 +23,7 @@ export function prepareLinks(source: string) {
     };
     for (const a of root.querySelectorAll("a")) {
       const href = a.getAttribute("href") ?? a.getAttribute("xlink:href") ?? "";
-      if (/^https?:\/\//i.test(href) && !href.startsWith(prefix)) {
+      if (!href.startsWith(prefix) && isNativeLink(href)) {
         a.removeAttribute("xlink:href");
         a.setAttribute("href", href);
         continue;
@@ -57,4 +57,16 @@ export function prepareLinks(source: string) {
     };
   }
   return { code, bind };
+}
+
+// Resolve against a web origin only for protocol checking. Keep the original
+// relative address in the SVG, including in the lightbox clone.
+function isNativeLink(href: string): boolean {
+  if (!href.trim()) return false;
+  try {
+    const { protocol } = new URL(href, "https://example.invalid/");
+    return protocol === "https:" || protocol === "http:" || protocol === "mailto:";
+  } catch {
+    return false;
+  }
 }

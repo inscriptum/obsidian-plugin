@@ -1,6 +1,6 @@
 # Open vault files from Mermaid diagrams
 
-In a note or notebook, click or tap a linked element to open an existing file. Use its full path from the vault root, including the extension. Encode spaces as `%20`, slashes as `%2F` and literal plus signs as `%2B`. Omit the vault name to use the local copy. To restrict a link to one vault, use `obsidian://open?vault=insum&file=Guide.md`.
+In a note or notebook, click or tap a linked element to open an existing file. Use its full path from the vault root, including the extension. Encode spaces as `%20`, slashes as `%2F` and literal plus signs as `%2B`. Omit the vault name to use the local copy. To restrict a link to one vault, use `obsidian://open?vault=Moonbase&file=Guide.md`.
 
 Missing files, hidden paths, other vaults and other Obsidian commands are ignored. Links do not create files. These examples apply to the editor. HTML export uses the original Mermaid source.
 
@@ -12,13 +12,13 @@ Click the ticket number. Use letters A–Z, digits, dots, underscores and hyphen
 ---
 config:
   kanban:
-    ticketBaseUrl: 'obsidian://open?file=DEVELOPMENT%2Fkley%2Fissues%2F#TICKET#.um'
+    ticketBaseUrl: 'obsidian://open?file=Projects%2FMoonbase%2FTasks%2F#TICKET#.um'
 ---
 kanban
   todo[Todo]
-    c1[Retreat and restore]@{ ticket: 'f-21', priority: 'High' }
+    c1[Build a greenhouse]@{ ticket: 'MOON-21', priority: 'High' }
   done[Done]
-    c2[Completed work]@{ ticket: 'f-32' }
+    c2[Map the landing site]@{ ticket: 'MOON-32' }
 ```
 
 ## Flowchart

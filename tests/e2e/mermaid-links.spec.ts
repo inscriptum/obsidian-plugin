@@ -58,3 +58,28 @@ kanban
     }
   }
 });
+
+for (const withVaultLink of [false, true]) {
+  test(`email and relative links survive rendering and zoom (vault link: ${withVaultLink})`, async ({ page }) => {
+    await openHarness(page);
+    const code = `flowchart TD
+  A[Email] --> B[Guide] --> C[Note]
+  click A "mailto:team@example.org"
+  click B "../guide.html#setup"
+  ${withVaultLink ? 'click C "' + uri + '"' : ""}`;
+    await mount(page, noteDoc({ type: "mermaid", attrs: { code } }));
+    const svg = page.locator(".mermaid-view__svg svg").first();
+    const addresses = ["mailto:team@example.org", "../guide.html#setup"];
+    for (const host of [svg, page.locator(".inscriptum-image-lightbox")]) {
+      if (host !== svg) {
+        await svg.click({ position: { x: 2, y: 2 } });
+        await svg.click({ position: { x: 2, y: 2 } });
+      }
+      await expect(host.locator("a[href]")).toHaveCount(2);
+      for (const address of addresses) {
+        await expect(host.locator(`a[href="${address}"]`)).toBeVisible();
+      }
+    }
+    expect(await page.evaluate(() => window.__e2eWiki.opens)).toEqual([]);
+  });
+}
