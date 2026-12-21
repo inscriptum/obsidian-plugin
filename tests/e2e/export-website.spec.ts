@@ -131,6 +131,14 @@ test.describe("notepad website export", () => {
       .poll(() => page.locator("figure.mermaid-figure svg").count())
       .toBe(1);
 
+    const svg = page.locator("figure.mermaid-figure svg");
+    const initial = await svg.getAttribute("id");
+    await page.getByRole("combobox").selectOption("dark");
+    await expect(svg).not.toHaveAttribute("id", initial!);
+    await expect(svg).toHaveCount(1);
+    await page.getByRole("combobox").selectOption("light");
+    await expect(svg).toHaveAttribute("id", /-3$/);
+
     // the drawer actually toggles: click ☰, expect the drawer open; a
     // link click closes it
     await expect(page.locator(".toc-drawer")).not.toHaveClass(/is-open/);

@@ -4,12 +4,17 @@ import { scrubStyleCss } from "./styleScrub";
 const runner = `
 (function () {
   if (typeof mermaid === 'undefined') return;
-  mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'default', htmlLabels: false });
-  (async function () {
-    const sources = document.querySelectorAll('pre.mermaid-source');
+  const sources = Array.from(document.querySelectorAll('pre.mermaid-source'));
+  const slots = sources.slice();
+  let revision = 0;
+  let queue = Promise.resolve();
+  async function render(current) {
+    if (revision !== current) return;
+    const theme = document.body.classList.contains('theme-dark') ? 'dark' : 'default';
+    mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme, htmlLabels: false });
     for (let i = 0; i < sources.length; i++) {
       const source = sources[i];
-      const id = 'export-mermaid-' + i;
+      const id = 'export-mermaid-' + i + '-' + current;
       try {
         const result = await mermaid.render(id, source.textContent || '');
         const clean = DOMPurify.sanitize(result.svg, { USE_PROFILES: { svg: true, svgFilters: true }, FORBID_TAGS: ['foreignObject', 'image', 'a'] });
@@ -32,7 +37,9 @@ const runner = `
         const align = source.getAttribute('data-align');
         if (align && align !== 'left') figure.setAttribute('data-align', align);
         figure.appendChild(svg);
-        source.replaceWith(figure);
+        if (revision !== current) return;
+        slots[i].replaceWith(figure);
+        slots[i] = figure;
       } catch (_) {
         source.dataset.renderError = 'true';
       } finally {
@@ -40,7 +47,13 @@ const runner = `
         document.getElementById('i' + id)?.remove();
       }
     }
-  })();
+  }
+  function refresh() {
+    const current = ++revision;
+    queue = queue.then(() => render(current), () => render(current));
+  }
+  document.addEventListener('export-scheme-change', refresh);
+  refresh();
 })();`;
 
 // The scrub lives in a real module (shared with the Node renderer) and is

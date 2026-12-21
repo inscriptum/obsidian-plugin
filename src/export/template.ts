@@ -1,3 +1,5 @@
+import { colorSchemeControl } from "./colorScheme";
+
 /**
  * The exported page shell — a full standalone HTML document.
  *
@@ -24,6 +26,7 @@ export interface ExportTocEntry {
 export interface ExportPageMeta {
   palette?: "light" | "dark";
   themed?: boolean;
+  themeUnavailable?: boolean;
   title: string;
   /** Already attribute-escaped (see escapeDescription). */
   description: string;
@@ -364,9 +367,9 @@ ${meta.toc
     <meta name="twitter:card" content="summary">
     <meta name="twitter:title" content="${meta.title}">
     <meta name="twitter:description" content="${meta.description}">
-    <link href="main.css" rel="stylesheet">${meta.themed ? '\n    <link href="theme.css" rel="stylesheet">' : ""}
+    <link href="main.css" rel="stylesheet">${meta.themed ? '\n    <link href="theme.css" rel="stylesheet" data-export-theme>' : ""}
   </head>
-  <body class="theme-${meta.palette === "dark" ? "dark" : "light"}${meta.themed ? " has-theme" : ""}">${toc}
+  <body class="theme-${meta.palette === "dark" ? "dark" : "light"}${meta.themed ? " has-theme" : ""}">${colorSchemeControl(meta.themeUnavailable)}${toc}
     <main class="note markdown-preview-view markdown-rendered">
     <article class="texto-editor">
 ${sections}

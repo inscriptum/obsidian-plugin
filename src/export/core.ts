@@ -95,6 +95,7 @@ export async function exportDocument(
     : undefined;
   const meta: ExportPageMeta = {
     palette: input.appearance?.palette,
+    themeUnavailable: input.appearance?.themeUnavailable,
     themed: input.appearance?.theme != null,
     title: escapeDescription(input.title),
     description: preview?.description ?? "",

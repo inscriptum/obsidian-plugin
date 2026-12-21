@@ -3,6 +3,7 @@ import type { App } from "obsidian";
 export interface ExportAppearance {
   palette: "light" | "dark";
   theme: ArrayBuffer | null;
+  themeUnavailable?: boolean;
 }
 
 /** Start the read before awaiting document resources. Never follow CSS URLs. */
@@ -15,7 +16,7 @@ export async function captureAppearance(app: App): Promise<ExportAppearance> {
       const theme = await adapter.readBinary(`${configDir}/themes/${name}/theme.css`);
       return { palette, theme };
     } catch {
-      // A removed or inaccessible theme must not prevent a readable export.
+      return { palette, theme: null, themeUnavailable: true };
     }
   }
   return { palette, theme: null };

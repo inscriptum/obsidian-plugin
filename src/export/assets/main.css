@@ -599,7 +599,7 @@ article .export-page__content { padding: 0 1rem 1rem; }
 
 /* Obsidian's public theme variables, with standalone defaults. */
 body.theme-light { color-scheme: light; }
-:where(body.theme-dark) {
+:where(body.theme-dark:not(.has-theme)) {
   color-scheme: dark;
   --background-primary: #1e1e1e;
   --background-secondary: #262626;
@@ -670,3 +670,40 @@ body:where(.has-theme, .theme-dark) {
   font-size: 14px;
   border-width: 1px;
 }
+
+/* Keep the selector out of the text column and the contents drawer. */
+body.theme-dark { color-scheme: dark; }
+:where(body.has-theme) {
+  --background-primary: var(--color-base-00);
+  --text-normal: var(--color-base-100);
+  --background-secondary: var(--color-base-10, var(--background-primary));
+  --text-muted: var(--color-base-70, var(--text-normal));
+}
+.export-scheme {
+  position: absolute;
+  top: 6px;
+  right: 10px;
+  max-width: calc(100% - 72px);
+  font: 14px/1.4 Inter, sans-serif;
+  text-align: right;
+}
+.export-scheme select {
+  margin: 0;
+  height: 36px;
+  padding: 0 8px;
+  font: inherit;
+  color: inherit;
+  background: var(--background-secondary, #f4f4f5);
+  border: 1px solid var(--background-modifier-border, #ccc);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.export-scheme-warning:not([hidden]) {
+  margin: 48px auto 0;
+  max-width: 620px;
+  font: 14px/1.5 Inter, sans-serif;
+  padding: 6px;
+  background: var(--background-primary, white);
+  text-align: left;
+}
+@media print { .export-scheme { display: none; } }

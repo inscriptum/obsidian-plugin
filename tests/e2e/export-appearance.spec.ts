@@ -17,7 +17,7 @@ for (const width of [390, 1280]) for (const palette of ["dark", "light"]) {
     test(`${name} ${palette} at ${width}`, async ({ page }, info) => {
       const themeCss = path ? readFileSync(path, "utf8") : "";
       await page.setViewportSize({ width, height: 900 });
-      await page.emulateMedia({ colorScheme: palette === "dark" ? "light" : "dark" });
+      await page.emulateMedia({ colorScheme: palette === "dark" ? "dark" : "light" });
       await page.route("https://**", route => route.abort());
       await openHarness(page);
       const result = await page.evaluate(async ({ palette, themeCss, doc }) => {
@@ -57,6 +57,38 @@ for (const width of [390, 1280]) for (const palette of ["dark", "light"]) {
         expect(Math.abs(exported.width - reading.width)).toBeLessThanOrEqual(2);
       }
       await page.screenshot({ path: info.outputPath("export.png"), fullPage: true });
+      const picker = page.getByRole("combobox", { name: "Color scheme" });
+      await expect(picker).toHaveValue("auto");
+      const opposite = palette === "dark" ? "light" : "dark";
+      await page.emulateMedia({ colorScheme: opposite });
+      await expect(page.locator("body")).toHaveClass(new RegExp("theme-" + opposite));
+      await picker.selectOption(palette);
+      await page.reload();
+      await expect(picker).toHaveValue(palette);
+      await expect(page.locator("body")).toHaveClass(new RegExp("theme-" + palette));
+      await picker.selectOption("auto");
+      await expect(page.locator("body")).toHaveClass(new RegExp("theme-" + opposite));
+      await expect(page.locator(".export-scheme-warning")).toBeHidden();
     });
   }
 }
+
+test("a light-only theme falls back in dark mode and recovers without storage", async ({ page }) => {
+  await openHarness(page);
+  const result = await page.evaluate(async doc => {
+    const api = (window as unknown as { __e2eExport: { exportUmWebsite(spec: unknown): Promise<{ folder: string; files: Record<string, string> }> } }).__e2eExport;
+    return api.exportUmWebsite({ title: "Reading", pages: [doc], themeCss: ".theme-light { --background-primary: ivory; --text-normal: navy; }" });
+  }, doc);
+  await page.addInitScript(() => Object.defineProperty(window, "localStorage", { get() { throw new Error("denied"); } }));
+  await page.route("**/site/*", route => {
+    const file = new URL(route.request().url()).pathname.split("/").pop()!;
+    return route.fulfill({ body: Buffer.from(result.files[result.folder + "/" + file], "base64"), contentType: file.endsWith(".css") ? "text/css" : "text/html" });
+  });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/site/index.html");
+  await expect(page.getByRole("status")).toBeVisible();
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(30, 30, 30)");
+  await page.getByRole("combobox").selectOption("light");
+  await expect(page.getByRole("status")).toBeHidden();
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(255, 255, 240)");
+});

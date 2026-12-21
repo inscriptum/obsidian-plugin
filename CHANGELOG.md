@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Website exports keep the light or dark appearance selected in Obsidian and include a local copy of the active theme. [Theme resources and limitations](src/export/README.md#local-appearance).
+- Website exports follow the reader’s system appearance and include a local copy of the active Obsidian theme. Readers can choose Auto, Light or Dark for each page. [Theme resources and limitations](src/export/README.md#local-appearance).
 
 ### Fixed
 
