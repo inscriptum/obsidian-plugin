@@ -1,3 +1,4 @@
+import { notebookIcon } from "./um-editor/notebookIcon";
 import { animateFold, fadeFoldContent, FOLD_MORPH_MS } from "./um-editor/foldMotion";
 import { textForLocale } from "./ui/locale";
 import { moveUmScrollState, readUmCursor, readUmScroll, writeUmCursor, writeUmScroll, type UmCursor } from "./storage/umScroll";
@@ -192,77 +193,6 @@ const makeMediaBubbleMenuElement = () =>
     "media-bubble-menu-bar",
     () => new MediaBubbleMenuElement(),
   );
-
-/** The blog draft view's ☰ (tabler menu-2: 38×38, hairline stroke 1). */
-function menuSvg(): SVGSVGElement {
-  const ns = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("class", "icon-menu");
-  svg.setAttribute("width", "38");
-  svg.setAttribute("height", "38");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("fill", "none");
-  svg.setAttribute("stroke", "currentColor");
-  svg.setAttribute("stroke-width", "1");
-  svg.setAttribute("stroke-linecap", "round");
-  svg.setAttribute("stroke-linejoin", "round");
-  for (const y of ["6", "12", "18"]) {
-    const line = document.createElementNS(ns, "line");
-    line.setAttribute("x1", "4");
-    line.setAttribute("y1", y);
-    line.setAttribute("x2", "20");
-    line.setAttribute("y2", y);
-    svg.appendChild(line);
-  }
-  return svg;
-}
-
-/** The ✕ that replaces ☰ while the drawer is open. */
-function closeSvg(): SVGSVGElement {
-  const ns = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("class", "icon-close");
-  svg.setAttribute("width", "38");
-  svg.setAttribute("height", "38");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("fill", "none");
-  svg.setAttribute("stroke", "currentColor");
-  svg.setAttribute("stroke-width", "1");
-  svg.setAttribute("stroke-linecap", "round");
-  svg.setAttribute("stroke-linejoin", "round");
-  for (const [x1, y1, x2, y2] of [
-    ["7", "7", "17", "17"],
-    ["17", "7", "7", "17"],
-  ]) {
-    const line = document.createElementNS(ns, "line");
-    line.setAttribute("x1", x1);
-    line.setAttribute("y1", y1);
-    line.setAttribute("x2", x2);
-    line.setAttribute("y2", y2);
-    svg.appendChild(line);
-  }
-  return svg;
-}
-
-/** Chevron toggle icon for a section gutter — copied from the blog draft
- *  view: 44×44 tabler chevron, hairline 0.5 stroke (folded state; CSS
- *  rotates it when expanded). */
-function chevronSvg(): SVGSVGElement {
-  const ns = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("width", "44");
-  svg.setAttribute("height", "44");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("fill", "none");
-  svg.setAttribute("stroke", "currentColor");
-  svg.setAttribute("stroke-width", "0.5");
-  svg.setAttribute("stroke-linecap", "round");
-  svg.setAttribute("stroke-linejoin", "round");
-  const polyline = document.createElementNS(ns, "polyline");
-  polyline.setAttribute("points", "9 6 15 12 9 18");
-  svg.appendChild(polyline);
-  return svg;
-}
 
 interface SectionHandle {
   id: string;
@@ -1072,7 +1002,7 @@ export class UmView extends FileView {
     if (!isTitlePage && !isUnsupported) {
       const gutter = createEl("button", { cls: "notepad-section-gutter" });
       gutter.setAttribute("aria-label", textForLocale("Toggle page", "Развернуть или свернуть страницу"));
-      gutter.appendChild(chevronSvg());
+      gutter.appendChild(notebookIcon(document, "chevron"));
       // Click toggles the fold; a pointer drag reorders the page.
       gutter.addEventListener("click", () => {
         if (this.suppressFoldToggle) {
@@ -2101,11 +2031,11 @@ export class UmView extends FileView {
   // ── Pages navigation sidebar (blog-style drawer) ──
 
   private buildNavSidebar(): void {
-    const nav = this.contentEl.createDiv("notepad-nav");
+    const nav = this.contentEl.createDiv("notepad-nav ins-notebook-drawer");
     const toggle = nav.createEl("button", { cls: "notepad-nav-toggle" });
     // ☰ when closed, ✕ when open (CSS morphs between the two glyphs).
-    toggle.appendChild(menuSvg());
-    toggle.appendChild(closeSvg());
+    toggle.appendChild(notebookIcon(document, "menu"));
+    toggle.appendChild(notebookIcon(document, "close"));
     toggle.setAttribute("aria-label", "Pages");
     toggle.addEventListener("click", () => this.toggleNav());
     const actions = nav.createDiv("notepad-nav-actions");

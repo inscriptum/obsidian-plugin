@@ -19,6 +19,8 @@
  * caller owns existence checks and file naming (dedupe happens there too).
  */
 
+import { createTaskCheck } from "../texto/extensions/task-item/checkIcon";
+import { svgElement } from "../texto/core/helpers/svgElement";
 import { aliasToLanguage } from "../texto/extensions/code-block-hljs/utils/hljs";
 import { parseSvgElement } from "../texto/extensions/mermaid/mermaidApi";
 
@@ -92,9 +94,7 @@ function languageLabel(codeClass: string | null): string {
  *  symbols — the exported page ships no sprite, so they are inlined). Built
  *  via createElementNS; the serialized markup matches the icon literals used
  *  by the editor sprite. */
-const SVG_NS = "http://www.w3.org/2000/svg";
-
-type IconShape = { tag: string; attrs: Record<string, string> };
+type IconShape = { tag: keyof SVGElementTagNameMap; attrs: Record<string, string> };
 
 /** Export post-processing builds DOM inside a detached DOMParser document,
  *  where Obsidian's `createEl` helpers are not available. The narrow type
@@ -110,20 +110,11 @@ function createElIn<K extends keyof HTMLElementTagNameMap>(
 }
 
 function svgIcon(doc: DetachedDoc, shapes: IconShape[]): SVGElement {
-  const svg = doc.createElementNS(SVG_NS, "svg");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("fill", "none");
-  svg.setAttribute("stroke", "currentColor");
-  svg.setAttribute("stroke-width", "2");
-  svg.setAttribute("stroke-linecap", "round");
-  svg.setAttribute("stroke-linejoin", "round");
-  for (const { tag, attrs } of shapes) {
-    const shape = doc.createElementNS(SVG_NS, tag);
-    for (const [name, value] of Object.entries(attrs)) {
-      shape.setAttribute(name, value);
-    }
-    svg.appendChild(shape);
-  }
+  const svg = svgElement(doc, "svg", {
+    viewBox: "0 0 24 24", fill: "none", stroke: "currentColor",
+    "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round",
+  });
+  for (const { tag, attrs } of shapes) svg.append(svgElement(doc, tag, attrs));
   return svg;
 }
 
@@ -337,11 +328,7 @@ export async function postProcessForExport(
     const item = input.closest('li[data-type="taskItem"]');
     if (!item || !input.parentElement?.matches("label")) continue;
     item.classList.add("texto-extension-task-item-host");
-    // Match the editor's SVG hooks so the copied theme can style the tick.
-    input.insertAdjacentHTML("beforebegin", `<svg class="texto-task-check" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <rect class="texto-task-check__box" x="0.5" y="0.5" width="15" height="15" rx="4.5" stroke-width="1"/>
-      <path class="texto-task-check__mark" d="M4.8 8L7.1 10.3L11.7 3.4" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-    </svg>`);
+    input.before(createTaskCheck(input.ownerDocument));
   }
 
   return {

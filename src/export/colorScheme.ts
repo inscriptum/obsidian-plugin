@@ -46,8 +46,11 @@ export function colorSchemeControl(unavailable = false): string {
           if (theme.sheet) theme.sheet.disabled = false;
           body.classList.add("has-theme");
           var style = getComputedStyle(body);
-          var missing = !style.getPropertyValue("--background-primary").trim() ||
-                        !style.getPropertyValue("--text-normal").trim();
+          function hasColor(token, base) {
+            return style.getPropertyValue(token).trim() || style.getPropertyValue(base).trim();
+          }
+          var missing = !hasColor("--background-primary", "--color-base-00") ||
+                        !hasColor("--text-normal", "--color-base-100");
           if (theme.sheet) theme.sheet.disabled = missing;
           body.classList.toggle("has-theme", !missing);
           warning.hidden = !missing;

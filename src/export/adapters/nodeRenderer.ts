@@ -35,6 +35,9 @@ import {
 } from "../siteFiles";
 import { installBrowserGlobals } from "./browserGlobals";
 
+// The kit publishes a minified copy of the same assembled stylesheet.
+export { EXPORT_NOTE_CSS };
+
 /** The heavy serialization pipeline (Texto extensions, ProseMirror, the
  *  export core). Imported lazily AFTER the jsdom globals are installed:
  *  the extension graph runs browser-oriented module code (lit-html reads

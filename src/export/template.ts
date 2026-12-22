@@ -1,3 +1,4 @@
+import { notebookIcon } from "../um-editor/notebookIcon";
 import { animateFold, fadeFoldContent, FOLD_MORPH_MS } from "../um-editor/foldMotion";
 import { colorSchemeControl } from "./colorScheme";
 
@@ -372,23 +373,26 @@ export function buildPageHtml(meta: ExportPageMeta): string {
     ? `\n        <meta property="og:image" content="${meta.previewImageSrc}">
         <meta name="twitter:image" content="${meta.previewImageSrc}">`
     : "";
+  const chevron = notebookIcon(document, "chevron");
+  chevron.classList.add("export-page__chevron");
+  const chevronHtml = chevron.outerHTML;
   const sections = meta.sections
     .map((html, index) => {
       const id = meta.sectionIds?.[index];
       const attr = id != null ? ` id="${id}"` : "";
       if (meta.foldLabels) {
         if (id === "page-1") return `      <section${attr} class="export-cover">\n        ${html}\n      </section>`;
-        return `      <section${attr} class="export-fold-section">\n        <details class="export-page" open><summary><svg class="export-page__chevron" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 6 15 12 9 18"></polyline></svg><span class="export-page__label${meta.foldMetadata?.[index]?.empty ? " is-empty" : ""}">${meta.foldLabels[index]}</span><span class="export-page__leader" aria-hidden="true"></span><span class="export-page__meta" title="${meta.foldMetadata?.[index]?.timestamp ?? ""}">${meta.foldMetadata?.[index]?.date ?? ""} · ${meta.foldMetadata?.[index]?.words ?? ""}<span class="export-page__order">${meta.foldMetadata?.[index]?.order ?? ""}</span></span></summary><div class="export-page__content" data-page-number="${meta.foldMetadata?.[index]?.order ?? ""}">${html}</div></details>\n      </section>`;
+        return `      <section${attr} class="export-fold-section">\n        <details class="export-page" open><summary>${chevronHtml}<span class="export-page__label${meta.foldMetadata?.[index]?.empty ? " is-empty" : ""}">${meta.foldLabels[index]}</span><span class="export-page__leader" aria-hidden="true"></span><span class="export-page__meta" title="${meta.foldMetadata?.[index]?.timestamp ?? ""}">${meta.foldMetadata?.[index]?.date ?? ""} · ${meta.foldMetadata?.[index]?.words ?? ""}<span class="export-page__order">${meta.foldMetadata?.[index]?.order ?? ""}</span></span></summary><div class="export-page__content" data-page-number="${meta.foldMetadata?.[index]?.order ?? ""}">${html}</div></details>\n      </section>`;
       }
       return `      <section${attr}>\n        ${html}\n      </section>`;
     })
     .join("\n");
   const toc = meta.toc?.length
     ? `
-    <nav class="toc-drawer" id="toc-drawer" aria-label="Contents">
+    <nav class="toc-drawer ins-notebook-drawer" id="toc-drawer" aria-label="Contents">
       <button class="toc-toggle" type="button" aria-label="Contents" aria-controls="toc-drawer" aria-expanded="false" title="Contents">
-        <svg class="icon-menu" width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"></line><line x1="4" y1="12" x2="20" y2="12"></line><line x1="4" y1="18" x2="20" y2="18"></line></svg>
-        <svg class="icon-close" width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="17" y1="7" x2="7" y2="17"></line><line x1="7" y1="7" x2="17" y2="17"></line></svg>
+        ${notebookIcon(document, "menu").outerHTML}
+        ${notebookIcon(document, "close").outerHTML}
       </button>
       ${meta.foldLabels ? `<div class="page-fold-controls" hidden><button type="button" data-pages="open" aria-label="Expand all pages" title="Expand all pages"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg></button><button type="button" data-pages="closed" aria-label="Collapse all pages" title="Collapse all pages"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 20 5-5 5 5"/><path d="m7 4 5 5 5-5"/></svg></button></div>` : ""}
       <ul class="toc-list">

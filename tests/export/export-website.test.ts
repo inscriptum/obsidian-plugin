@@ -588,7 +588,8 @@ describe("buildPageHtml", () => {
     });
 
     expect(withToc).toContain('class="toc-toggle"');
-    expect(withToc).toContain('class="toc-drawer"');
+    const drawer = new DOMParser().parseFromString(withToc, "text/html").querySelector("nav.toc-drawer.ins-notebook-drawer");
+    expect(drawer).not.toBeNull();
     // editor-look rows: number gutter + header, ☰/✕ morph glyphs
     expect(
       withToc.match(/<a class="toc-item is-cover" href="#page-1" title="Cover"><span class="toc-numb"><\/span><span class="toc-header">Cover<\/span>/),
@@ -603,12 +604,8 @@ describe("buildPageHtml", () => {
     expect(withToc).toContain('aria-controls="toc-drawer"');
     // the toggle rides the drawer (editor navigator mechanics): it is the
     // nav's first child, the list follows it
-    expect(
-      withToc.indexOf('<nav class="toc-drawer"'),
-    ).toBeLessThan(withToc.indexOf('class="toc-toggle"'));
-    expect(
-      withToc.indexOf('class="toc-toggle"'),
-    ).toBeLessThan(withToc.indexOf('<ul class="toc-list"'));
+    expect(drawer?.firstElementChild?.matches(".toc-toggle")).toBe(true);
+    expect(drawer?.children[1]?.matches("ul.toc-list")).toBe(true);
 
     const withoutToc = buildPageHtml({
       title: "t",

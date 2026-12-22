@@ -388,7 +388,8 @@ describe("exportNotepadAsWebsite", () => {
     );
     // toggle + drawer + its script are all on the page
     expect(html).toContain('class="toc-toggle"');
-    expect(html).toContain('class="toc-drawer"');
+    const drawer = new DOMParser().parseFromString(html, "text/html").querySelector("nav.toc-drawer.ins-notebook-drawer");
+    expect(drawer).not.toBeNull();
     expect(html).toContain("classList.toggle");
   });
 
