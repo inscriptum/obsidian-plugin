@@ -328,6 +328,10 @@ export async function postProcessForExport(
     const item = input.closest('li[data-type="taskItem"]');
     if (!item || !input.parentElement?.matches("label")) continue;
     item.classList.add("texto-extension-task-item-host");
+    // The label contains only the icon. Exclude paragraphs of nested tasks.
+    const name = Array.from(item.querySelectorAll(":scope > div > p"), p => p.textContent)
+      .join(" ").replace(/\s+/g, " ").trim();
+    if (name) input.setAttribute("aria-label", name);
     input.before(createTaskCheck(input.ownerDocument));
   }
 

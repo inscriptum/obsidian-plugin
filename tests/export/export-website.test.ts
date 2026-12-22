@@ -396,6 +396,17 @@ describe("postProcessForExport: code blocks and checkboxes", () => {
     expect(result.html).toContain('type="checkbox" checked="checked" disabled=""');
   });
 
+  it("names each checkbox from its own paragraphs without nested task text", async () => {
+    const task = (body: string) =>
+      `<li data-type="taskItem"><label><input type="checkbox"><span></span></label><div>${body}</div></li>`;
+    const child = task("<p>Проверить отчёт</p>");
+    const parent = task(`<p>Сдать <strong>проект</strong></p><p>до пятницы</p><ul>${child}</ul>`);
+    const result = await postProcessForExport(`<ul>${parent}</ul>`, () => null);
+    const doc = new DOMParser().parseFromString(result.html, "text/html");
+    expect(Array.from(doc.querySelectorAll("input"), el => el.getAttribute("aria-label")))
+      .toEqual(["Сдать проект до пятницы", "Проверить отчёт"]);
+  });
+
   it("emits the copy handler script from the page template", () => {
     const html = buildPageHtml({
       title: "t",
