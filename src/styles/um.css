@@ -1,3 +1,5 @@
+@import "./notebook.css";
+
 /* UmView (.um) — flat document of collapsible note sections.
    Layout follows the blog draft view: page order + fold chevron in the left
    margin, content column with a thin rule, light separators between pages,
@@ -25,13 +27,7 @@
   );
   --ins-border: var(--background-modifier-border);
   --ins-border-strong: color-mix(in srgb, var(--text-normal) 22%, transparent);
-  --ins-radius: 10px;
   --nav-page-gap: 25px;
-  /* Fold morph timing (row ↔ page): WAAPI drives the height in TS; these
-     time the chrome that rides along — frame fade, margin rhythm, gutter
-     glide. One curve everywhere so the whole section moves as one body. */
-  --ins-ease: cubic-bezier(0.25, 0.8, 0.25, 1);
-  --ins-morph: 280ms;
 }
 
 /* ── Pages navigation drawer (blog-style, hidden by default) ── */
@@ -43,21 +39,6 @@
   left: 0;
   width: 300px;
   z-index: 15;
-  display: flex;
-  flex-direction: column;
-  background: var(--background-secondary);
-  border-right: 1px solid var(--background-modifier-border);
-  box-shadow: var(--shadow-s);
-  transform: translateX(-100%);
-  visibility: hidden;
-  transition:
-    transform 0.35s,
-    visibility 0.35s;
-}
-
-.notepad-nav.is-open {
-  transform: translateX(0);
-  visibility: visible;
 }
 
 /* ── Push vs overlay ──
@@ -356,7 +337,7 @@ button.notepad-nav-toggle:hover svg {
   /* 74px section left margin + 96px inner .texto-editor side padding
      (48×2) + the 748px ProseMirror text column — the same column width a
      .note gets, so a page's editor area is not narrower than a note's. */
-  max-width: 918px;
+  max-width: var(--ins-column);
   margin: 0 auto;
   /* Matches the drawer's slide so the shift and the drawer move together. */
   transition: transform 0.35s;
@@ -369,7 +350,7 @@ button.notepad-nav-toggle:hover svg {
    Mobile keeps the compressing fit — a fixed column there would need
    horizontal scrolling on every phone. */
 .view-content.notepad-view-container:not(.is-mobile) .notepad-sections {
-  min-width: 918px;
+  min-width: var(--ins-column);
 }
 
 /* FLIP helper (UmView.flipContentLayout): present only for one forced
@@ -382,7 +363,7 @@ button.notepad-nav-toggle:hover svg {
 
 .notepad-section {
   position: relative;
-  padding-left: 74px;
+  padding-left: var(--ins-gutter);
 }
 
 /* ── Left margin: page order + chevron ──
@@ -555,7 +536,7 @@ button.notepad-section-gutter:hover {
    sit tight as a list (6px), while an open page claims air on both sides
    (24px) — the frame needs silence around it to read as a surface. */
 .notepad-section + .notepad-section {
-  margin-top: 6px;
+  margin-top: var(--ins-row-gap);
   /* The rhythm breathes with the morph: neighbors part to give the page
      its air, and close back up when it folds into a row. */
   transition: margin-top var(--ins-morph) var(--ins-ease);
@@ -578,7 +559,7 @@ button.notepad-section-gutter:hover {
 
 .notepad-section.is-expanded + .notepad-section,
 .notepad-section + .notepad-section.is-expanded {
-  margin-top: 24px;
+  margin-top: var(--ins-page-gap);
 }
 
 .notepad-section-content {

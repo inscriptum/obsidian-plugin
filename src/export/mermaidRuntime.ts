@@ -4,15 +4,49 @@ import { scrubStyleCss } from "./styleScrub";
 const runner = `
 (function () {
   if (typeof mermaid === 'undefined') return;
-  mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'default', htmlLabels: false });
-  (async function () {
-    const sources = document.querySelectorAll('pre.mermaid-source');
+  const sources = Array.from(document.querySelectorAll('pre.mermaid-source'));
+  const slots = sources.slice();
+  let revision = 0;
+  let queue = Promise.resolve();
+  async function render(current) {
+    if (revision !== current) return;
+    const theme = document.body.classList.contains('theme-dark') ? 'dark' : 'default';
+    // Match the editor's HTML label metrics for flowcharts. Only plain
+    // single-line labels can be converted losslessly to inert SVG text.
+    // Other diagrams use Mermaid's SVG label renderer as before.
+    async function draw(id, code, htmlLabels) {
+      mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme, htmlLabels });
+      const result = await mermaid.render(id, code);
+      if (!htmlLabels) return result.svg;
+      const fragment = document.createElement('template');
+      fragment.innerHTML = result.svg;
+      for (const label of fragment.content.querySelectorAll('foreignObject')) {
+        const width = Number(label.getAttribute('width'));
+        const height = Number(label.getAttribute('height'));
+        const text = label.textContent.trim();
+        if (!text) { label.remove(); continue; }
+        if (!label.closest('g.node') || height !== 24 || !(width > 0) ||
+            label.querySelector('br, img, b, i, strong, em, code, a')) {
+          return draw(id, code, false);
+        }
+        const plain = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        plain.setAttribute('x', String(width / 2));
+        plain.setAttribute('y', String(height / 2));
+        plain.setAttribute('text-anchor', 'middle');
+        plain.setAttribute('dominant-baseline', 'central');
+        plain.setAttribute('class', 'nodeLabel');
+        plain.textContent = text;
+        label.replaceWith(plain);
+      }
+      return fragment.innerHTML;
+    }
     for (let i = 0; i < sources.length; i++) {
       const source = sources[i];
-      const id = 'export-mermaid-' + i;
+      const id = 'export-mermaid-' + i + '-' + current;
       try {
-        const result = await mermaid.render(id, source.textContent || '');
-        const clean = DOMPurify.sanitize(result.svg, { USE_PROFILES: { svg: true, svgFilters: true }, FORBID_TAGS: ['foreignObject', 'image', 'a'] });
+        const code = source.textContent || '';
+        const markup = await draw(id, code, /^\\s*(graph|flowchart)\\b/.test(code));
+        const clean = DOMPurify.sanitize(markup, { USE_PROFILES: { svg: true, svgFilters: true }, FORBID_TAGS: ['foreignObject', 'image', 'a'] });
         const template = document.createElement('template');
         template.innerHTML = clean;
         const svg = template.content.querySelector('svg');
@@ -32,7 +66,9 @@ const runner = `
         const align = source.getAttribute('data-align');
         if (align && align !== 'left') figure.setAttribute('data-align', align);
         figure.appendChild(svg);
-        source.replaceWith(figure);
+        if (revision !== current) return;
+        slots[i].replaceWith(figure);
+        slots[i] = figure;
       } catch (_) {
         source.dataset.renderError = 'true';
       } finally {
@@ -40,7 +76,13 @@ const runner = `
         document.getElementById('i' + id)?.remove();
       }
     }
-  })();
+  }
+  function refresh() {
+    const current = ++revision;
+    queue = queue.then(() => render(current), () => render(current));
+  }
+  document.addEventListener('export-scheme-change', refresh);
+  refresh();
 })();`;
 
 // The scrub lives in a real module (shared with the Node renderer) and is

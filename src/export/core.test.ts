@@ -10,6 +10,21 @@ const modified = 1700000001000;
 const input = { title: "Example", created: new Date(created).toISOString(), modified: new Date(modified).toISOString(), pages: [{ document: FIXTURES.rich, order: 0, title: "Example" }] };
 
 describe("portable export", () => {
+  it("derives notebook navigation from openable pages and respects explicit overrides", async () => {
+    const cover = input.pages[0];
+    const page = { ...cover, order: 1 };
+    const navigation = async (pages: typeof input.pages, showContents?: boolean) => {
+      const { html } = await exportDocument({ ...input, pages, foldPages: true, showContents }, { resolveImage: () => null });
+      return html.includes('class="toc-toggle"');
+    };
+    expect(await navigation([cover])).toBe(false);
+    expect(await navigation([cover], true)).toBe(true);
+    expect(await navigation([cover, page], false)).toBe(false);
+    expect(await navigation([cover, page])).toBe(true);
+    expect(await navigation([Object.assign({}, cover, { openable: false }), page])).toBe(true);
+    expect(await navigation([cover, Object.assign({}, page, { openable: false })])).toBe(false);
+  });
+
   it("matches the existing note export for the shared rich fixture", async () => {
     const writes = new Map<string, string>();
     const app = { vault: { createFolder: vi.fn(async () => {}), getAbstractFileByPath: () => null, adapter: { write: async (path: string, value: string) => { writes.set(path, value); }, writeBinary: async () => {}, readBinary: async () => new ArrayBuffer(0) } } };
@@ -89,4 +104,14 @@ describe("built-in Mermaid runtime", () => {
     expect(result.html).toContain("function figureFrom(target)");
     expect(result.html).toContain("fig.querySelector(\"img, svg\")");
   });
+});
+
+it("falls back to the captured palette when a theme file disappears", async () => {
+  const { captureAppearance } = await import("./appearance");
+  const readBinary = vi.fn().mockRejectedValue(new Error("missing"));
+  const host = { customCss: { theme: "Unavailable" }, vault: { configDir: ".obsidian", adapter: { readBinary } } };
+  expect(await captureAppearance(host as never)).toEqual({ palette: "light", theme: null, themeUnavailable: true });
+  host.customCss.theme = "../outside";
+  expect((await captureAppearance(host as never)).theme).toBeNull();
+  expect(readBinary).toHaveBeenCalledTimes(1);
 });

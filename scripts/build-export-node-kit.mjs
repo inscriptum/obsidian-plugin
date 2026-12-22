@@ -116,7 +116,8 @@ const kitDir = join(repo, "dist", "export-node-kit");
 rmSync(kitDir, { recursive: true, force: true });
 mkdirSync(kitDir, { recursive: true });
 for (const name of bundleFiles) copyFileSync(join(bundleDir, name), join(kitDir, name));
-const cssBytes = minifyCss({ filename: "main.css", code: readFileSync(join(repo, "src/export/assets/main.css")), minify: true }).code;
+const { EXPORT_NOTE_CSS } = await import(`file://${join(bundleDir, "renderer.mjs")}`);
+const cssBytes = minifyCss({ filename: "main.css", code: Buffer.from(EXPORT_NOTE_CSS), minify: true }).code;
 mkdirSync(join(kitDir, "assets"));
 writeFileSync(join(kitDir, "assets/main.css"), cssBytes);
 const stylesheet = {
@@ -186,6 +187,7 @@ if (!supported) {
 const load = () => import("./renderer.mjs");
 export const renderNodeExport = async (...args) => {
   const output = await (await load()).renderNodeExport(...args);
+  if (args[0]?.options?.localStylesheet === true) return output;
   const expected = '<link href="main.css" rel="stylesheet">';
   if (!output.html.includes(expected)) throw new Error("Renderer stylesheet placeholder missing");
   const link = '<link href="' + MANIFEST.stylesheet.url + '" rel="stylesheet" integrity="' + MANIFEST.stylesheet.integrity + '" crossorigin="anonymous">';

@@ -1,0 +1,29 @@
+/* Shared by the Obsidian notebook and the standalone reading view. */
+.notepad-view-container,
+.note > article.texto-editor {
+  --ins-column: 918px;
+  --ins-gutter: 74px;
+  --ins-row-gap: 6px;
+  --ins-page-gap: 24px;
+  --ins-radius: 10px;
+  --ins-ease: cubic-bezier(0.25, 0.8, 0.25, 1);
+  --ins-morph: 280ms;
+}
+
+.ins-notebook-drawer {
+  display: flex;
+  flex-direction: column;
+  background: var(--background-secondary, var(--color-base-10, #f2f3f5));
+  border-right: 1px solid var(--background-modifier-border, #ddd);
+  box-shadow: var(--shadow-s, 0 4px 16px rgb(0 0 0 / 24%));
+  transform: translateX(-100%);
+  visibility: hidden;
+  transition:
+    transform 0.35s,
+    visibility 0.35s;
+}
+
+.ins-notebook-drawer.is-open {
+  transform: translateX(0);
+  visibility: visible;
+}

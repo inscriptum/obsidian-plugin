@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Website exports follow the reader’s system appearance and include a local copy of the active Obsidian theme. Readers can choose Auto, Light or Dark for each page. [Theme resources and limitations](src/export/README.md#local-appearance).
+
+### Fixed
+
+- Website exports share the editor’s folding animation, update the URL when opening a page and enlarge small images in the viewer. Improved flowchart sizing, task checkboxes, dark drawer styling and the moon icon.
+
+- Notebook websites match the editor’s page width, property typography and folded rows. Pages animate when toggled unless reduced motion is enabled. The color scheme menu now shows an icon.
+
+- Full notebook exports from the matching insum CLI now share the plugin’s page folding, navigation and local stylesheet.
+
 ### Added
 
 - Open files in the current vault from Mermaid diagrams. [Link a Kanban ticket or diagram node](docs/mermaid-links.md) to an existing file.

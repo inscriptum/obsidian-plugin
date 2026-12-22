@@ -1,3 +1,7 @@
+import { notebookIcon } from "../um-editor/notebookIcon";
+import { animateFold, fadeFoldContent, FOLD_MORPH_MS } from "../um-editor/foldMotion";
+import { colorSchemeControl } from "./colorScheme";
+
 /**
  * The exported page shell — a full standalone HTML document.
  *
@@ -22,6 +26,9 @@ export interface ExportTocEntry {
 }
 
 export interface ExportPageMeta {
+  palette?: "light" | "dark";
+  themed?: boolean;
+  themeUnavailable?: boolean;
   title: string;
   /** Already attribute-escaped (see escapeDescription). */
   description: string;
@@ -56,15 +63,69 @@ const PAGE_FOLD_SCRIPT = `(function () {
   var beforePrint = null;
   try { saved = JSON.parse(localStorage.getItem(key) || "{}") || {}; } catch (e) {}
   var requested = new URLSearchParams(location.search).get("pages");
-  function persist(changedPage, nextOpen) {
+  var motion = new Map();
+  var fade = ${fadeFoldContent.toString()};
+  var morph = ${animateFold.toString()};
+  function target(page) { return motion.has(page) ? motion.get(page).open : page.open; }
+  function persist() {
     var state = {};
-    pages.forEach(function (page) { state[page.parentElement.id] = page === changedPage ? nextOpen : page.open; });
+    pages.forEach(function (page) { state[page.parentElement.id] = target(page); });
     try { localStorage.setItem(key, JSON.stringify(state)); } catch (e) {}
   }
   pages.forEach(function (page) {
     var id = page.parentElement.id;
     page.open = requested === "open" ? true : requested === "closed" ? false : saved[id] === true;
   });
+  function stop(page) {
+    var active = motion.get(page);
+    if (!active) return;
+    motion.delete(page);
+    active.animation.cancel();
+    page.style.overflowY = "";
+  }
+  function setOpen(items, open) {
+    var changed = items.filter(function (page) { return target(page) !== open; });
+    var animate = !printing && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var from = changed.map(function (page) { return animate ? page.offsetHeight : 0; });
+    changed.forEach(function (page, index) {
+      stop(page);
+      if (!animate || !page.animate || page.open === open) {
+        page.open = open;
+        return;
+      }
+      var row = page.querySelector("summary");
+      var content = page.querySelector(".export-page__content");
+      var outgoing = open ? row : content;
+      var incoming = open ? content : row;
+      var active = { open: open, animation: fade(outgoing) };
+      motion.set(page, active);
+      active.animation.onfinish = function () {
+        if (motion.get(page) !== active) return;
+        active.animation.cancel();
+        page.open = open;
+        page.style.overflowY = "clip";
+        active.animation = morph(page, incoming, from[index], page.offsetHeight, ${FOLD_MORPH_MS});
+        active.animation.onfinish = function () {
+          if (motion.get(page) === active) stop(page);
+        };
+      };
+    });
+  }
+  function pageAddress(id) {
+    if (location.hash === (id ? "#" + id : "")) return;
+    var url = new URL(location.href);
+    url.hash = id;
+    try { history.pushState(null, "", url); } catch (_) { location.hash = id; }
+    highlight();
+  }
+  function highlight() {
+    document.querySelectorAll(".toc-item").forEach(function (link) {
+      if (link.hash === location.hash) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+    });
+  }
+  window.addEventListener("hashchange", highlight);
+  highlight();
   function reveal(hash) {
     var id;
     try { id = decodeURIComponent(hash.slice(1)); } catch (e) { return; }
@@ -72,7 +133,12 @@ const PAGE_FOLD_SCRIPT = `(function () {
     if (!section) return;
     var page = section.querySelector(".export-page");
     if (!page) return;
+    // Resolve the fragment against the expanded document, even mid-fold.
+    stop(page);
     page.open = true;
+    section.getAnimations().forEach(function (animation) {
+      if (animation.transitionProperty === "margin-top") animation.finish();
+    });
     persist();
     section.scrollIntoView();
   }
@@ -82,21 +148,28 @@ const PAGE_FOLD_SCRIPT = `(function () {
     var button = event.target && event.target.closest ? event.target.closest("[data-pages]") : null;
     var action = button && button.getAttribute("data-pages");
     if (action !== "open" && action !== "closed") return;
-    pages.forEach(function (page) { page.open = action === "open"; });
+    setOpen(pages, action === "open");
+    if (action === "closed" && pages.some(function (p) { return location.hash === "#" + p.parentElement.id; })) pageAddress("");
     persist();
   });
   pages.forEach(function (page) {
     // Native toggle events are queued; a reload immediately after a click
     // can happen before they fire. Save synchronously with the action.
-    page.querySelector("summary").addEventListener("click", function () {
-      persist(page, !page.open);
+    page.querySelector("summary").addEventListener("click", function (event) {
+      event.preventDefault();
+      var open = !target(page);
+      setOpen([page], open);
+      var id = page.parentElement.id;
+      if (open || location.hash === "#" + id) pageAddress(open ? id : "");
+      persist();
     });
     page.addEventListener("toggle", function () { if (!printing) persist(); });
   });
   window.addEventListener("beforeprint", function () {
     if (printing) return;
     printing = true;
-    beforePrint = pages.map(function (page) { return page.open; });
+    beforePrint = pages.map(target);
+    pages.forEach(stop);
     pages.forEach(function (page) { page.open = true; });
   });
   window.addEventListener("afterprint", function () {
@@ -228,6 +301,9 @@ const LIGHTBOX_SCRIPT = `(function () {
     var enlarged;
     if (img) {
       enlarged = document.createElement("img");
+      enlarged.addEventListener("load", function () {
+        if (enlarged.naturalHeight) enlarged.style.setProperty("--image-ratio", String(enlarged.naturalWidth / enlarged.naturalHeight));
+      });
       enlarged.src = img.getAttribute("src");
       enlarged.alt = img.getAttribute("alt") || "";
     } else {
@@ -305,23 +381,26 @@ export function buildPageHtml(meta: ExportPageMeta): string {
     ? `\n        <meta property="og:image" content="${meta.previewImageSrc}">
         <meta name="twitter:image" content="${meta.previewImageSrc}">`
     : "";
+  const chevron = notebookIcon(document, "chevron");
+  chevron.classList.add("export-page__chevron");
+  const chevronHtml = chevron.outerHTML;
   const sections = meta.sections
     .map((html, index) => {
       const id = meta.sectionIds?.[index];
       const attr = id != null ? ` id="${id}"` : "";
       if (meta.foldLabels) {
         if (id === "page-1") return `      <section${attr} class="export-cover">\n        ${html}\n      </section>`;
-        return `      <section${attr} class="export-fold-section">\n        <details class="export-page" open><summary><svg class="export-page__chevron" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 6 15 12 9 18"></polyline></svg><span class="export-page__label${meta.foldMetadata?.[index]?.empty ? " is-empty" : ""}">${meta.foldLabels[index]}</span><span class="export-page__leader" aria-hidden="true"></span><span class="export-page__meta" title="${meta.foldMetadata?.[index]?.timestamp ?? ""}">${meta.foldMetadata?.[index]?.date ?? ""} · ${meta.foldMetadata?.[index]?.words ?? ""}<span class="export-page__order">${meta.foldMetadata?.[index]?.order ?? ""}</span></span></summary><div class="export-page__content">${html}</div></details>\n      </section>`;
+        return `      <section${attr} class="export-fold-section">\n        <details class="export-page" open><summary>${chevronHtml}<span class="export-page__label${meta.foldMetadata?.[index]?.empty ? " is-empty" : ""}">${meta.foldLabels[index]}</span><span class="export-page__leader" aria-hidden="true"></span><span class="export-page__meta" title="${meta.foldMetadata?.[index]?.timestamp ?? ""}">${meta.foldMetadata?.[index]?.date ?? ""} · ${meta.foldMetadata?.[index]?.words ?? ""}<span class="export-page__order">${meta.foldMetadata?.[index]?.order ?? ""}</span></span></summary><div class="export-page__content" data-page-number="${meta.foldMetadata?.[index]?.order ?? ""}">${html}</div></details>\n      </section>`;
       }
       return `      <section${attr}>\n        ${html}\n      </section>`;
     })
     .join("\n");
   const toc = meta.toc?.length
     ? `
-    <nav class="toc-drawer" id="toc-drawer" aria-label="Contents">
+    <nav class="toc-drawer ins-notebook-drawer" id="toc-drawer" aria-label="Contents">
       <button class="toc-toggle" type="button" aria-label="Contents" aria-controls="toc-drawer" aria-expanded="false" title="Contents">
-        <svg class="icon-menu" width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"></line><line x1="4" y1="12" x2="20" y2="12"></line><line x1="4" y1="18" x2="20" y2="18"></line></svg>
-        <svg class="icon-close" width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="17" y1="7" x2="7" y2="17"></line><line x1="7" y1="7" x2="17" y2="17"></line></svg>
+        ${notebookIcon(document, "menu").outerHTML}
+        ${notebookIcon(document, "close").outerHTML}
       </button>
       ${meta.foldLabels ? `<div class="page-fold-controls" hidden><button type="button" data-pages="open" aria-label="Expand all pages" title="Expand all pages"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg></button><button type="button" data-pages="closed" aria-label="Collapse all pages" title="Collapse all pages"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 20 5-5 5 5"/><path d="m7 4 5 5 5-5"/></svg></button></div>` : ""}
       <ul class="toc-list">
@@ -362,12 +441,14 @@ ${meta.toc
     <meta name="twitter:card" content="summary">
     <meta name="twitter:title" content="${meta.title}">
     <meta name="twitter:description" content="${meta.description}">
-    <link href="main.css" rel="stylesheet">
+    <link href="main.css" rel="stylesheet">${meta.themed ? '\n    <link href="theme.css" rel="stylesheet" data-export-theme>' : ""}
   </head>
-  <body>${toc}
-    <article>
+  <body class="theme-${meta.palette === "dark" ? "dark" : "light"}${meta.themed ? " has-theme" : ""}">${colorSchemeControl(meta.themeUnavailable)}${toc}
+    <main class="note markdown-preview-view markdown-rendered">
+    <article class="texto-editor">
 ${sections}
     </article>
+    </main>
     <script>${COPY_SCRIPT}</script>${lightboxScript}${tocScript}${foldScript}
   </body>
 </html>

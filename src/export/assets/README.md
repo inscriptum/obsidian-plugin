@@ -5,7 +5,14 @@
 (Inter, JetBrains Mono) as base64 data URIs, so an export folder needs no
 `fonts/` directory and renders identically from `file://` or any static host.
 
-Composition:
+The plugin and the Node renderer assemble the final stylesheet in
+[`siteFiles.ts`](../siteFiles.ts). Edit [notebook.css](../../styles/notebook.css)
+for notebook geometry and drawer behavior, and [checkIcon.css](../../texto/extensions/task-item/checkIcon.css)
+for checkbox states. Both files also load in the editor. Keep standalone
+layout, print rules and browser defaults in the export additions below.
+The kit minifies the assembled stylesheet before computing its integrity hash.
+
+Composition of the local `main.css` source:
 
 1. Generated-file header.
 2. `@font-face` rules with the fonts inlined as data URIs.

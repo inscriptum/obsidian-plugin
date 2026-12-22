@@ -25,7 +25,8 @@ test.describe("notepad website export", () => {
     page,
   }) => {
     await openHarness(page);
-    const payload = await page.evaluate(async (): Promise<ExportPayload> => {
+    const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+    const payload = await page.evaluate(async (png): Promise<ExportPayload> => {
       const api = (
         window as unknown as {
           __e2eExport: {
@@ -37,7 +38,7 @@ test.describe("notepad website export", () => {
         title: "E2E export",
         summary: "smoke summary",
         assets: [
-          { bytesB64: btoa("png-bytes"), filename: "pic.png", mime: "image/png" },
+          { bytesB64: png, filename: "pic.png", mime: "image/png" },
         ],
         pages: [
           {
@@ -61,7 +62,7 @@ test.describe("notepad website export", () => {
           },
         ],
       });
-    });
+    }, png);
 
     expect(payload.result.droppedDiagrams).toBe(0);
     expect(payload.result.skippedPages).toBe(0);
@@ -78,7 +79,7 @@ test.describe("notepad website export", () => {
     expect(index).not.toContain("texto-extension-mermaid");
     // the packed asset was unpacked into images/ byte-for-byte
     expect(payload.files["export/E2E-export/images/image-1.png"]).toBe(
-      btoa("png-bytes"),
+      png,
     );
     // three exported pages → contents drawer with anchor entries; labels
     // mirror the pages' display titles (first line), untitled → "Untitled"
@@ -130,6 +131,32 @@ test.describe("notepad website export", () => {
     await expect
       .poll(() => page.locator("figure.mermaid-figure svg").count())
       .toBe(1);
+
+    const svg = page.locator("figure.mermaid-figure svg");
+    await expect(svg).toHaveAttribute("viewBox", "4 4 168 152");
+    await expect(svg.locator("foreignObject")).toHaveCount(0);
+    await expect(svg.locator("text.nodeLabel")).toHaveText(["A", "B"]);
+    const initial = await svg.getAttribute("id");
+    await page.getByRole("combobox").selectOption("dark");
+    await expect(svg).not.toHaveAttribute("id", initial!);
+    await expect(svg).toHaveCount(1);
+    await expect(page.locator(".toc-drawer")).not.toHaveCSS("box-shadow", "none");
+    await expect(page.locator(".toc-drawer")).not.toHaveCSS("border-right-color", "rgb(221, 221, 221)");
+    await page.getByRole("combobox").selectOption("light");
+    await expect(svg).toHaveAttribute("id", /-3$/);
+
+    const image = page.locator("article figure img").first();
+    await image.evaluate(img => img.closest("details")!.querySelector("summary")!.click());
+    await image.click();
+    const viewer = page.locator(".site-lightbox img");
+    await expect(viewer).toBeVisible();
+    const bounds = await viewer.boundingBox();
+    expect(bounds!.width).toBeCloseTo(bounds!.height, 0);
+    expect(bounds!.height).toBeGreaterThan(page.viewportSize()!.height * 0.9);
+    await viewer.click();
+    await expect(viewer).toBeVisible();
+    await page.mouse.click(bounds!.x - 10, bounds!.y + 50);
+    await expect(viewer).toHaveCount(0);
 
     // the drawer actually toggles: click ☰, expect the drawer open; a
     // link click closes it
@@ -242,6 +269,32 @@ test("full notepad folding respects navigation, saved state and URL overrides", 
   await page.setViewportSize({ width: 1280, height: 720 });
   await expect(pages.nth(0)).not.toHaveAttribute("open", "");
   await expect(pages.nth(1)).not.toHaveAttribute("open", "");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(pages.first()).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+  await expect(pages.first()).toHaveCSS("width", "844px");
+  await expect(pages.first()).toHaveCSS("height", "85px");
+  const picker = page.getByRole("combobox", { name: "Color scheme" });
+  await expect(page.locator('.export-scheme [data-mode="auto"]')).toBeVisible();
+  await picker.selectOption("light");
+  await expect(page.locator('.export-scheme [data-mode="light"]')).toBeVisible();
+  await picker.selectOption("dark");
+  await expect(page.locator('.export-scheme [data-mode="dark"]')).toBeVisible();
+  await picker.selectOption("auto");
+  for (const reducedMotion of ["no-preference", "reduce"] as const) {
+    await page.emulateMedia({ reducedMotion });
+    for (const opening of [true, false]) {
+      const state = await pages.first().evaluate(async el => {
+        el.querySelector("summary")!.click();
+        const fade = el.querySelector("summary")!.getAnimations().concat(el.querySelector(".export-page__content")!.getAnimations()).find(a => a.effect?.getTiming().duration === 110);
+        if (fade) await new Promise<void>(resolve => fade.addEventListener("finish", () => resolve(), { once: true }));
+        return { open: el.hasAttribute("open"), moving: el.getAnimations().some(a => a instanceof Animation && a.effect?.getTiming().duration === 280) };
+      });
+      expect(state).toEqual({ open: opening, moving: reducedMotion === "no-preference" });
+      await expect.poll(() => new URL(page.url()).hash).toBe(opening ? "#page-2" : "");
+      await pages.first().evaluate(el => Promise.allSettled(el.getAnimations().map(a => a.finished)).then(() => undefined));
+    }
+  }
+  await page.emulateMedia({ reducedMotion: "no-preference", colorScheme: "light" });
   await expect(pages.nth(1).locator(".export-page__label")).toHaveText("Untitled");
   await expect(pages.nth(0).locator(".export-page__leader")).toBeVisible();
   await expect(pages.nth(0).locator(".export-page__meta")).toContainText("4 words");
@@ -258,7 +311,12 @@ test("full notepad folding respects navigation, saved state and URL overrides", 
   await expect(pages.nth(1)).not.toHaveAttribute("open", "");
   await page.goto(`${url}?pages=open`);
   for (const item of await pages.all()) await expect(item).toHaveAttribute("open", "");
-  await page.goto(`${url}?pages=closed#page-3`);
+  await page.goto(`${url}?pages=closed`);
+  await pages.last().locator(".export-page__content").evaluate(el => { el.style.minHeight = "200vh"; });
+  await page.locator(".toc-toggle").click();
+  await page.locator('.toc-drawer a[href="#page-3"]').click();
+  await expect.poll(() => page.locator("#page-3").evaluate(el => el.getBoundingClientRect().top)).toBeLessThanOrEqual(49);
+  await page.reload();
   await expect(pages.nth(0)).not.toHaveAttribute("open", "");
   await expect(pages.nth(1)).toHaveAttribute("open", "");
   await expect(page.locator("#page-1.export-cover")).toBeVisible();

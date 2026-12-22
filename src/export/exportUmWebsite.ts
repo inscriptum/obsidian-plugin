@@ -1,3 +1,4 @@
+import { captureAppearance } from "./appearance";
 import { Notice, normalizePath, type App, type TFile } from "obsidian";
 
 import { countPageWords, formatPageDate, formatPageWordCount } from "../um-editor/pageMetadata";
@@ -71,6 +72,7 @@ export async function exportUmAsWebsite(
   exportFolder: string,
   options?: ExportUmWebsiteOptions,
 ): Promise<ExportUmWebsiteResult> {
+  const snapshot = captureAppearance(app);
   const pageId = options?.pageId;
   const pages =
     pageId === undefined
@@ -197,16 +199,14 @@ export async function exportUmAsWebsite(
       },
     };
   });
-  const availablePages = exportPages.filter((page) => page.openable && page.document != null);
-  const showContents = availablePages.length >= 2 ||
-    (pageId === undefined && availablePages.some((page) => page.order > 0));
+  const appearance = await snapshot;
   const mapped = await exportDocument({
+    appearance,
     title,
     created: new Date(fileCreated).toISOString(),
     modified: new Date(modifiedStamp > 0 ? modifiedStamp : fileModified).toISOString(),
     pages: exportPages,
     foldPages: pageId === undefined,
-    showContents,
     includeSectionIds: true,
   }, { resolveImage: resolveTarget });
   const pageHtml = mapped.html;
@@ -229,6 +229,7 @@ export async function exportUmAsWebsite(
 
   await withExportFolderLock(app.vault.adapter, folder, async () => {
     await ensureFolder(app, folder);
+    if (appearance.theme) await app.vault.adapter.writeBinary(`${folder}/theme.css`, appearance.theme);
     await app.vault.adapter.write(`${folder}/index.html`, pageHtml);
     await app.vault.adapter.write(`${folder}/main.css`, noteCss);
 

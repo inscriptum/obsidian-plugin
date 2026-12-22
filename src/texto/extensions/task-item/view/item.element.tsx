@@ -4,6 +4,7 @@ import { is } from "@web-companions/h/template";
 import { litView } from "@web-companions/lit";
 import { type Ref, createRef, ref } from "lit-html/directives/ref.js";
 
+import { createTaskCheck } from "../checkIcon";
 import { DEFAULT_CHECKBOX_ICONS } from "../checkbox-icons";
 import type { TaskItemOptions } from "../task-item";
 import { itemIconNode } from "./svg/itemIcon.svgnode";
@@ -30,6 +31,7 @@ export const itemElement = litView.element({
     BaseElement: ItemBaseElement,
   },
 })(function* (params) {
+  const checkIcon = createTaskCheck(params.content.ownerDocument);
   const refCheckbox: Ref<HTMLInputElement> = createRef();
 
   const onClick = (event: Event) => {
@@ -109,33 +111,7 @@ export const itemElement = litView.element({
           {is(
             isDefaultCheckIcons,
             <div class="custom-icon">
-              {/* Inline default checkbox (sprite twin): the checkmark is
-                  a stroke that draws itself in on check (see style.css) —
-                  impossible through the <use> shadow tree. */}
-              <svg
-                class="texto-task-check"
-                viewBox="0 0 16 16"
-                fill="none"
-                aria-hidden="true"
-              >
-                <rect
-                  class="texto-task-check__box"
-                  x="0.5"
-                  y="0.5"
-                  width="15"
-                  height="15"
-                  rx="4.5"
-                  stroke-width="1"
-                />
-                <path
-                  class="texto-task-check__mark"
-                  d="M4.8 8L7.1 10.3L11.7 3.4"
-                  fill="none"
-                  stroke-width="1.5"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
+              {checkIcon}
             </div>,
           )}
           {is(

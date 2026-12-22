@@ -7,10 +7,12 @@
  * because `exportWebsite.ts` is coupled to the obsidian API.
  */
 
+import notebookCss from "../styles/notebook.css?raw";
+import checkCss from "../texto/extensions/task-item/checkIcon.css?raw";
 import noteCss from "./assets/main.css?raw";
 
 /** The stylesheet written next to index.html (fonts embedded as data URIs). */
-export { noteCss as EXPORT_NOTE_CSS };
+export const EXPORT_NOTE_CSS = [notebookCss, checkCss, noteCss].join("\n");
 
 /** File extensions the export is allowed to read from the vault and publish
  *  into the site's images/ folder. Everything else (notes, .um containers,

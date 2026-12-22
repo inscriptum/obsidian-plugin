@@ -1,0 +1,50 @@
+/* ─── Default checkbox: inline SVG with a draw-in checkmark (issue
+   task-item-theme) ───
+   The inline twin of the sprite's check_box_on/off_20 groups — a <use>
+   reference cannot animate the mark (the shadow tree has no per-state
+   styling hook), an inline node can. Colors follow the .chk .box preview:
+   unchecked border is a text-normal mix, checked box is a note-accent mix,
+   the checkmark is the accent text token. */
+.texto-extension-task-item-host .texto-task-check {
+  width: 16px;
+  height: 16px;
+  display: block;
+  transform-origin: center;
+}
+
+.texto-extension-task-item-host .texto-task-check__box {
+  stroke: color-mix(in srgb, var(--text-normal, currentColor) 55%, transparent);
+  fill: transparent;
+  transition:
+    fill 180ms,
+    stroke 180ms;
+}
+
+/* The mark hides behind a dash gap wider than its length (11.5 units):
+   with round caps an offset equal to the length would leave a dot at the
+   path start. */
+.texto-extension-task-item-host .texto-task-check__mark {
+  stroke: transparent;
+  stroke-dasharray: 12 100;
+  stroke-dashoffset: 13;
+  transition:
+    stroke-dashoffset 120ms ease-in,
+    stroke 120ms;
+}
+
+/* > label: the state rules must not reach the marks of NESTED sub-task
+   hosts — they live inside this host's .content, and a checked parent
+   otherwise visually checks its unchecked children (issue
+   dependent-subtasks). */
+.texto-extension-task-item-host[data-checked="true"] > label .texto-task-check__box {
+  fill: color-mix(in srgb, var(--note-accent, var(--color-accent, currentColor)) 14%, transparent);
+  stroke: color-mix(in srgb, var(--note-accent, var(--color-accent, currentColor)) 55%, transparent);
+}
+
+.texto-extension-task-item-host[data-checked="true"] > label .texto-task-check__mark {
+  stroke: var(--note-accent-text, var(--color-accent, currentColor));
+  stroke-dashoffset: 0;
+  transition:
+    stroke-dashoffset 250ms ease-out,
+    stroke 120ms;
+}

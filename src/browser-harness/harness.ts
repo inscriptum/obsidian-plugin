@@ -701,6 +701,8 @@ g.__e2eUm = {
 // payload stays JSON-safe).
 
 interface ExportUmWebsiteSpec {
+  themeCss?: string;
+  singlePage?: boolean;
   title: string;
   summary?: string;
   /** Page bodies after the title page (schema plain). */
@@ -797,9 +799,13 @@ async function exportUmWebsite(spec: ExportUmWebsiteSpec): Promise<{
 
   const files = new Map<string, string | ArrayBuffer>();
   const app = {
+    customCss: { theme: spec.themeCss ? "Fixture" : "" },
     vault: {
+      configDir: ".obsidian",
       createFolder: async () => {},
       adapter: {
+        readBinary: async () => new TextEncoder().encode(spec.themeCss).buffer,
+        exists: async () => false,
         write: async (path: string, data: string) => {
           files.set(path, data);
         },
@@ -820,6 +826,7 @@ async function exportUmWebsite(spec: ExportUmWebsiteSpec): Promise<{
     file as never,
     um,
     "export",
+    spec.singlePage ? { pageId: prevId } : undefined,
   );
 
   const outFiles: Record<string, string> = {};
