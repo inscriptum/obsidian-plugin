@@ -140,7 +140,16 @@ article .hljs-codeblock.is-wrapped code {
 }
 .has-theme .note li.texto-extension-task-item-host > label { --check-size: 20px; }
 .note .texto-task-check { width: var(--check-size); height: var(--check-size); display: block; overflow: visible; }
-.note li.texto-extension-task-item-host > label > :is(input, span) { display: none; }
+.note li.texto-extension-task-item-host > label > span { display: none; }
+.note li.texto-extension-task-item-host > label > input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
 
 /* 4. Image layout — port of the plugin's image host model
       (src/texto/extensions/image/style.css): the figure plays the host role
@@ -466,9 +475,8 @@ article figure:focus-visible {
 }
 
 .site-lightbox img {
-  width: 95vw;
-  height: 92vh;
-  object-fit: contain;
+  width: min(95vw, 92vh * var(--image-ratio, 1));
+  height: auto;
   box-shadow: none;
 }
 .site-lightbox svg {

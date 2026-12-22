@@ -57,7 +57,9 @@ for (const width of [390, 1280]) for (const palette of ["dark", "light"]) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       await page.addStyleTag({ content: `article.texto-editor {width:${measured}px; max-width:none; margin:40px auto;}` });
       expect(await checks()).toEqual(editorChecks);
-      await expect(article.locator("input[type=checkbox]:disabled")).toHaveCount(2);
+      for (const checked of [true, false]) {
+        await expect(article.getByRole("checkbox", { checked, disabled: true })).toHaveCount(1);
+      }
       const exported = await metrics();
       await info.attach("typography", { body: JSON.stringify({ reading, exported }), contentType: "application/json" });
       if (name !== "Community") {

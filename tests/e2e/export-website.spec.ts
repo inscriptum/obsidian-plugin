@@ -150,8 +150,13 @@ test.describe("notepad website export", () => {
     await image.click();
     const viewer = page.locator(".site-lightbox img");
     await expect(viewer).toBeVisible();
-    expect(await viewer.evaluate(el => el.clientWidth / innerWidth)).toBeGreaterThan(0.9);
-    await page.keyboard.press("Escape");
+    const bounds = await viewer.boundingBox();
+    expect(bounds!.width).toBeCloseTo(bounds!.height, 0);
+    expect(bounds!.height).toBeGreaterThan(page.viewportSize()!.height * 0.9);
+    await viewer.click();
+    await expect(viewer).toBeVisible();
+    await page.mouse.click(bounds!.x - 10, bounds!.y + 50);
+    await expect(viewer).toHaveCount(0);
 
     // the drawer actually toggles: click ☰, expect the drawer open; a
     // link click closes it
@@ -306,7 +311,12 @@ test("full notepad folding respects navigation, saved state and URL overrides", 
   await expect(pages.nth(1)).not.toHaveAttribute("open", "");
   await page.goto(`${url}?pages=open`);
   for (const item of await pages.all()) await expect(item).toHaveAttribute("open", "");
-  await page.goto(`${url}?pages=closed#page-3`);
+  await page.goto(`${url}?pages=closed`);
+  await pages.last().locator(".export-page__content").evaluate(el => { el.style.minHeight = "200vh"; });
+  await page.locator(".toc-toggle").click();
+  await page.locator('.toc-drawer a[href="#page-3"]').click();
+  await expect.poll(() => page.locator("#page-3").evaluate(el => el.getBoundingClientRect().top)).toBeLessThanOrEqual(49);
+  await page.reload();
   await expect(pages.nth(0)).not.toHaveAttribute("open", "");
   await expect(pages.nth(1)).toHaveAttribute("open", "");
   await expect(page.locator("#page-1.export-cover")).toBeVisible();

@@ -133,7 +133,12 @@ const PAGE_FOLD_SCRIPT = `(function () {
     if (!section) return;
     var page = section.querySelector(".export-page");
     if (!page) return;
-    setOpen([page], true);
+    // Resolve the fragment against the expanded document, even mid-fold.
+    stop(page);
+    page.open = true;
+    section.getAnimations().forEach(function (animation) {
+      if (animation.transitionProperty === "margin-top") animation.finish();
+    });
     persist();
     section.scrollIntoView();
   }
@@ -296,6 +301,9 @@ const LIGHTBOX_SCRIPT = `(function () {
     var enlarged;
     if (img) {
       enlarged = document.createElement("img");
+      enlarged.addEventListener("load", function () {
+        if (enlarged.naturalHeight) enlarged.style.setProperty("--image-ratio", String(enlarged.naturalWidth / enlarged.naturalHeight));
+      });
       enlarged.src = img.getAttribute("src");
       enlarged.alt = img.getAttribute("alt") || "";
     } else {
