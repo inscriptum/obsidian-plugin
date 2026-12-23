@@ -68,3 +68,24 @@ sequenceDiagram
 ```
 
 Other diagram types without native element links have no automatic label matching. JavaScript callbacks are disabled.
+
+## Kanban progress
+
+Add `inscriptum` alongside `config` in the YAML header. Use column IDs, so changing the displayed names doesn't change the calculation.
+
+```mermaid
+---
+inscriptum:
+  progress:
+    done: [shipped]
+    exclude: [paused]
+---
+kanban
+  todo[Todo]
+    a[First]
+  paused[On hold]
+  shipped[Done]
+    b[Second]
+```
+
+This board shows 1/2 · 50%. Every card counts, including cards without tickets. List one or more completed columns in `done`. Omit `exclude` to count every column. Empty totals show 0/0. Unknown IDs, overlapping lists or invalid settings replace the bar with a warning.

@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Kanban boards can show completed cards and a progress bar in the editor and exported pages. [Choose which columns count](docs/mermaid-links.md#kanban-progress).
+
 ### Changed
 
 - Release checks for the Node.js export kit now run on Node.js 24 across Linux, Windows and macOS, reducing the number of jobs from nine to three.

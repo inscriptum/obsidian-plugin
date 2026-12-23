@@ -83,3 +83,28 @@ for (const withVaultLink of [false, true]) {
     expect(await page.evaluate(() => window.__e2eWiki.opens)).toEqual([]);
   });
 }
+
+test("progress preserves the source and ticket navigation", async ({ page }) => {
+  await openHarness(page);
+  const code = `---
+config:
+  kanban:
+    ticketBaseUrl: 'obsidian://open?file=#TICKET#.um'
+inscriptum:
+  progress:
+    done: [closed]
+---
+kanban
+  open[Todo]
+    a[First]@{ ticket: 'f-21' }
+  closed[Done]
+    b[No ticket]`;
+  await mount(page, noteDoc({ type: "mermaid", attrs: { code } }));
+  await expect(page.locator(".mermaid-view__svg .inscriptum-progress")).toHaveText("1/2 · 50%");
+  await page.locator(".mermaid-view__svg a").tap();
+  expect(await page.evaluate(() => window.__e2eWiki.opens)).toEqual(["obsidian://open?file=f-21.um"]);
+  await expect(page.locator(".inscriptum-image-lightbox")).toHaveCount(0);
+  expect(await page.evaluate(() => window.__e2e.docJson())).toMatchObject({
+    content: [{ type: "noteTitle" }, { type: "mermaid", attrs: { code } }],
+  });
+});

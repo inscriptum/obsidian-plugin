@@ -210,3 +210,17 @@ test.describe("phone diagram touch", () => {
     await expect(page.locator(".inscriptum-image-lightbox")).toBeVisible();
   });
 });
+
+test("Kanban progress follows the palette and zoom on a narrow screen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openHarness(page);
+  const code = "---\ninscriptum:\n  progress:\n    done: [end]\n---\nkanban\n  start[Todo]\n    a[First]\n  end[Done]\n    b[Second]";
+  await page.evaluate(() => document.body.classList.add("theme-light"));
+  await mount(page, noteDoc(p("board"), { type: "mermaid", attrs: { code } }));
+  const svg = await renderedSvg(page);
+  await expect(svg.locator(".inscriptum-progress")).toHaveText("1/2 · 50%");
+  await page.evaluate(() => document.body.classList.replace("theme-light", "theme-dark"));
+  await expect(svg).toHaveAttribute("style", /--pele-bg:#202124/);
+  await openDiagramLightbox(page);
+  await expect(page.locator(".inscriptum-image-lightbox .inscriptum-progress")).toBeVisible();
+});

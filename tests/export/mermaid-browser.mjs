@@ -21,6 +21,7 @@ try {
   const html = await prepare.evaluate(async () => {
     const { exportDocument } = await import("/core.mjs");
     const codes = ["flowchart TD\n A-->B", "sequenceDiagram\n Alice->>Bob: Hi", "classDiagram\n Animal <|-- Duck", 'xychart-beta\n x-axis [a,b]\n y-axis 0 --> 10\n bar [1,2]', "flowchart TD\n A -->", '</pre><script>window.__injected=1</script>'];
+    codes.push("---\ninscriptum:\n  progress:\n    done: [end]\n---\nkanban\n  start[Todo]\n    a[First]\n  end[Done]\n    b[Second]");
     const doc = { type: 'noteDoc', content: codes.map((code) => ({ type: 'mermaid', attrs: { code } })) };
     return (await exportDocument({ title: 'Diagrams', created: '2026-01-01', modified: '2026-01-01', pages: [{ document: doc, order: 0, title: 'Diagrams' }] }, { resolveImage: () => null })).html;
   });
@@ -32,26 +33,27 @@ try {
     await page.route('**/*', (route) => { requests++; return route.abort(); });
     page.on('pageerror', (error) => console.error('pageerror:', error.message));
     await page.setContent(html, { timeout: 60000 });
-    try { await page.waitForFunction(() => document.querySelectorAll('figure.mermaid-figure, pre.mermaid-source[data-render-error]').length === 6, null, { timeout: 15000 }); } catch (error) { console.error(await page.evaluate(() => ({ pre:document.querySelectorAll('pre.mermaid-source').length, figure:document.querySelectorAll('figure.mermaid-figure').length, errors:document.querySelectorAll('[data-render-error]').length, mermaid:typeof window.mermaid, purify:typeof window.DOMPurify }))); throw error; }
-    assert.equal(await page.locator('figure.mermaid-figure svg').count(), 4);
+    try { await page.waitForFunction(() => document.querySelectorAll('figure.mermaid-figure, pre.mermaid-source[data-render-error]').length === 7, null, { timeout: 15000 }); } catch (error) { console.error(await page.evaluate(() => ({ pre:document.querySelectorAll('pre.mermaid-source').length, figure:document.querySelectorAll('figure.mermaid-figure').length, errors:document.querySelectorAll('[data-render-error]').length, mermaid:typeof window.mermaid, purify:typeof window.DOMPurify }))); throw error; }
+    assert.equal(await page.locator('figure.mermaid-figure svg').count(), 5);
     assert.ok((await page.locator("figure.mermaid-figure svg").evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().height))).every((height) => height > 10));
     assert.equal(await page.locator('pre.mermaid-source[data-render-error]').count(), 2);
     assert.equal(await page.evaluate(() => window.__injected || 0), 0);
+    assert.equal(await page.locator(".inscriptum-progress").textContent(), "1/2 · 50%");
     assert.equal(requests, 0);
     await page.close();
   }
   const off = await browser.newPage({ javaScriptEnabled: false });
   await off.setContent(html);
-  assert.equal(await off.locator('pre.mermaid-source').count(), 6);
+  assert.equal(await off.locator('pre.mermaid-source').count(), 7);
   await off.close();
   const csp = await browser.newPage();
   await csp.setContent(html.replace('<head>', '<head><meta http-equiv="Content-Security-Policy" content="default-src \'none\'">'));
-  assert.equal(await csp.locator('pre.mermaid-source').count(), 6);
+  assert.equal(await csp.locator('pre.mermaid-source').count(), 7);
   await csp.close();
   const cspAllowed = await browser.newPage();
   await cspAllowed.setContent(html.replace('<head>', '<head><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'">'));
-  await cspAllowed.waitForFunction(() => document.querySelectorAll('figure.mermaid-figure, pre.mermaid-source[data-render-error]').length === 6, null, { timeout: 30000 });
-  assert.equal(await cspAllowed.locator('figure.mermaid-figure svg').count(), 4);
+  await cspAllowed.waitForFunction(() => document.querySelectorAll('figure.mermaid-figure, pre.mermaid-source[data-render-error]').length === 7, null, { timeout: 30000 });
+  assert.equal(await cspAllowed.locator('figure.mermaid-figure svg').count(), 5);
   await cspAllowed.close();
   console.log('Offline Pele, mobile, network blocking, fallback and CSP passed');
 } finally { await browser.close(); await new Promise((resolve) => server.close(resolve)); }
