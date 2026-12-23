@@ -214,7 +214,7 @@ test.describe("phone diagram touch", () => {
 test("Kanban progress follows the palette and zoom on a narrow screen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openHarness(page);
-  const code = "---\ninscriptum:\n  progress:\n    done: [end]\n---\nkanban\n  start[Todo]\n    a[First]\n  end[Done]\n    b[Second]";
+  const code = "---\ninscriptum:\n  progress:\n    done: [end]\n    color: '#22C55E'\n  kanban:\n    columns:\n      start: '#3B82F6'\n      end: '#22C55E33'\n---\nkanban\n  start[Todo]\n    a[First]\n  end[Done]\n    b[Second]";
   await page.evaluate(() => document.body.classList.add("theme-light"));
   await mount(page, noteDoc(p("board"), { type: "mermaid", attrs: { code } }));
   const svg = await renderedSvg(page);
@@ -228,6 +228,8 @@ test("Kanban progress follows the palette and zoom on a narrow screen", async ({
       await page.evaluate(() => document.body.classList.replace("theme-light", "theme-dark"));
       await expect(svg).toHaveAttribute("style", /--pele-bg:#202124/);
     }
+    await expect(svg.locator(".pele-column > rect").first()).toHaveAttribute("fill", "#3B82F624");
+    await expect(svg.locator(".inscriptum-progress rect").last()).toHaveCSS("fill", "rgb(34, 197, 94)");
     const expected = await palette(svg);
     expect(new Set(expected).size).toBeGreaterThan(2);
     await openDiagramLightbox(page);

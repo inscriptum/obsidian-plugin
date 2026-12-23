@@ -1,15 +1,15 @@
-import { boardProgress, boardSource, drawProgress, markMediumPriority, progressOptions } from "./progress";
+import { applyBoardColors, boardProgress, boardSource, drawProgress, markMediumPriority, boardOptions } from "./progress";
 import { parse, render } from "pele";
 import { isLightThemeNow } from "./theme";
 
 let renderSeq = 0;
 
 export async function parseMermaid(code: string): Promise<void> {
-  parse(boardSource(code, progressOptions(code)));
+  parse(boardSource(code, boardOptions(code)));
 }
 
 export async function renderMermaid(code: string): Promise<string> {
-  const options = progressOptions(code);
+  const options = boardOptions(code);
   const model = parse(boardSource(code, options));
   const { svg } = render(model, { idPrefix: `texto-${++renderSeq}-`, images: false });
   const root = parseSvgElement(svg);
@@ -19,7 +19,8 @@ export async function renderMermaid(code: string): Promise<string> {
   }
   if (model.type === "kanban") {
     markMediumPriority(root, model.sections);
-    drawProgress(root, boardProgress(model.sections, options));
+    drawProgress(root, boardProgress(model.sections, options === null ? null : options?.progress));
+    applyBoardColors(root, options);
   }
   // Pele retains participant links in the model but omits the menu in SVG.
   // Reserve rows under the diagram so links cannot overlap messages.

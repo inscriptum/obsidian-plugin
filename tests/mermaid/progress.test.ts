@@ -50,3 +50,25 @@ it("distinguishes explicit Medium priority from an unmarked card", async () => {
   expect(root.querySelectorAll(".pele-priority")).toHaveLength(1);
   expect(root.querySelector("[data-id=y] .pele-priority")).not.toBeNull();
 });
+
+describe("per-board colors", () => {
+  const code = board([1, 0, 0, 1]).replace("  progress:", '  kanban:\n    columns:\n      col2: "#3B82F6"\n      col5: "#22C55E33"\n  progress:');
+  it("tints by ID without changing cards, other columns or the default accent", async () => {
+    const root = await svg(code);
+    expect(Array.from(root.querySelectorAll(".pele-column > rect"), el => el.getAttribute("fill")))
+      .toEqual(["#3B82F624", "var(--_s)", "var(--_s)", "#22C55E33"]);
+    expect(root.querySelector(".pele-card rect")?.getAttribute("fill")).toBe("var(--_bg)");
+    expect(root.querySelector(".inscriptum-progress rect:last-child")?.getAttribute("fill")).toBe("var(--_c)");
+    const plain = await svg(code.replace("  progress:\n    done: [col5]", ""));
+    expect(plain.querySelector(".inscriptum-progress")).toBeNull();
+    expect(plain.querySelector(".pele-column > rect")?.getAttribute("fill")).toBe("#3B82F624");
+  });
+
+  it("overrides only the completed bar and ignores unsafe paint values", async () => {
+    const green = await svg(code.replace("done:", 'color: "#22C55E"\n    done:'));
+    expect(green.querySelector(".inscriptum-progress rect:last-child")?.getAttribute("fill")).toBe("#22C55E");
+    const unsafe = await svg(code.replace("#3B82F6", "url(https://example.org)").replace("done:", 'color: "url(#anything)"\n    done:'));
+    expect(unsafe.querySelector(".pele-column > rect")?.getAttribute("fill")).toBe("var(--_s)");
+    expect(unsafe.querySelector(".inscriptum-progress rect:last-child")?.getAttribute("fill")).toBe("var(--_c)");
+  });
+});

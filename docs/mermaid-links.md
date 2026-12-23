@@ -89,3 +89,22 @@ kanban
 ```
 
 This board shows 1/2 · 50%. Every card counts, including cards without tickets. List one or more completed columns in `done`. Omit `exclude` to count every column. Empty totals show 0/0. Unknown IDs, overlapping lists or invalid settings replace the bar with a warning.
+
+## Kanban colors
+
+Use quoted hex colors under `inscriptum` in the diagram's YAML header. Keep any existing `config` at the same level as `inscriptum`.
+
+```yaml
+inscriptum:
+  progress:
+    done: [col5]
+    color: "#22C55E"
+  kanban:
+    columns:
+      col2: "#64748B"
+      col3: "#3B82F6"
+      col4: "#F59E0B"
+      col5: "#22C55E"
+```
+
+Column keys are IDs. A six-digit color gives the background a 14% tint in either theme. To set opacity explicitly, use eight digits, for example `"#3B82F633"` for 20%. Cards and text remain opaque. Column colors work without progress. Omit `color` to keep the accent color for the bar. Missing or invalid colors leave the corresponding defaults in place.

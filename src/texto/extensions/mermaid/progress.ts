@@ -3,22 +3,46 @@ import { isNode, parseDocument } from "yaml";
 type Column = { id: string; items: readonly unknown[] };
 
 /** Read only the Inscriptum extension. Keep the original source for editing and export. */
-export function progressOptions(code: string): unknown {
+export function boardOptions(code: string): { progress?: unknown; columns?: unknown } | null | undefined {
   const header = /^\s*---\s*\r?\n([\s\S]*?)\r?\n---[ \t]*\r?\n\s*kanban\b/.exec(code);
   if (!header || !header[1].includes("inscriptum")) return undefined;
   const doc = parseDocument(header[1]);
   if (doc.errors.length) return null;
-  const key = ["inscriptum", "progress"];
-  if (!doc.hasIn(key)) return undefined;
-  try {
-    const node = doc.getIn(key, true);
-    return isNode(node) ? node.toJS(doc, { maxAliasCount: 0 }) : null;
-  } catch {
-    return null;
-  }
+  const read = (key: string[]) => {
+    const node = doc.getIn(["inscriptum", ...key], true);
+    if (!isNode(node)) return undefined;
+    try {
+      return node.toJS(doc, { maxAliasCount: 0 }) as unknown;
+    } catch {
+      return null;
+    }
+  };
+  const progress = read(["progress"]);
+  const columns = read(["kanban", "columns"]);
+  return progress === undefined && columns === undefined ? undefined : { progress, columns };
 }
 
 // Also embedded in the offline runner. Keep these functions self-contained.
+export function applyBoardColors(svg: Element, options: ReturnType<typeof boardOptions>) {
+  // Only literal hex colors may reach SVG, including in exported HTML.
+  const hex = (value: unknown) =>
+    typeof value === "string" && /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(value) ? value : undefined;
+  const progress = options?.progress;
+  if (progress && typeof progress === "object" && "color" in progress) {
+    const color = hex(progress.color);
+    if (color) svg.querySelector(".inscriptum-progress rect:last-child")?.setAttribute("fill", color);
+  }
+  const columns = options?.columns;
+  if (!columns || typeof columns !== "object" || Array.isArray(columns)) return;
+  for (const column of svg.querySelectorAll(".pele-column[data-id]")) {
+    const id = column.getAttribute("data-id")!;
+    const color = hex((columns as Record<string, unknown>)[id]);
+    if (!color) continue;
+    // Tint only the surface. Cards, labels and priority marks stay opaque.
+    column.querySelector(":scope > rect")?.setAttribute("fill", color.length === 7 ? color + "24" : color);
+  }
+}
+
 export function boardSource(code: string, options: unknown): string {
   if (options !== null) return code;
   // A malformed extension must not hide a valid board or remove ticketBaseUrl.

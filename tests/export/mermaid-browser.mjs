@@ -21,7 +21,7 @@ try {
   const html = await prepare.evaluate(async () => {
     const { exportDocument } = await import("/core.mjs");
     const codes = ["flowchart TD\n A-->B", "sequenceDiagram\n Alice->>Bob: Hi", "classDiagram\n Animal <|-- Duck", 'xychart-beta\n x-axis [a,b]\n y-axis 0 --> 10\n bar [1,2]', "flowchart TD\n A -->", '</pre><script>window.__injected=1</script>'];
-    codes.push("---\ninscriptum:\n  progress:\n    done: [end]\n---\nkanban\n  start[Todo]\n    a[First]\n  end[Done]\n    b[Second]");
+    codes.push("---\ninscriptum:\n  progress:\n    done: [end]\n    color: '#22C55E'\n  kanban:\n    columns:\n      start: '#3B82F6'\n      end: '#22C55E33'\n---\nkanban\n  start[Todo]\n    a[First]\n  end[Done]\n    b[Second]");
     const doc = { type: 'noteDoc', content: codes.map((code) => ({ type: 'mermaid', attrs: { code } })) };
     return (await exportDocument({ title: 'Diagrams', created: '2026-01-01', modified: '2026-01-01', pages: [{ document: doc, order: 0, title: 'Diagrams' }] }, { resolveImage: () => null })).html;
   });
@@ -39,6 +39,8 @@ try {
     assert.equal(await page.locator('pre.mermaid-source[data-render-error]').count(), 2);
     assert.equal(await page.evaluate(() => window.__injected || 0), 0);
     assert.equal(await page.locator(".inscriptum-progress").textContent(), "1/2 · 50%");
+    assert.equal(await page.locator(".pele-column > rect").first().getAttribute("fill"), "#3B82F624");
+    assert.equal(await page.locator(".inscriptum-progress rect").last().getAttribute("fill"), "#22C55E");
     assert.equal(requests, 0);
     await page.close();
   }

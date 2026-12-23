@@ -1,4 +1,4 @@
-import { progressOptions } from "../texto/extensions/mermaid/progress";
+import { boardOptions } from "../texto/extensions/mermaid/progress";
 /**
  * Maps the editor's serialization onto plain, self-contained page HTML:
  *  - `<texto-extension-image>` (a vault-file reference) → `<figure><img>`
@@ -268,8 +268,8 @@ export async function postProcessForExport(
         pre.className = "mermaid-source";
         const align = el.dataset["align"];
         if (align && align !== "left") pre.setAttribute("data-align", align);
-        const options = progressOptions(code);
-        if (options !== undefined) pre.dataset["progress"] = JSON.stringify(options);
+        const options = boardOptions(code);
+        if (options !== undefined) pre.dataset["kanban"] = JSON.stringify(options);
         pre.textContent = code;
         el.replaceWith(pre);
       } else {
