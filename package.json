@@ -73,7 +73,7 @@
     "@types/jsdom": "30.0.0",
     "@types/node": "26.1.2",
     "babel-plugin-transform-jsx-to-tt": "0.5.0",
-    "dompurify": "3.4.17",
+    "dompurify": "3.5.2",
     "eslint": "9.39.5",
     "eslint-plugin-obsidianmd": "0.4.2",
     "globals": "17.9.0",
