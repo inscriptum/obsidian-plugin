@@ -36,7 +36,9 @@ export function applyBoardColors(svg: Element, options: ReturnType<typeof boardO
   if (!columns || typeof columns !== "object" || Array.isArray(columns)) return;
   for (const column of svg.querySelectorAll(".pele-column[data-id]")) {
     const id = column.getAttribute("data-id")!;
-    const color = hex((columns as Record<string, unknown>)[id]);
+    const settings = (columns as Record<string, unknown>)[id];
+    // Older boards stored the background directly as a hex string.
+    const color = hex(settings && typeof settings === "object" && "bg" in settings ? settings.bg : settings);
     if (!color) continue;
     // Tint only the surface. Cards, labels and priority marks stay opaque.
     column.querySelector(":scope > rect")?.setAttribute("fill", color.length === 7 ? color + "24" : color);

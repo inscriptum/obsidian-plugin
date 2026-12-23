@@ -214,7 +214,7 @@ test.describe("phone diagram touch", () => {
 test("Kanban progress follows the palette and zoom on a narrow screen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openHarness(page);
-  const code = "---\ninscriptum:\n  progress:\n    done: [end]\n    color: '#22C55E'\n  kanban:\n    columns:\n      start: '#3B82F6'\n      end: '#22C55E33'\n---\nkanban\n  start[Todo]\n    a[First]\n  end[Done]\n    b[Second]";
+  const code = "---\ninscriptum:\n  progress:\n    done: [end]\n    color: '#22C55E'\n  kanban:\n    columns:\n      start:\n        bg: '#3B82F6'\n      end:\n        bg: '#22C55E33'\n---\nkanban\n  start[Todo]\n    a[First]\n  end[Done]\n    b[Second]";
   await page.evaluate(() => document.body.classList.add("theme-light"));
   await mount(page, noteDoc(p("board"), { type: "mermaid", attrs: { code } }));
   const svg = await renderedSvg(page);

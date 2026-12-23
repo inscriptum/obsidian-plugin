@@ -21,7 +21,7 @@ try {
   const html = await prepare.evaluate(async () => {
     const { exportDocument } = await import("/core.mjs");
     const codes = ["flowchart TD\n A-->B", "sequenceDiagram\n Alice->>Bob: Hi", "classDiagram\n Animal <|-- Duck", 'xychart-beta\n x-axis [a,b]\n y-axis 0 --> 10\n bar [1,2]', "flowchart TD\n A -->", '</pre><script>window.__injected=1</script>'];
-    codes.push("---\ninscriptum:\n  progress:\n    done: [end]\n    color: '#22C55E'\n  kanban:\n    columns:\n      start: '#3B82F6'\n      end: '#22C55E33'\n---\nkanban\n  start[Todo]\n    a[First]\n  end[Done]\n    b[Second]");
+    codes.push("---\ninscriptum:\n  progress:\n    done: [end]\n    color: '#22C55E'\n  kanban:\n    columns:\n      start:\n        bg: '#3B82F6'\n      end:\n        bg: '#22C55E33'\n---\nkanban\n  start[Todo]\n    a[First]\n  end[Done]\n    b[Second]");
     const doc = { type: 'noteDoc', content: codes.map((code) => ({ type: 'mermaid', attrs: { code } })) };
     return (await exportDocument({ title: 'Diagrams', created: '2026-01-01', modified: '2026-01-01', pages: [{ document: doc, order: 0, title: 'Diagrams' }] }, { resolveImage: () => null })).html;
   });

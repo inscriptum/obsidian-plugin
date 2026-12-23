@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Set a progress color and tint individual Kanban columns in each diagram. [Color settings](docs/mermaid-links.md#kanban-colors).
+- Set a progress color and tint individual Kanban columns with the `bg` setting. [Color settings](docs/mermaid-links.md#kanban-colors).
 - Kanban boards can show completed cards and a progress bar in the editor and exported pages. [Choose which columns count](docs/mermaid-links.md#kanban-progress).
 
 ### Changed

@@ -52,7 +52,7 @@ it("distinguishes explicit Medium priority from an unmarked card", async () => {
 });
 
 describe("per-board colors", () => {
-  const code = board([1, 0, 0, 1]).replace("  progress:", '  kanban:\n    columns:\n      col2: "#3B82F6"\n      col5: "#22C55E33"\n  progress:');
+  const code = board([1, 0, 0, 1]).replace("  progress:", '  kanban:\n    columns:\n      col2:\n        bg: "#3B82F6"\n      col5:\n        bg: "#22C55E33"\n  progress:');
   it("tints by ID without changing cards, other columns or the default accent", async () => {
     const root = await svg(code);
     expect(Array.from(root.querySelectorAll(".pele-column > rect"), el => el.getAttribute("fill")))
@@ -62,6 +62,13 @@ describe("per-board colors", () => {
     const plain = await svg(code.replace("  progress:\n    done: [col5]", ""));
     expect(plain.querySelector(".inscriptum-progress")).toBeNull();
     expect(plain.querySelector(".pele-column > rect")?.getAttribute("fill")).toBe("#3B82F624");
+  });
+
+  it("accepts legacy strings alongside objects and ignores unrelated fields", async () => {
+    const mixed = code.replace('col2:\n        bg:', 'col2:').replace('bg: "#22C55E33"', 'other: "#22C55E33"');
+    const root = await svg(mixed);
+    expect(root.querySelector('[data-id="col2"] > rect')?.getAttribute("fill")).toBe("#3B82F624");
+    expect(root.querySelector('[data-id="col5"] > rect')?.getAttribute("fill")).toBe("var(--_s)");
   });
 
   it("overrides only the completed bar and ignores unsafe paint values", async () => {
