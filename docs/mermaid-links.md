@@ -111,4 +111,4 @@ inscriptum:
         bg: "#22C55E"
 ```
 
-Each column ID maps to its own settings. Set its background with `bg`. Earlier boards that put a hex string directly under the ID still work. A six-digit color gives the background a 14% tint in either theme. To set opacity explicitly, use eight digits, for example `"#3B82F633"` for 20%. Cards and text remain opaque. Column colors work without progress. Omit `color` to keep the accent color for the bar. Missing or invalid colors leave the corresponding defaults in place.
+Each column ID maps to its own settings. Set its background with `bg`. A bare color string under a column ID is ignored. A six-digit color gives the background a 14% tint in either theme. To set opacity explicitly, use eight digits, for example `"#3B82F633"` for 20%. Cards and text remain opaque. Column colors work without progress. Omit `color` to keep the accent color for the bar. Missing or invalid colors leave the corresponding defaults in place.

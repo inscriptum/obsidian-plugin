@@ -64,11 +64,12 @@ describe("per-board colors", () => {
     expect(plain.querySelector(".pele-column > rect")?.getAttribute("fill")).toBe("#3B82F624");
   });
 
-  it("accepts legacy strings alongside objects and ignores unrelated fields", async () => {
-    const mixed = code.replace('col2:\n        bg:', 'col2:').replace('bg: "#22C55E33"', 'other: "#22C55E33"');
+  it("only applies column backgrounds defined through bg", async () => {
+    const mixed = code.replace("col2:\n        bg:", 'col3:\n        other: "#64748B"\n      col2:');
     const root = await svg(mixed);
-    expect(root.querySelector('[data-id="col2"] > rect')?.getAttribute("fill")).toBe("#3B82F624");
-    expect(root.querySelector('[data-id="col5"] > rect')?.getAttribute("fill")).toBe("var(--_s)");
+    expect(root.querySelector('[data-id="col2"] > rect')?.getAttribute("fill")).toBe("var(--_s)");
+    expect(root.querySelector('[data-id="col3"] > rect')?.getAttribute("fill")).toBe("var(--_s)");
+    expect(root.querySelector('[data-id="col5"] > rect')?.getAttribute("fill")).toBe("#22C55E33");
   });
 
   it("overrides only the completed bar and ignores unsafe paint values", async () => {
