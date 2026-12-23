@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Enlarged diagrams keep their colors and readable labels in both light and dark themes.
 - Clicking a diagram link to a missing file now shows the path so you can correct the link.
 
 ### Added

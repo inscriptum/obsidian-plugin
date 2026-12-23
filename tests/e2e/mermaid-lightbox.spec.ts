@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { noteDoc, p } from "./fixtures/docs";
 import { mount, openHarness } from "./helpers";
 
@@ -219,8 +219,23 @@ test("Kanban progress follows the palette and zoom on a narrow screen", async ({
   await mount(page, noteDoc(p("board"), { type: "mermaid", attrs: { code } }));
   const svg = await renderedSvg(page);
   await expect(svg.locator(".inscriptum-progress")).toHaveText("1/2 · 50%");
-  await page.evaluate(() => document.body.classList.replace("theme-light", "theme-dark"));
-  await expect(svg).toHaveAttribute("style", /--pele-bg:#202124/);
-  await openDiagramLightbox(page);
-  await expect(page.locator(".inscriptum-image-lightbox .inscriptum-progress")).toBeVisible();
+  const palette = (root: Locator) =>
+    root.locator(".pele-column > rect, .pele-card > rect, .pele-label, .inscriptum-progress rect").evaluateAll(
+      nodes => nodes.map(node => getComputedStyle(node).fill),
+    );
+  for (const theme of ["light", "dark"]) {
+    if (theme === "dark") {
+      await page.evaluate(() => document.body.classList.replace("theme-light", "theme-dark"));
+      await expect(svg).toHaveAttribute("style", /--pele-bg:#202124/);
+    }
+    const expected = await palette(svg);
+    expect(new Set(expected).size).toBeGreaterThan(2);
+    await openDiagramLightbox(page);
+    const overlay = page.locator(".inscriptum-image-lightbox");
+    await expect(overlay.locator(".inscriptum-progress")).toBeVisible();
+    expect(await palette(overlay)).toEqual(expected);
+    await page.keyboard.press("Escape");
+    await expect(overlay).toHaveCount(0);
+    await page.locator(".ProseMirror p").first().click();
+  }
 });
