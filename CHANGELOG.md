@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Clicking a diagram link to a missing file now shows the path so you can correct the link.
+
 ### Added
 
 - Kanban boards can show completed cards and a progress bar in the editor and exported pages. [Choose which columns count](docs/mermaid-links.md#kanban-progress).

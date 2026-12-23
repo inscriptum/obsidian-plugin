@@ -1,4 +1,4 @@
-import type { App } from "obsidian";
+import { type App, Notice } from "obsidian";
 
 /** Only exact indexed paths. Obsidian's fuzzy link resolution can pick a
  * different file with the same basename or offer to create a missing one. */
@@ -18,5 +18,9 @@ export async function openDiagramLink(app: App, uri: string): Promise<void> {
   const path = fields.get("file");
   if (!path || /[\\:\p{Cc}]/u.test(path) || path.split("/").some(part => !part || part.startsWith("."))) return;
   const file = app.vault.getFileByPath(path);
-  if (file?.path === path) await app.workspace.getLeaf(false).openFile(file);
+  if (file?.path !== path) {
+    new Notice(`File not found in vault: ${path}`);
+    return;
+  }
+  await app.workspace.getLeaf(false).openFile(file);
 }
