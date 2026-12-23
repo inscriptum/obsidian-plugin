@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Changed
+
+- Mermaid diagrams load faster with Pele. Exported diagrams work offline without downloading a renderer.
+
 ## [0.23.0] - 2026-12-22
 
 ### Changed

@@ -1,5 +1,5 @@
-// Strict Mermaid removes custom protocols. Carry an opaque token through
-// rendering so Mermaid itself binds the link to the right shape.
+// Carry custom protocols as opaque HTTPS tokens through
+// rendering so Pele binds each address to the right shape.
 export function prepareLinks(source: string) {
   const prefix = `https://${crypto.getRandomValues(new Uint32Array(4)).join("-")}.invalid/`;
   const targets = new Map<string, string>();
@@ -36,17 +36,6 @@ export function prepareLinks(source: string) {
       if (!template || extra.length || (!template.includes("#TICKET#") && ticket != null)) continue;
       if (template.includes("#TICKET#") && (!ticket || !/^[\w.-]+$/.test(ticket))) continue;
       attach(a, template.replace("#TICKET#", ticket ?? ""));
-      a.closest(".actorPopupMenu")?.setAttribute("display", "block");
-    }
-    // Gantt emits task IDs but only builds anchors in sandbox mode.
-    if (/^\s*gantt\s*$/m.test(code)) {
-      for (const match of code.matchAll(/^\s*click\s+([\w.-]+)\s+href\s+"([^"]+)"/gm)) {
-        const uri = targets.get(match[2]);
-        if (!uri) continue;
-        for (const el of root.querySelectorAll("rect[id],text[id]")) {
-          if (el.id === root.id + "-" + match[1] + (el.localName === "text" ? "-text" : "")) attach(el, uri);
-        }
-      }
     }
     return (target: EventTarget | null) => {
       for (let el = target instanceof Element ? target : null; el && el !== root; el = el.parentElement) {

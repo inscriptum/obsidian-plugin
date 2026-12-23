@@ -173,3 +173,29 @@ describe("mermaid node", () => {
     expect(command({ commands: commandsMock } as never)).toBe(true);
   });
 });
+
+describe("Pele adapter", () => {
+  it("recovers from invalid input and applies the current palette", async () => {
+    const { parseMermaid, renderMermaid } = await import("../../src/texto/extensions/mermaid/mermaidApi");
+    await expect(parseMermaid("flowchart TD\n A -->")).rejects.toThrow();
+    const code = "flowchart TD\n A --> B";
+    await expect(parseMermaid(code)).resolves.toBeUndefined();
+    document.body.classList.add("theme-light");
+    try {
+      expect(await renderMermaid(code)).not.toContain("--pele-bg:#202124");
+    } finally {
+      document.body.classList.remove("theme-light");
+    }
+    expect(await renderMermaid(code)).toContain("--pele-bg:#202124");
+  });
+
+  it("keeps participant labels inert and rejects unsafe link schemes", async () => {
+    const { renderMermaid } = await import("../../src/texto/extensions/mermaid/mermaidApi");
+    const { prepareLinks } = await import("../../src/texto/extensions/mermaid/links");
+    const links = prepareLinks("sequenceDiagram\n A->>B: Hi\n link A: View @ javascript:alert(1)\n link A: Docs @ https://example.org");
+    const root = parseSvgElement(await renderMermaid(links.code))!;
+    links.bind(root);
+    expect(root.querySelectorAll("a[href]")).toHaveLength(1);
+    expect(root.querySelector("a[href]")?.getAttribute("href")).toBe("https://example.org");
+  });
+});

@@ -73,7 +73,7 @@ test.describe("notepad website export", () => {
     expect(index).toContain("first page");
     expect(index).toContain('src="images/image-1.png"');
     // Mermaid source is rendered by the pinned runtime into an inline SVG.
-    expect(index).toContain("mermaid@12.4.0/dist/mermaid.min.js");
+    expect(index).toContain("/*! Pele ");
     expect(index).toContain("class=\"mermaid-source\"");
     expect(index).toContain("function figureFrom(target)");
     expect(index).not.toContain("texto-extension-mermaid");
@@ -115,10 +115,6 @@ test.describe("notepad website export", () => {
         contentType: path.endsWith(".svg") ? "image/svg+xml" : "image/png",
       });
     });
-    // Exercise the same pinned browser build without depending on CDN uptime.
-    await page.route("https://cdn.jsdelivr.net/npm/mermaid@12.4.0/dist/mermaid.min.js", (route) =>
-      route.fulfill({ path: "node_modules/mermaid/dist/mermaid.min.js", contentType: "text/javascript" }),
-    );
     await page.setContent(index, { waitUntil: "load" });
 
     // the drawer carries the navigator styles, not bare markup
@@ -133,9 +129,9 @@ test.describe("notepad website export", () => {
       .toBe(1);
 
     const svg = page.locator("figure.mermaid-figure svg");
-    await expect(svg).toHaveAttribute("viewBox", "4 4 168 152");
+    await expect(svg).toHaveAttribute("viewBox", /^0 0 [\d.]+ [\d.]+$/);
     await expect(svg.locator("foreignObject")).toHaveCount(0);
-    await expect(svg.locator("text.nodeLabel")).toHaveText(["A", "B"]);
+    await expect(svg.locator("text.pele-label")).toHaveText(["A", "B"]);
     const initial = await svg.getAttribute("id");
     await page.getByRole("combobox").selectOption("dark");
     await expect(svg).not.toHaveAttribute("id", initial!);

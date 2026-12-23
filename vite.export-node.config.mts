@@ -28,12 +28,6 @@ export default defineConfig({
       formats: ["es"],
       fileName: (_format, entryName) => `${entryName}.mjs`,
     },
-    // Node builtins and the pinned kit dependencies stay external. Mermaid
-    // is external too and must NEVER be bundled into the kit: rendering
-    // happens in the reader's browser from the pinned CDN (mermaidRuntime),
-    // and the lazy mermaid chunks would otherwise ship as dead weight. The
-    // dynamic import that reaches the library is unreachable in Node — the
-    // renderer never passes renderDiagram.
-    rollupOptions: { external: [/^node:/, "jsdom", "dompurify", "mermaid"] },
+    rollupOptions: { external: [/^node:/, "jsdom", "dompurify"] },
   },
 });

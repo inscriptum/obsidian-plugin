@@ -59,7 +59,7 @@ gantt
 
 ## Sequence diagrams
 
-Tap the visible menu entry under the participant. Leave room for the menu.
+Tap the link below the diagram. Each entry shows the participant ID and link label.
 
 ```mermaid
 sequenceDiagram

@@ -142,7 +142,7 @@ describe("node renderer content", () => {
     expect(image?.mime).toBe("image/png");
   });
 
-  it("keeps mermaid sources and ships the pinned CDN runner, never Node-rendered Mermaid", async () => {
+  it("keeps mermaid sources and ships the offline Pele runner, never Node-rendered Mermaid", async () => {
     const result = await render({
       pages: [{
         order: 0,
@@ -154,8 +154,8 @@ describe("node renderer content", () => {
       }],
     });
     expect(result.html).toContain('class="mermaid-source"');
-    expect(result.html).toContain("cdn.jsdelivr.net/npm/mermaid@12.4.0");
-    expect(result.html).toContain("integrity=");
+    expect(result.html).toContain("/*! Pele ");
+    expect(result.html).not.toContain("cdn.jsdelivr.net/npm/mermaid");
     expect(result.html).toContain("scrubStyleCss");
   });
 });

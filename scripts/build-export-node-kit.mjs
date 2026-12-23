@@ -219,9 +219,7 @@ revision \`${"${MANIFEST.sourceRevision}"}\`.
 ## Requirements
 
 - Node.js ${"${MANIFEST.nodeEngines.range}"} (checked by entry.mjs with a clear diagnostic).
-- At reader time, network access for the browser to load Mermaid from the pinned CDN
-  (documents render as readable source text without it — no Mermaid
-  bundle ships inside the kit).
+- Diagram pages embed Pele and render offline. With scripts disabled the source stays readable.
 
 ## Usage
 
@@ -563,8 +561,8 @@ expect(out.html.includes("Legacy summary"), "legacy noteSummary renders");
 expect(out.html.includes("toc-drawer"), "notepad navigation ships");
 expect(out.html.includes('src="images/pic.png"'), "image referenced");
 expect(out.html.includes('class="mermaid-source"'), "mermaid source preserved");
-expect(out.html.includes("cdn.jsdelivr.net/npm/mermaid@12.4.0"), "pinned CDN runner ships");
-expect(out.html.includes("integrity="), "SRI on the CDN script");
+expect(out.html.includes("/*! Pele "), "offline Pele runner ships");
+expect(!out.html.includes("cdn.jsdelivr.net/npm/mermaid"), "offline diagrams");
 expect(out.html.includes("function figureFrom"), "lightbox script ships");
 expect(out.html.includes("<table"), "tables render");
 const imageFile = out.files.find((file) => file.name === "images/pic.png");
