@@ -52,6 +52,18 @@ flowchart TD
     assert.ok(await page.locator(".pele-math path").count());
     assert.equal(await page.locator(".pele-node > rect").first().evaluate(el => getComputedStyle(el).fill), "rgb(221, 238, 255)");
     assert.equal(await page.locator("figure.mermaid-figure").first().locator(".pele-node .pele-label").last().evaluate(el => getComputedStyle(el).fill), "rgb(18, 52, 86)");
+    const formula = page.locator("figure.mermaid-figure > svg .pele-math").first();
+    const dimensions = async locator => locator.evaluate(el => {
+      const style = getComputedStyle(el);
+      return [style.width, style.height, style.boxShadow,
+        Number(el.getAttribute("width")), Number(el.getAttribute("height"))];
+    });
+    const before = await dimensions(formula);
+    assert.deepEqual(before.slice(0, 2), ["auto", "auto"]);
+    await page.locator("figure.mermaid-figure").first().click();
+    const enlarged = await dimensions(page.locator(".site-lightbox .pele-math").first());
+    assert.deepEqual(enlarged.slice(0, 2), ["auto", "auto"]);
+    assert.equal(enlarged[2], "none");
     assert.equal(requests, 0);
     await page.close();
   }

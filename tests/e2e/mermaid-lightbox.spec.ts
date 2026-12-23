@@ -6,7 +6,7 @@ import { mount, openHarness } from "./helpers";
  *  mermaid engine), so wait for the svg; a node that never renders cannot be
  *  clicked in the harness either. */
 async function renderedSvg(page: Page) {
-  const svg = page.locator(".texto-extension-mermaid-host .mermaid-view__svg svg");
+  const svg = page.locator(".texto-extension-mermaid-host .mermaid-view__svg > svg");
   await expect(svg).toBeVisible({ timeout: 20_000 });
   return svg;
 }
@@ -240,4 +240,15 @@ test("Kanban progress follows the palette and zoom on a narrow screen", async ({
     await expect(overlay).toHaveCount(0);
     await page.locator(".ProseMirror p").first().click();
   }
+});
+
+test("full-width diagrams preserve equation dimensions", async ({ page }) => {
+  await openHarness(page);
+  await mount(page, noteDoc({ type: "mermaid", attrs: { code: 'flowchart TD\n A["$$x^2$$"] --> B', align: "full" } }));
+  const svg = await renderedSvg(page);
+  await page.locator(".texto-extension-mermaid-host").evaluate(el => el.classList.add("texto-mermaid-layout-full"));
+  const formula = svg.locator(".pele-math").first();
+  await expect(formula).toBeVisible();
+  const size = await formula.evaluate(el => [getComputedStyle(el).width, getComputedStyle(el).height, Number(el.getAttribute("width")), Number(el.getAttribute("height"))]);
+  expect(size.slice(0, 2)).toEqual(["auto", "auto"]);
 });
