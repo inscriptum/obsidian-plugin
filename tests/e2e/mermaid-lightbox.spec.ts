@@ -252,3 +252,13 @@ test("full-width diagrams preserve equation dimensions", async ({ page }) => {
   const size = await formula.evaluate(el => [getComputedStyle(el).width, getComputedStyle(el).height, Number(el.getAttribute("width")), Number(el.getAttribute("height"))]);
   expect(size.slice(0, 2)).toEqual(["auto", "auto"]);
 });
+
+test("enlarged equation retains its SVG geometry and transparent background", async ({ page }) => {
+  await openHarness(page);
+  await mount(page, noteDoc({ type: "mermaid", attrs: { code: 'flowchart TD\n A["$$x^2$$"] --> B' } }));
+  await openDiagramLightbox(page);
+  const formula = page.locator(".inscriptum-image-lightbox > svg .pele-math").first();
+  await expect(formula).toBeVisible();
+  const style = await formula.evaluate(el => { const s = getComputedStyle(el); return [s.width, s.height, s.padding, s.boxShadow, s.backgroundColor]; });
+  expect(style).toEqual(["auto", "auto", "0px", "none", "rgba(0, 0, 0, 0)"]);
+});
