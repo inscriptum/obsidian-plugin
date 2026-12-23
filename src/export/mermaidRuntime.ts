@@ -1,4 +1,4 @@
-import { boardProgress, boardSource, drawProgress } from "../texto/extensions/mermaid/progress";
+import { boardProgress, boardSource, drawProgress, markMediumPriority } from "../texto/extensions/mermaid/progress";
 import peleSource from "pele/global?raw";
 import purify from "dompurify/dist/purify.min.js?raw";
 import { scrubStyleCss } from "./styleScrub";
@@ -18,7 +18,7 @@ const runner = `
       try {
         const code = source.textContent || '';
         const options = source.dataset.progress ? JSON.parse(source.dataset.progress) : undefined;
-        const model = options === undefined ? code : pele.parse(boardSource(code, options));
+        const model = pele.parse(boardSource(code, options));
         const { svg: markup } = pele.render(model, { idPrefix: id, images: false, links: false });
         const clean = DOMPurify.sanitize(markup, { USE_PROFILES: { svg: true, svgFilters: true }, FORBID_TAGS: ['foreignObject', 'image', 'a'] });
         const template = document.createElement('template');
@@ -43,7 +43,10 @@ const runner = `
         if (document.body.classList.contains('theme-dark')) {
           svg.style.cssText += ';--pele-bg:#202124;--pele-fg:#eee;--pele-line:#ddd;--pele-muted:#bbb;--pele-surface:#303134;--pele-surface-alt:#424347;--pele-accent:#95baff';
         }
-        if (model.type === 'kanban') drawProgress(svg, boardProgress(model.sections, options));
+        if (model.type === 'kanban') {
+          markMediumPriority(svg, model.sections);
+          drawProgress(svg, boardProgress(model.sections, options));
+        }
         figure.appendChild(svg);
         if (revision !== current) return;
         slots[i].replaceWith(figure);
@@ -62,5 +65,5 @@ const runner = `
 })();`;
 
 // Embed the locally pinned browser build. No document text enters this script.
-export const MERMAID_RUNNER = `${purify}\nvar boardSource = ${boardSource.toString()}, boardProgress = ${boardProgress.toString()}, drawProgress = ${drawProgress.toString()};\nvar scrubStyleCss = ${scrubStyleCss.toString()};\n${runner}`;
+export const MERMAID_RUNNER = `${purify}\nvar markMediumPriority = ${markMediumPriority.toString()};\nvar boardSource = ${boardSource.toString()}, boardProgress = ${boardProgress.toString()}, drawProgress = ${drawProgress.toString()};\nvar scrubStyleCss = ${scrubStyleCss.toString()};\n${runner}`;
 export const MERMAID_EXPORT_SCRIPT = `${peleSource}\n${MERMAID_RUNNER}`;

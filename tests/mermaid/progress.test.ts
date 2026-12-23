@@ -44,3 +44,9 @@ describe("Kanban progress", () => {
     expect((await svg("kanban\n  a[Done]")).querySelector(".inscriptum-progress")).toBeNull();
   });
 });
+
+it("distinguishes explicit Medium priority from an unmarked card", async () => {
+  const root = await svg("kanban\n  a[Todo]\n    x[Unmarked]\n  b[Done]\n    y[Medium]@{ priority: 'Medium' }");
+  expect(root.querySelectorAll(".pele-priority")).toHaveLength(1);
+  expect(root.querySelector("[data-id=y] .pele-priority")).not.toBeNull();
+});

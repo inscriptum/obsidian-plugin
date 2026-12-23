@@ -17,7 +17,7 @@ async function runExport(
   const alignAttr = align && align !== "left" ? ` data-align="${align}"` : "";
   document.body.innerHTML = `<article><pre class="mermaid-source"${alignAttr}>graph TD; A--&gt;B</pre></article>`;
   (globalThis as { pele?: unknown }).pele = {
-    initialize: vi.fn(),
+    parse: (code: string) => code,
     render: vi.fn(() => ({ svg })),
   };
   // Indirect eval: the UMD DOMPurify attaches itself to the jsdom global.
@@ -121,7 +121,7 @@ describe("export runner style sanitization", () => {
   it("keeps the readable source as the fallback when rendering fails", async () => {
     document.body.innerHTML = '<article><pre class="mermaid-source">graph TD</pre></article>';
     (globalThis as { pele?: unknown }).pele = {
-      initialize: vi.fn(),
+      parse: (code: string) => code,
       render: vi.fn(() => ({ svg: "<not-an-svg/>" })),
     };
     (0, eval)(MERMAID_RUNNER);

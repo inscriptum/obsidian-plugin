@@ -87,3 +87,22 @@ export function drawProgress(svg: Element, result: ReturnType<typeof boardProgre
   }
   svg.append(group);
 }
+
+// Pele 1.13 omits Medium entirely. Distinguish it from an unset priority
+// without changing the stored card or adding a second marker on upgrades.
+export function markMediumPriority(svg: Element, columns: { items: { priority?: string }[] }[]) {
+  const items = columns.flatMap(column => column.items);
+  if (!items.some(item => item.priority === "Medium")) return;
+  svg.querySelectorAll(".pele-card").forEach((card, i) => {
+    if (items[i]?.priority !== "Medium" || card.querySelector(".pele-priority")) return;
+    const height = Number(card.querySelector("rect")?.getAttribute("height"));
+    if (!(height > 10)) return;
+    const line = svg.ownerDocument.createElementNS(svg.namespaceURI, "path");
+    line.setAttribute("class", "pele-priority");
+    line.setAttribute("d", "M2.5,5V" + (height - 5));
+    line.setAttribute("stroke", "var(--_c)");
+    line.setAttribute("stroke-width", "3");
+    line.setAttribute("stroke-linecap", "round");
+    card.append(line);
+  });
+}
