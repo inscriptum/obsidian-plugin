@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Fixed
+
+- Keep equation labels correctly sized in full-width and enlarged diagrams.
+
+- Restore base-theme flowchart node colors and TeX labels in the editor and offline HTML exports.
+- Enlarged diagrams keep their colors and readable labels in both light and dark themes.
+- Clicking a diagram link to a missing file now shows the path so you can correct the link.
+
+### Added
+
+- Set a progress color and tint individual Kanban columns with the `bg` setting. [Color settings](docs/mermaid-links.md#kanban-colors).
+- Kanban boards can show completed cards and a progress bar in the editor and exported pages. [Choose which columns count](docs/mermaid-links.md#kanban-progress).
+
+### Changed
+
+- Release checks for the Node.js export kit now run on Node.js 24 across Linux, Windows and macOS, reducing the number of jobs from nine to three.
+- Mermaid diagrams load faster with Pele. Exported diagrams work offline without downloading a renderer.
+
 ## [0.23.0] - 2026-12-22
 
 ### Changed

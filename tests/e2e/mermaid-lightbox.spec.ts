@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { noteDoc, p } from "./fixtures/docs";
 import { mount, openHarness } from "./helpers";
 
@@ -6,7 +6,7 @@ import { mount, openHarness } from "./helpers";
  *  mermaid engine), so wait for the svg; a node that never renders cannot be
  *  clicked in the harness either. */
 async function renderedSvg(page: Page) {
-  const svg = page.locator(".texto-extension-mermaid-host .mermaid-view__svg svg");
+  const svg = page.locator(".texto-extension-mermaid-host .mermaid-view__svg > svg");
   await expect(svg).toBeVisible({ timeout: 20_000 });
   return svg;
 }
@@ -209,4 +209,56 @@ test.describe("phone diagram touch", () => {
     await svg.tap();
     await expect(page.locator(".inscriptum-image-lightbox")).toBeVisible();
   });
+});
+
+test("Kanban progress follows the palette and zoom on a narrow screen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openHarness(page);
+  const code = "---\ninscriptum:\n  progress:\n    done: [end]\n    color: '#22C55E'\n  kanban:\n    columns:\n      start:\n        bg: '#3B82F6'\n      end:\n        bg: '#22C55E33'\n---\nkanban\n  start[Todo]\n    a[First]\n  end[Done]\n    b[Second]";
+  await page.evaluate(() => document.body.classList.add("theme-light"));
+  await mount(page, noteDoc(p("board"), { type: "mermaid", attrs: { code } }));
+  const svg = await renderedSvg(page);
+  await expect(svg.locator(".inscriptum-progress")).toHaveText("1/2 · 50%");
+  const palette = (root: Locator) =>
+    root.locator(".pele-column > rect, .pele-card > rect, .pele-label, .inscriptum-progress rect").evaluateAll(
+      nodes => nodes.map(node => getComputedStyle(node).fill),
+    );
+  for (const theme of ["light", "dark"]) {
+    if (theme === "dark") {
+      await page.evaluate(() => document.body.classList.replace("theme-light", "theme-dark"));
+      await expect(svg).toHaveAttribute("style", /--pele-bg:#202124/);
+    }
+    await expect(svg.locator(".pele-column > rect").first()).toHaveAttribute("fill", "#3B82F624");
+    await expect(svg.locator(".inscriptum-progress rect").last()).toHaveCSS("fill", "rgb(34, 197, 94)");
+    const expected = await palette(svg);
+    expect(new Set(expected).size).toBeGreaterThan(2);
+    await openDiagramLightbox(page);
+    const overlay = page.locator(".inscriptum-image-lightbox");
+    await expect(overlay.locator(".inscriptum-progress")).toBeVisible();
+    expect(await palette(overlay)).toEqual(expected);
+    await page.keyboard.press("Escape");
+    await expect(overlay).toHaveCount(0);
+    await page.locator(".ProseMirror p").first().click();
+  }
+});
+
+test("full-width diagrams preserve equation dimensions", async ({ page }) => {
+  await openHarness(page);
+  await mount(page, noteDoc({ type: "mermaid", attrs: { code: 'flowchart TD\n A["$$x^2$$"] --> B', align: "full" } }));
+  const svg = await renderedSvg(page);
+  await page.locator(".texto-extension-mermaid-host").evaluate(el => el.classList.add("texto-mermaid-layout-full"));
+  const formula = svg.locator(".pele-math").first();
+  await expect(formula).toBeVisible();
+  const size = await formula.evaluate(el => [getComputedStyle(el).width, getComputedStyle(el).height, Number(el.getAttribute("width")), Number(el.getAttribute("height"))]);
+  expect(size.slice(0, 2)).toEqual(["auto", "auto"]);
+});
+
+test("enlarged equation retains its SVG geometry and transparent background", async ({ page }) => {
+  await openHarness(page);
+  await mount(page, noteDoc({ type: "mermaid", attrs: { code: 'flowchart TD\n A["$$x^2$$"] --> B' } }));
+  await openDiagramLightbox(page);
+  const formula = page.locator(".inscriptum-image-lightbox > svg .pele-math").first();
+  await expect(formula).toBeVisible();
+  const style = await formula.evaluate(el => { const s = getComputedStyle(el); return [s.width, s.height, s.padding, s.boxShadow, s.backgroundColor]; });
+  expect(style).toEqual(["auto", "auto", "0px", "none", "rgba(0, 0, 0, 0)"]);
 });

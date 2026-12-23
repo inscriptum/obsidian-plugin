@@ -5,7 +5,7 @@ import { getExportExtensions } from "./extensions";
 import { postProcessForExport, type ExportDiagramFile, type RenderDiagram, type ResolveImageTarget } from "./postprocess";
 import { escapeDescription, extractPreview } from "./preview";
 import { buildPageHtml, type ExportPageMeta, type ExportTocEntry } from "./template";
-import { MERMAID_CDN_INTEGRITY, MERMAID_CDN_URL, MERMAID_EXPORT_SCRIPT } from "./mermaidRuntime";
+import { MERMAID_EXPORT_SCRIPT } from "./mermaidRuntime";
 
 export interface ExportCorePage {
   document: JSONContent | null;
@@ -120,8 +120,7 @@ export async function exportDocument(
     if (/<\/script/i.test(diagramScript)) {
       throw new Error("Trusted diagram script contains an HTML closing script tag");
     }
-    const cdn = adapters.trustedDiagramScript == null ? `<script src="${MERMAID_CDN_URL}" integrity="${MERMAID_CDN_INTEGRITY}" crossorigin="anonymous"></script>` : "";
-    html = html.replace("</body>", () => `${cdn}<script>${diagramScript}</script></body>`);
+    html = html.replace("</body>", () => `<script>${diagramScript}</script></body>`);
   }
   return { html, images: [...images], diagrams, missingImages: [...missingImages], removedAttachments, droppedDiagrams, skippedPages };
 }

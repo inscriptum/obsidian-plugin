@@ -7,7 +7,7 @@
  * Everything user-facing is the shared export core (`exportDocument`): the
  * same Texto serialization, the same trusted page template, the same
  * Mermaid model (source preserved in the page, rendered by the reader's
- * browser from the pinned CDN with a readable-source fallback — never
+ * browser using the embedded Pele runtime with a readable-source fallback — never
  * generated in Node). Trusted scripts and configuration come only from this
  * build; the input carries pages, metadata and image payloads, never code.
  *
@@ -419,7 +419,7 @@ export async function renderNodeExport(input: NodeRendererInput): Promise<NodeRe
       {
         resolveImage,
         // No Mermaid rendering in Node: sources are preserved and rendered by
-        // the reader's browser from the pinned CDN (see mermaidRuntime).
+        // the reader's browser using the embedded Pele runtime (see mermaidRuntime).
         sanitizeSection: (html) => purify.sanitize(html),
       },
     );

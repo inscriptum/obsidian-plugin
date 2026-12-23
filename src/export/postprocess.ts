@@ -1,3 +1,5 @@
+import { flowchartColors } from "../texto/extensions/mermaid/flowchart";
+import { boardOptions } from "../texto/extensions/mermaid/progress";
 /**
  * Maps the editor's serialization onto plain, self-contained page HTML:
  *  - `<texto-extension-image>` (a vault-file reference) → `<figure><img>`
@@ -267,6 +269,18 @@ export async function postProcessForExport(
         pre.className = "mermaid-source";
         const align = el.dataset["align"];
         if (align && align !== "left") pre.setAttribute("data-align", align);
+        const options = boardOptions(code);
+        if (options !== undefined) pre.dataset["kanban"] = JSON.stringify(options);
+        const colors = flowchartColors(code);
+        if (colors) pre.dataset["flowchart"] = JSON.stringify(colors);
+        if (code.includes("$$")) {
+          try {
+            const formulas = (await import("../texto/extensions/mermaid/math")).exportFormulas(code);
+            if (formulas) pre.dataset["formulas"] = formulas;
+          } catch {
+            // Preserve invalid diagrams as source, just like the offline runner.
+          }
+        }
         pre.textContent = code;
         el.replaceWith(pre);
       } else {

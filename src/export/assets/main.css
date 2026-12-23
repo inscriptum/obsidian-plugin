@@ -247,7 +247,7 @@ article figure.mermaid-figure[data-align="right"] img {
   margin-left: auto;
 }
 
-article figure.mermaid-figure svg {
+article figure.mermaid-figure > svg {
   display: inline-block;
   vertical-align: baseline;
   max-width: 100%;
@@ -463,8 +463,8 @@ article figure:focus-visible {
   cursor: zoom-out;
 }
 
-.site-lightbox img,
-.site-lightbox svg {
+.site-lightbox > img,
+.site-lightbox > svg {
   max-width: 95vw;
   max-height: 92vh;
   object-fit: contain;
@@ -474,12 +474,12 @@ article figure:focus-visible {
   cursor: default;
 }
 
-.site-lightbox img {
+.site-lightbox > img {
   width: min(95vw, 92vh * var(--image-ratio, 1));
   height: auto;
   box-shadow: none;
 }
-.site-lightbox svg {
+.site-lightbox > svg {
   width: auto;
   height: auto;
 }

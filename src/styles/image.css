@@ -38,7 +38,7 @@
   background: rgb(0 0 0 / 80%);
   cursor: zoom-out;
 
-  & img {
+  & > img {
     max-width: 95vw;
     max-height: 92vh;
     object-fit: contain;
@@ -51,17 +51,17 @@
 
   /* Zoomed object — picture or diagram — is draggable, and visibly so
      while panning. */
-  &.is-zoomed img,
-  &.is-zoomed svg {
+  &.is-zoomed > img,
+  &.is-zoomed > svg {
     cursor: grab;
   }
 
-  &.is-panning img,
-  &.is-panning svg {
+  &.is-panning > img,
+  &.is-panning > svg {
     cursor: grabbing;
   }
 
-  & svg {
+  & > svg {
     /* A cloned diagram, normalized to its viewBox size by openSvgLightbox —
        the same max box scales it like a raster image. The paper card is the
        lightbox's own: the editor's diagram is frameless now, and without a

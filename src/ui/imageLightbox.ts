@@ -652,8 +652,11 @@ export function openSvgLightbox(svg: SVGSVGElement): void {
     clone.setAttribute("width", String(box[2]));
     clone.setAttribute("height", String(box[3]));
   }
-  // Mermaid pins an inline max-width that would fight the viewer's box.
-  clone.removeAttribute("style");
+  // Pele stores the palette and typography on the SVG root. Only remove
+  // inline sizing that would override the viewer's viewBox dimensions.
+  for (const property of ["width", "height", "max-width", "max-height"]) {
+    clone.style.removeProperty(property);
+  }
 
   openViewerOverlay(clone);
 }
