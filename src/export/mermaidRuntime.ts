@@ -1,3 +1,4 @@
+import { applyFlowchartColors } from "../texto/extensions/mermaid/flowchart";
 import { applyBoardColors, boardProgress, boardSource, drawProgress, markMediumPriority } from "../texto/extensions/mermaid/progress";
 import peleSource from "pele/global?raw";
 import purify from "dompurify/dist/purify.min.js?raw";
@@ -19,7 +20,9 @@ const runner = `
         const code = source.textContent || '';
         const options = source.dataset.kanban ? JSON.parse(source.dataset.kanban) : undefined;
         const model = pele.parse(boardSource(code, options));
-        const { svg: markup } = pele.render(model, { idPrefix: id, images: false, links: false });
+        const formulas = new Map(source.dataset.formulas ? JSON.parse(source.dataset.formulas) : []);
+        const math = (tex, size) => formulas.get(JSON.stringify([tex, size]));
+        const { svg: markup } = pele.render(model, { math, idPrefix: id, images: false, links: false });
         const clean = DOMPurify.sanitize(markup, { USE_PROFILES: { svg: true, svgFilters: true }, FORBID_TAGS: ['foreignObject', 'image', 'a'] });
         const template = document.createElement('template');
         template.innerHTML = clean;
@@ -42,6 +45,9 @@ const runner = `
         if (align && align !== 'left') figure.setAttribute('data-align', align);
         if (document.body.classList.contains('theme-dark')) {
           svg.style.cssText += ';--pele-bg:#202124;--pele-fg:#eee;--pele-line:#ddd;--pele-muted:#bbb;--pele-surface:#303134;--pele-surface-alt:#424347;--pele-accent:#95baff';
+        }
+        if (model.type === 'flowchart' && source.dataset.flowchart) {
+          applyFlowchartColors(svg, JSON.parse(source.dataset.flowchart));
         }
         if (model.type === 'kanban') {
           markMediumPriority(svg, model.sections);
@@ -66,5 +72,5 @@ const runner = `
 })();`;
 
 // Embed the locally pinned browser build. No document text enters this script.
-export const MERMAID_RUNNER = `${purify}\nvar applyBoardColors = ${applyBoardColors.toString()};\nvar markMediumPriority = ${markMediumPriority.toString()};\nvar boardSource = ${boardSource.toString()}, boardProgress = ${boardProgress.toString()}, drawProgress = ${drawProgress.toString()};\nvar scrubStyleCss = ${scrubStyleCss.toString()};\n${runner}`;
+export const MERMAID_RUNNER = `${purify}\nvar applyFlowchartColors = ${applyFlowchartColors.toString()};\nvar applyBoardColors = ${applyBoardColors.toString()};\nvar markMediumPriority = ${markMediumPriority.toString()};\nvar boardSource = ${boardSource.toString()}, boardProgress = ${boardProgress.toString()}, drawProgress = ${drawProgress.toString()};\nvar scrubStyleCss = ${scrubStyleCss.toString()};\n${runner}`;
 export const MERMAID_EXPORT_SCRIPT = `${peleSource}\n${MERMAID_RUNNER}`;

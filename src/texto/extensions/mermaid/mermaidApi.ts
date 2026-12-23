@@ -1,3 +1,4 @@
+import { applyFlowchartColors, flowchartColors } from "./flowchart";
 import { applyBoardColors, boardProgress, boardSource, drawProgress, markMediumPriority, boardOptions } from "./progress";
 import { parse, render } from "pele";
 import { isLightThemeNow } from "./theme";
@@ -11,12 +12,14 @@ export async function parseMermaid(code: string): Promise<void> {
 export async function renderMermaid(code: string): Promise<string> {
   const options = boardOptions(code);
   const model = parse(boardSource(code, options));
-  const { svg } = render(model, { idPrefix: `texto-${++renderSeq}-`, images: false });
+  const math = code.includes("$$") ? (await import("./math")).createMathResolver() : undefined;
+  const { svg } = render(model, { math, idPrefix: `texto-${++renderSeq}-`, images: false });
   const root = parseSvgElement(svg);
   if (!root) throw new Error("Invalid diagram SVG");
   if (!isLightThemeNow()) {
     root.setAttribute("style", root.getAttribute("style") + ";--pele-bg:#202124;--pele-fg:#eee;--pele-line:#ddd;--pele-muted:#bbb;--pele-surface:#303134;--pele-surface-alt:#424347;--pele-accent:#95baff");
   }
+  if (model.type === "flowchart") applyFlowchartColors(root, flowchartColors(code));
   if (model.type === "kanban") {
     markMediumPriority(root, model.sections);
     drawProgress(root, boardProgress(model.sections, options === null ? null : options?.progress));

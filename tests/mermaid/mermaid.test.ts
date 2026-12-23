@@ -9,7 +9,7 @@ import {
   addCommands,
 } from "../../src/texto/extensions/mermaid/commands";
 import { HTML_TAG } from "../../src/texto/extensions/mermaid/mermaid";
-import { parseSvgElement } from "../../src/texto/extensions/mermaid/mermaidApi";
+import { parseSvgElement, renderMermaid } from "../../src/texto/extensions/mermaid/mermaidApi";
 
 const DOC_WITH_MERMAID = {
   type: "noteDoc",
@@ -198,4 +198,20 @@ describe("Pele adapter", () => {
     expect(root.querySelectorAll("a[href]")).toHaveLength(1);
     expect(root.querySelector("a[href]")?.getAttribute("href")).toBe("https://example.org");
   });
+});
+
+it("renders TeX paths and ignores unsafe base-theme fills", async () => {
+  const svg = parseSvgElement(await renderMermaid(`---
+config:
+  theme: base
+  themeVariables:
+    primaryColor: "url(https://invalid.example)"
+    primaryTextColor: "#123456"
+---
+flowchart TD
+ A["$$x^2$$"]-->B`))!;
+  expect(svg.querySelector(".pele-math path")).toBeTruthy();
+  expect(svg.textContent).not.toContain("x^2");
+  expect(svg.querySelector(".pele-node")?.getAttribute("fill")).toBe("#123456");
+  expect(svg.outerHTML).not.toContain("invalid.example");
 });

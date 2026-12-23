@@ -31,6 +31,8 @@
     "build:export-node-kit": "node scripts/build-export-node-kit.mjs"
   },
   "dependencies": {
+    "@mathjax/mathjax-tex-font": "4.1.3",
+    "@mathjax/src": "4.1.3",
     "@web-companions/gfc": "2.5.0",
     "@web-companions/h": "0.3.4",
     "@web-companions/lit": "0.2.1",
