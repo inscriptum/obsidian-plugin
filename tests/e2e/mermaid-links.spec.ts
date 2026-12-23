@@ -9,7 +9,7 @@ const cases = [
   ["flow", 'flowchart TD\n A[Same]-->B[Same]\n click A "obsidian://open?file=Other.um"\n click B "' + uri + '"', "a:last-of-type"],
   ["class", 'classDiagram\n class A\n link A "' + uri + '"', "a"],
   ["state", 'stateDiagram-v2\n A --> B\n click A href "' + uri + '"', "a"],
-  ["gantt", 'gantt\n dateFormat YYYY-MM-DD\n Work :a, 2026-01-01, 1d\n click a href "' + uri + '"', 'text[id$="-a-text"]'],
+  ["gantt", 'gantt\n dateFormat YYYY-MM-DD\n Work :a, 2026-01-01, 1d\n click a href "' + uri + '"', 'a text'],
   ["sequence", "sequenceDiagram\n A->>B: Hi\n link A: View @ " + uri, "a"],
   ["kanban", "---\nconfig:\n  kanban:\n    ticketBaseUrl: 'obsidian://open?file=#TICKET#.md'\n---\nkanban\n  todo[Todo]\n    c1[Work]@{ ticket: 'Guide' }", "a"],
 ];

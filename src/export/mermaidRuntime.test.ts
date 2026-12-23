@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MERMAID_EXPORT_SCRIPT } from "./mermaidRuntime";
+import { MERMAID_RUNNER } from "./mermaidRuntime";
 
 /**
  * The export runner is a browser script string (DOMPurify + the render loop),
  * so its style handling is verified the way it runs: evaluated in a jsdom
- * document with a stubbed mermaid.render, against SVGs that mimic real
+ * document with a stubbed pele.render, against SVGs that mimic real
  * Mermaid 12 output (colors in one <style> element, no fill attributes).
  */
 
@@ -16,12 +16,12 @@ async function runExport(
 ): Promise<{ figure: HTMLElement | null; source: HTMLElement | null }> {
   const alignAttr = align && align !== "left" ? ` data-align="${align}"` : "";
   document.body.innerHTML = `<article><pre class="mermaid-source"${alignAttr}>graph TD; A--&gt;B</pre></article>`;
-  (globalThis as { mermaid?: unknown }).mermaid = {
+  (globalThis as { pele?: unknown }).pele = {
     initialize: vi.fn(),
-    render: vi.fn(async () => ({ svg })),
+    render: vi.fn(() => ({ svg })),
   };
   // Indirect eval: the UMD DOMPurify attaches itself to the jsdom global.
-  (0, eval)(MERMAID_EXPORT_SCRIPT);
+  (0, eval)(MERMAID_RUNNER);
   await vi.waitFor(() => {
     expect(
       document.querySelector("figure.mermaid-figure, pre.mermaid-source[data-render-error]"),
@@ -40,7 +40,7 @@ const NATURAL_SVG = `<svg xmlns="http://www.w3.org/2000/svg" id="export-mermaid-
 
 afterEach(() => {
   document.body.innerHTML = "";
-  delete (globalThis as { mermaid?: unknown }).mermaid;
+  delete (globalThis as { pele?: unknown }).pele;
 });
 
 describe("export runner style sanitization", () => {
@@ -120,11 +120,11 @@ describe("export runner style sanitization", () => {
 
   it("keeps the readable source as the fallback when rendering fails", async () => {
     document.body.innerHTML = '<article><pre class="mermaid-source">graph TD</pre></article>';
-    (globalThis as { mermaid?: unknown }).mermaid = {
+    (globalThis as { pele?: unknown }).pele = {
       initialize: vi.fn(),
-      render: vi.fn(async () => ({ svg: "<not-an-svg/>" })),
+      render: vi.fn(() => ({ svg: "<not-an-svg/>" })),
     };
-    (0, eval)(MERMAID_EXPORT_SCRIPT);
+    (0, eval)(MERMAID_RUNNER);
     await vi.waitFor(() => {
       expect(document.querySelector("pre.mermaid-source[data-render-error]")).toBeTruthy();
     });

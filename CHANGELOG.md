@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Release checks for the Node.js export kit now run on Node.js 24 across Linux, Windows and macOS, reducing the number of jobs from nine to three.
+- Mermaid diagrams load faster with Pele. Exported diagrams work offline without downloading a renderer.
 
 ## [0.23.0] - 2026-12-22
 
