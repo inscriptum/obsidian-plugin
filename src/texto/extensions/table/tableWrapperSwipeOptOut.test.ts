@@ -54,4 +54,18 @@ describe("table wrapper drawer-swipe opt-out", () => {
     const view = new TableView(table, 25);
     expect(view.dom.getAttribute("data-ignore-swipe")).toBe("true");
   });
+
+  it("keeps the wrapper and scroll position when Obsidian marks it scrolling", async () => {
+    const editor = editorWithTable();
+    try {
+      const wrapper = editor.view.dom.querySelector<HTMLElement>(".table-wrapper")!;
+      wrapper.scrollLeft = 42;
+      wrapper.classList.add("is-scrolling");
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      expect(editor.view.dom.querySelector(".table-wrapper")).toBe(wrapper);
+      expect(wrapper.scrollLeft).toBe(42);
+    } finally {
+      editor.destroy();
+    }
+  });
 });

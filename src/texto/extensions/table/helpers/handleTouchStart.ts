@@ -254,6 +254,10 @@ function startLongPressCellSelection(
   const viewDom = view.dom;
   const root = viewDom.ownerDocument;
   const body = root.body;
+  // Obsidian may cause ProseMirror to replace the touched cell before the
+  // first move. Resolve its scroll ancestors while it is still attached.
+  const scrollParent = findScrollParent(startCell);
+  const horizontalScrollParent = findScrollParentX(startCell);
   let timer = 0;
   // The anchor position is resolved SYNCHRONOUSLY, while the touched cell is
   // still attached: right after the pointerdown Obsidian tags the cell with
@@ -395,12 +399,12 @@ function startLongPressCellSelection(
     // cross-realm caveat, so plain parameter passing beats the Obsidian
     // .instanceOf polyfill (whose absence would throw mid-gesture and kill
     // the scroll emulation silently).
-    const scroller = findScrollParent(startCell);
+    const scroller = scrollParent;
     // The table wrapper scrolls the columns: cells own their touches
     // (touch-action: none), so a horizontal swipe reveals off-screen
     // columns only through this emulation. Natural direction: the content
     // follows the finger.
-    const wrapper = findScrollParentX(startCell);
+    const wrapper = horizontalScrollParent;
 
     const scrollMove = (e: PointerEvent) => {
       if (wrapper) {

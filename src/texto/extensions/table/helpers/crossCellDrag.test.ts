@@ -12,7 +12,7 @@ import {
 } from "./cellDragFreeze";
 import { createTable } from "./createTable";
 import { handleCellSelection } from "./handleCellSelection";
-import { handleTouchStart } from "./handleTouchStart";
+import { handlePointerDown, handleTouchStart } from "./handleTouchStart";
 
 const schema = buildSchema();
 
@@ -85,7 +85,9 @@ describe("handleCellSelection filterTransaction during a cross-cell drag", () =>
     beginCrossCellDrag();
 
     const [p1, , , p4] = cellPositions(state.doc);
-    const rectangle = state.tr.setSelection(CellSelection.create(state.doc, p1, p4));
+    const rectangle = state.tr.setSelection(
+      CellSelection.create(state.doc, p1, p4),
+    );
     expect(filter(rectangle, state)).toBe(true);
   });
 
@@ -180,4 +182,58 @@ describe("handleTouchStart table-wide prevention (mobile residual gap)", () => {
     const dom = buildDom();
     expect(touch(dom.outside).prevented).toBe(false);
   });
+});
+
+it("scrolls both axes when the touched cell is replaced before movement", () => {
+  const scroller = document.createElement("div");
+  scroller.style.overflowY = "auto";
+  Object.defineProperties(scroller, {
+    scrollHeight: { value: 500 },
+    clientHeight: { value: 100 },
+  });
+  scroller.scrollTop = 100;
+  const wrapper = document.createElement("div");
+  wrapper.style.overflowX = "auto";
+  Object.defineProperties(wrapper, {
+    scrollWidth: { value: 500 },
+    clientWidth: { value: 100 },
+  });
+  wrapper.scrollLeft = 100;
+  const viewDom = document.createElement("div");
+  const cell = document.createElement("td");
+  const row = document.createElement("tr");
+  const table = document.createElement("table");
+  row.append(cell);
+  table.append(row);
+  wrapper.append(table);
+  viewDom.append(wrapper);
+  scroller.append(viewDom);
+  document.body.append(scroller);
+  const view = {
+    dom: viewDom,
+    posAtDOM: () => {
+      throw new Error("not needed for scrolling");
+    },
+  } as never;
+  handlePointerDown(view, {
+    pointerType: "touch",
+    isPrimary: true,
+    target: cell,
+    clientX: 100,
+    clientY: 100,
+    pointerId: 1,
+  } as unknown as PointerEvent);
+  cell.remove();
+  // jsdom's MouseEvent lacks pointerId; provide the primary pointer identity.
+  const pointerMove = (x: number, y: number) => {
+    const event = new MouseEvent("pointermove", { clientX: x, clientY: y });
+    Object.defineProperty(event, "pointerId", { value: 1 });
+    viewDom.dispatchEvent(event);
+  };
+  pointerMove(80, 80);
+  pointerMove(60, 60);
+  expect(scroller.scrollTop).toBe(120);
+  expect(wrapper.scrollLeft).toBe(120);
+  viewDom.dispatchEvent(new Event("pointerup"));
+  scroller.remove();
 });
