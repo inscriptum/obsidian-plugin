@@ -1,11 +1,14 @@
 import { textForLocale } from "./ui/locale";
+import { installMobileCreateMenu } from "./ui/mobileCreateMenu";
 import { moveSpellcheckOverride } from "./storage/spellcheck";
 import "./styles/editor.css";
 import {
   addIcon,
   App,
+  type ItemView,
   Notice,
   normalizePath,
+  Platform,
   Plugin,
   PluginSettingTab,
   setIcon,
@@ -80,6 +83,7 @@ type CommandRegistry = { commands: Record<string, CommandLike> };
 
 export default class NotesPlugin extends Plugin {
   private fileExplorerObserver: MutationObserver | null = null;
+  private nativeExplorerActions = new Map<ItemView, HTMLElement>();
   /** Set from onunload so pending debounces (empty-tab actions, file
    *  explorer button) cannot re-inject UI after the cleanup ran. */
   private unloadFlags: Array<() => void> = [];
@@ -210,6 +214,30 @@ export default class NotesPlugin extends Plugin {
       },
     });
 
+    if (Platform.isAndroidApp) {
+      // These mobile menu APIs are internal; the adapter checks their shape so
+      // unsupported Obsidian versions retain their original create menu.
+      const mobile = this.app as unknown as {
+        mobileNavbar?: Parameters<typeof installMobileCreateMenu>[0];
+        nativeChrome?: Parameters<typeof installMobileCreateMenu>[1];
+      };
+      const menu = installMobileCreateMenu(mobile.mobileNavbar, mobile.nativeChrome, [
+        {
+          id: "inscriptum:new-notebook", title: textForLocale("New notebook", "Новый блокнот"),
+          icon: NEW_UM_ICON_NAME, symbol: "menu_book", available: () => true,
+          run: () => { void this.createQuickUm(); },
+        },
+        {
+          id: "inscriptum:new-page", title: textForLocale("New page", "Новая страница"),
+          icon: "file-plus", symbol: "note_add",
+          available: () => !!this.app.workspace.getActiveViewOfType(UmView),
+          run: () => this.app.workspace.getActiveViewOfType(UmView)?.addNote(),
+        },
+      ], textForLocale("New tab", "Новая вкладка"));
+      this.registerEvent(this.app.workspace.on("active-leaf-change", menu.refresh));
+      this.register(menu.dispose);
+    }
+
     this.addCommand({
       id: "notepad-search",
       name: textForLocale("Search in document", "Поиск в документе"),
@@ -288,6 +316,9 @@ export default class NotesPlugin extends Plugin {
       this.ensureEmptyTabActions();
       this.observeEmptyTabs();
     });
+    this.registerEvent(this.app.workspace.on("layout-change", () => {
+      this.ensureFileExplorerButton();
+    }));
 
     this.addSettingTab(new InscriptumSettingTab(this.app, this));
   }
@@ -427,34 +458,82 @@ export default class NotesPlugin extends Plugin {
   }
 
   private ensureFileExplorerButton(): void {
+    const ensureLegacyButton = (container: HTMLElement): void => {
+      if (!container.querySelector(".inscriptum-nav-new-um")) {
+        const button = container.createDiv({
+          cls: "clickable-icon nav-action-button inscriptum-nav-new-um",
+          attr: { "aria-label": textForLocale("New notebook", "Новый блокнот"), type: "button" },
+        });
+        setIcon(button, NEW_UM_ICON_NAME);
+        button.addEventListener("click", (event) => {
+          event.preventDefault();
+          void this.createQuickUm();
+        });
+      }
+
+      const umBtn = container.querySelector<HTMLElement>(
+        ".inscriptum-nav-new-um",
+      );
+      if (!umBtn) return;
+      const nativeNoteBtn = container.querySelector<HTMLElement>(
+        ".nav-action-button:not(.inscriptum-nav-new-um):not(.inscriptum-nav-new-note)",
+      );
+      if (nativeNoteBtn?.nextSibling !== umBtn) {
+        container.insertBefore(umBtn, nativeNoteBtn?.nextSibling ?? null);
+      }
+    };
+
+    // Newer mobile explorers expose actions even when their toolbar lives in
+    // a separate WebView. Older versions still need the legacy DOM button.
+    if (Platform.isMobile || document.body.classList.contains("has-native-chrome")) {
+      const views = this.app.workspace.getLeavesOfType("file-explorer")
+        .map((leaf) => leaf.view as ItemView);
+      for (const [view, button] of this.nativeExplorerActions) {
+        if (!views.includes(view) || !button.isConnected || typeof view.addAction !== "function") {
+          button.remove();
+          this.nativeExplorerActions.delete(view);
+        }
+      }
+      // Remove stale DOM buttons only where every explorer in that document
+      // supports view actions; a legacy explorer may still need its button.
+      const documents = new Set([document, ...views.map((view) => view.containerEl.ownerDocument)]);
+      for (const doc of documents) {
+        if (!views.some((view) => view.containerEl.ownerDocument === doc && typeof view.addAction !== "function")) {
+          doc.querySelectorAll(".inscriptum-nav-new-um").forEach((button) => button.remove());
+        }
+      }
+      for (const view of views) {
+        if (typeof view.addAction !== "function") {
+          const container = view.containerEl.querySelector<HTMLElement>(".nav-buttons-container");
+          if (container) ensureLegacyButton(container);
+          continue;
+        }
+        view.containerEl.querySelectorAll(".inscriptum-nav-new-um").forEach((button) => button.remove());
+        let button = this.nativeExplorerActions.get(view);
+        if (!button) {
+          button = view.addAction(
+            NEW_UM_ICON_NAME,
+            textForLocale("New notebook", "Новый блокнот"),
+            () => void this.createQuickUm(),
+          );
+          this.nativeExplorerActions.set(view, button);
+        }
+        const first = view.containerEl.querySelector<HTMLElement>(
+          ".nav-buttons-container .nav-action-button",
+        );
+        if (button && first?.parentElement && first.previousElementSibling !== button) {
+          first.parentElement.insertBefore(button, first);
+        }
+      }
+      return;
+    }
+
+    for (const button of this.nativeExplorerActions.values()) button.remove();
+    this.nativeExplorerActions.clear();
     const container = document.querySelector<HTMLElement>(
       '.workspace-leaf-content[data-type="file-explorer"] .nav-buttons-container',
     );
-    if (!container) return;
-
-    if (!container.querySelector(".inscriptum-nav-new-um")) {
-      const button = container.createDiv({
-        cls: "clickable-icon nav-action-button inscriptum-nav-new-um",
-        attr: { "aria-label": textForLocale("New notebook", "Новый блокнот"), type: "button" },
-      });
-      setIcon(button, NEW_UM_ICON_NAME);
-      button.addEventListener("click", (event) => {
-        event.preventDefault();
-        void this.createQuickUm();
-      });
-    }
-
-    const umBtn = container.querySelector<HTMLElement>(
-      ".inscriptum-nav-new-um",
-    );
-    if (!umBtn) return;
-    const nativeNoteBtn = container.querySelector<HTMLElement>(
-      ".nav-action-button:not(.inscriptum-nav-new-um):not(.inscriptum-nav-new-note)",
-    );
-    if (nativeNoteBtn?.nextSibling !== umBtn) {
-      container.insertBefore(umBtn, nativeNoteBtn?.nextSibling ?? null);
-    }
-
+    if (container) ensureLegacyButton(container);
   }
 
   /** Re-add the file explorer button whenever Obsidian rebuilds the nav bar. */
@@ -520,6 +599,8 @@ export default class NotesPlugin extends Plugin {
     this.unloadFlags = [];
     this.fileExplorerObserver?.disconnect();
     this.fileExplorerObserver = null;
+    for (const button of this.nativeExplorerActions.values()) button.remove();
+    this.nativeExplorerActions.clear();
     document.querySelectorAll(".inscriptum-um-file-icon").forEach((icon) => icon.remove());
     document.querySelector(".inscriptum-nav-new-note")?.remove();
     document.querySelector(".inscriptum-nav-new-um")?.remove();
