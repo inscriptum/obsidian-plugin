@@ -1,5 +1,5 @@
 import { moveUmPageFolds } from "./storage/foldPersistence";
-import { moveUmExpanded, readUmExpanded, writeUmExpanded } from "./storage/umViewState";
+import { moveUmExpanded, readUmExpanded, updateUmExpanded } from "./storage/umViewState";
 import { notebookIcon } from "./um-editor/notebookIcon";
 import { animateFold, fadeFoldContent, FOLD_MORPH_MS } from "./um-editor/foldMotion";
 import { textForLocale } from "./ui/locale";
@@ -266,11 +266,8 @@ export class UmView extends FileView {
     if (this.expandedPages.has(id) === expanded) return;
     if (expanded) this.expandedPages.add(id);
     else this.expandedPages.delete(id);
-    if (this.scrollPath) writeUmExpanded(this.app, this.scrollPath, this.expandedPages);
+    if (this.scrollPath) updateUmExpanded(this.app, this.scrollPath, id, expanded, this.expandedPages);
   }
-  /** Expansion state lives on the note descriptors in the manifest
-   *  (`expanded`, persisted with the container); a note without the flag is
-   *  collapsed — the spec's initial default (section 14). */
   /** Expansion builds in flight, to prevent double editor creation for the
    *  same note. */
   private pendingExpansions = new Set<string>();

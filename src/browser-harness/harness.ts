@@ -517,6 +517,7 @@ interface UmViewInternals {
   scrollerEl: HTMLElement | null;
   sectionsEl: HTMLElement | null;
   sections: Map<string, { editor: Editor | null }>;
+  expandedPages: Set<string>;
   render(): void;
 }
 
@@ -623,7 +624,8 @@ function mountUm(
     },
     loadLocalStorage(key: string) {
       try {
-        return window.localStorage.getItem(key);
+        const raw = window.localStorage.getItem(key);
+        return raw == null ? null : JSON.parse(raw) as unknown;
       } catch {
         return null;
       }
@@ -671,6 +673,8 @@ function mountUm(
   v.scrollerEl = view.contentEl.createDiv("notepad-scroller");
   v.sectionsEl = v.scrollerEl.createDiv("notepad-sections");
   v.um = new UmDocument(data);
+  // This harness bypasses onLoadFile, so initialize its legacy fallback.
+  v.expandedPages = new Set(descriptors.filter((note) => note.expanded).map((note) => note.id));
   v.render();
   mountedUm = v;
   appContainer().replaceChildren(view.contentEl);

@@ -1,7 +1,7 @@
 import type { Node as ProseMirrorNode } from "prosemirror-model";
 import { EditorState, TextSelection } from "prosemirror-state";
 import { CellSelection } from "prosemirror-tables";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { buildSchema } from "../../../../../tests/helpers/buildSchema";
 
@@ -13,6 +13,8 @@ import {
 import { createTable } from "./createTable";
 import { handleCellSelection } from "./handleCellSelection";
 import { handlePointerDown, handleTouchStart } from "./handleTouchStart";
+
+afterEach(() => vi.restoreAllMocks());
 
 const schema = buildSchema();
 
@@ -186,19 +188,23 @@ describe("handleTouchStart table-wide prevention (mobile residual gap)", () => {
 
 it("scrolls both axes when the touched cell is replaced before movement", () => {
   const scroller = document.createElement("div");
-  scroller.style.overflowY = "auto";
   Object.defineProperties(scroller, {
     scrollHeight: { value: 500 },
     clientHeight: { value: 100 },
   });
   scroller.scrollTop = 100;
   const wrapper = document.createElement("div");
-  wrapper.style.overflowX = "auto";
   Object.defineProperties(wrapper, {
     scrollWidth: { value: 500 },
     clientWidth: { value: 100 },
   });
   wrapper.scrollLeft = 100;
+  const originalGetComputedStyle = window.getComputedStyle.bind(window);
+  const styles = vi.spyOn(window, "getComputedStyle").mockImplementation((element) => {
+    if (element === scroller) return { overflowY: "auto" } as CSSStyleDeclaration;
+    if (element === wrapper) return { overflowX: "auto" } as CSSStyleDeclaration;
+    return originalGetComputedStyle(element);
+  });
   const viewDom = document.createElement("div");
   const cell = document.createElement("td");
   const row = document.createElement("tr");
@@ -236,4 +242,5 @@ it("scrolls both axes when the touched cell is replaced before movement", () => 
   expect(wrapper.scrollLeft).toBe(120);
   viewDom.dispatchEvent(new Event("pointerup"));
   scroller.remove();
+  styles.mockRestore();
 });
