@@ -436,8 +436,15 @@ export default class NotesPlugin extends Plugin {
     // Its explorer may live in a separate WebView, so querying this document
     // for the old navigation toolbar cannot find or register the action.
     if (document.body.classList.contains("has-native-chrome")) {
+      // A live switch from the legacy interface can leave its DOM button
+      // behind, where it floats independently of the native Files menu.
+      document.querySelectorAll(".inscriptum-nav-new-um").forEach((button) => button.remove());
       const views = this.app.workspace.getLeavesOfType("file-explorer")
         .map((leaf) => leaf.view as ItemView);
+      for (const view of views) {
+        view.containerEl.ownerDocument.querySelectorAll(".inscriptum-nav-new-um")
+          .forEach((button) => button.remove());
+      }
       for (const [view, button] of this.nativeExplorerActions) {
         if (!views.includes(view) || !button.isConnected) {
           button.remove();

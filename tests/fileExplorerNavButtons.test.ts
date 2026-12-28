@@ -149,4 +149,53 @@ describe("NotesPlugin.ensureFileExplorerButton", () => {
       document.body.innerHTML = "";
     }
   });
+
+  it("removes the legacy button when switching to native chrome and restores it when switching back", () => {
+    const container = buildExplorer();
+    const view = {
+      containerEl: container.parentElement!,
+      addAction: vi.fn((_icon: string, title: string) => {
+        const button = document.createElement("button");
+        button.setAttribute("aria-label", title);
+        container.appendChild(button);
+        return button;
+      }),
+    };
+    const callbacks = { ...fakePlugin(), app: { workspace: { getLeavesOfType: () => [{ view }] } } };
+    try {
+      ensureFileExplorerButton.call(callbacks);
+      expect(container.querySelectorAll(".inscriptum-nav-new-um")).toHaveLength(1);
+      document.body.classList.add("has-native-chrome");
+      ensureFileExplorerButton.call(callbacks);
+      expect(container.querySelectorAll(".inscriptum-nav-new-um")).toHaveLength(0);
+      expect(container.querySelectorAll('[aria-label="New notebook"]')).toHaveLength(1);
+      document.body.classList.remove("has-native-chrome");
+      ensureFileExplorerButton.call(callbacks);
+      expect(container.querySelectorAll(".inscriptum-nav-new-um")).toHaveLength(1);
+      expect(container.querySelectorAll('[aria-label="New notebook"]')).toHaveLength(1);
+    } finally {
+      document.body.classList.remove("has-native-chrome");
+      document.body.innerHTML = "";
+    }
+  });
+
+  it("removes the legacy button from a separate sidebar document", () => {
+    const sidebar = document.implementation.createHTMLDocument("sidebar");
+    sidebar.body.innerHTML = '<div class="workspace-leaf-content"><div class="nav-buttons-container"><div class="inscriptum-nav-new-um"></div><div class="nav-action-button"></div></div></div>';
+    const containerEl = sidebar.body.firstElementChild as HTMLElement;
+    const view = { containerEl, addAction: vi.fn(() => {
+      const button = sidebar.createElement("button");
+      containerEl.appendChild(button);
+      return button;
+    }) };
+    const callbacks = { ...fakePlugin(), app: { workspace: { getLeavesOfType: () => [{ view }] } } };
+    document.body.classList.add("has-native-chrome");
+    try {
+      ensureFileExplorerButton.call(callbacks);
+      expect(sidebar.querySelector(".inscriptum-nav-new-um")).toBeNull();
+      expect(view.addAction).toHaveBeenCalledTimes(1);
+    } finally {
+      document.body.classList.remove("has-native-chrome");
+    }
+  });
 });
