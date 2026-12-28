@@ -114,15 +114,21 @@ describe("NotesPlugin.ensureFileExplorerButton", () => {
   it("registers a single native view action, executes it, and replaces stale views", () => {
     document.body.innerHTML = "";
     document.body.classList.add("has-native-chrome");
-    const createView = () => ({
-      addAction: vi.fn((_icon: string, title: string, callback: () => void) => {
-        const button = document.createElement("button");
-        button.setAttribute("aria-label", title);
-        button.addEventListener("click", callback);
-        document.body.appendChild(button);
-        return button;
-      }),
-    });
+    const createView = () => {
+      const containerEl = document.createElement("div");
+      containerEl.innerHTML = '<div class="nav-buttons-container"><div><div class="nav-action-button" aria-label="New note"></div></div></div>';
+      document.body.appendChild(containerEl);
+      return {
+        containerEl,
+        addAction: vi.fn((_icon: string, title: string, callback: () => void) => {
+          const button = document.createElement("button");
+          button.setAttribute("aria-label", title);
+          button.addEventListener("click", callback);
+          containerEl.appendChild(button);
+          return button;
+        }),
+      };
+    };
     const first = createView();
     const second = createView();
     let views = [first];
@@ -131,6 +137,7 @@ describe("NotesPlugin.ensureFileExplorerButton", () => {
       ensureFileExplorerButton.call(callbacks);
       ensureFileExplorerButton.call(callbacks);
       expect(first.addAction).toHaveBeenCalledTimes(1);
+      expect(labelsOf(first.containerEl.querySelector('.nav-buttons-container > div')!)).toEqual(["New notebook", "New note"]);
       document.querySelector<HTMLButtonElement>('[aria-label="New notebook"]')!.click();
       expect(callbacks.createQuickUm).toHaveBeenCalledTimes(1);
       views = [second];

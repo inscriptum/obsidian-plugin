@@ -445,13 +445,23 @@ export default class NotesPlugin extends Plugin {
         }
       }
       for (const view of views) {
-        if (this.nativeExplorerActions.has(view) || typeof view.addAction !== "function") continue;
-        const button = view.addAction(
-          NEW_UM_ICON_NAME,
-          textForLocale("New notebook", "Новый блокнот"),
-          () => void this.createQuickUm(),
+        let button = this.nativeExplorerActions.get(view);
+        if (!button && typeof view.addAction === "function") {
+          button = view.addAction(
+            NEW_UM_ICON_NAME,
+            textForLocale("New notebook", "Новый блокнот"),
+            () => void this.createQuickUm(),
+          );
+          this.nativeExplorerActions.set(view, button);
+        }
+        // The native overflow menu reverses the hidden toolbar's DOM order.
+        // Place our registered action next to New note when that toolbar exists.
+        const first = view.containerEl.querySelector<HTMLElement>(
+          ".nav-buttons-container .nav-action-button",
         );
-        this.nativeExplorerActions.set(view, button);
+        if (button && first?.parentElement && first.previousElementSibling !== button) {
+          first.parentElement.insertBefore(button, first);
+        }
       }
       return;
     }
