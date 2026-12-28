@@ -4,6 +4,7 @@ import "./styles/editor.css";
 import {
   addIcon,
   App,
+  type ItemView,
   Notice,
   normalizePath,
   Plugin,
@@ -80,6 +81,7 @@ type CommandRegistry = { commands: Record<string, CommandLike> };
 
 export default class NotesPlugin extends Plugin {
   private fileExplorerObserver: MutationObserver | null = null;
+  private nativeExplorerActions = new Map<ItemView, HTMLElement>();
   /** Set from onunload so pending debounces (empty-tab actions, file
    *  explorer button) cannot re-inject UI after the cleanup ran. */
   private unloadFlags: Array<() => void> = [];
@@ -288,6 +290,9 @@ export default class NotesPlugin extends Plugin {
       this.ensureEmptyTabActions();
       this.observeEmptyTabs();
     });
+    this.registerEvent(this.app.workspace.on("layout-change", () => {
+      this.ensureFileExplorerButton();
+    }));
 
     this.addSettingTab(new InscriptumSettingTab(this.app, this));
   }
@@ -427,6 +432,32 @@ export default class NotesPlugin extends Plugin {
   }
 
   private ensureFileExplorerButton(): void {
+    // Native mobile chrome moves view actions into the Files overflow menu.
+    // Its explorer may live in a separate WebView, so querying this document
+    // for the old navigation toolbar cannot find or register the action.
+    if (document.body.classList.contains("has-native-chrome")) {
+      const views = this.app.workspace.getLeavesOfType("file-explorer")
+        .map((leaf) => leaf.view as ItemView);
+      for (const [view, button] of this.nativeExplorerActions) {
+        if (!views.includes(view) || !button.isConnected) {
+          button.remove();
+          this.nativeExplorerActions.delete(view);
+        }
+      }
+      for (const view of views) {
+        if (this.nativeExplorerActions.has(view) || typeof view.addAction !== "function") continue;
+        const button = view.addAction(
+          NEW_UM_ICON_NAME,
+          textForLocale("New notebook", "Новый блокнот"),
+          () => void this.createQuickUm(),
+        );
+        this.nativeExplorerActions.set(view, button);
+      }
+      return;
+    }
+
+    for (const button of this.nativeExplorerActions.values()) button.remove();
+    this.nativeExplorerActions.clear();
     const container = document.querySelector<HTMLElement>(
       '.workspace-leaf-content[data-type="file-explorer"] .nav-buttons-container',
     );
@@ -520,6 +551,8 @@ export default class NotesPlugin extends Plugin {
     this.unloadFlags = [];
     this.fileExplorerObserver?.disconnect();
     this.fileExplorerObserver = null;
+    for (const button of this.nativeExplorerActions.values()) button.remove();
+    this.nativeExplorerActions.clear();
     document.querySelectorAll(".inscriptum-um-file-icon").forEach((icon) => icon.remove());
     document.querySelector(".inscriptum-nav-new-note")?.remove();
     document.querySelector(".inscriptum-nav-new-um")?.remove();

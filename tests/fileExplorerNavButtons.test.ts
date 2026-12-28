@@ -41,6 +41,12 @@ beforeAll(() => {
 interface FakePluginThis {
   createQuickUm: () => unknown;
   createNewNote: () => unknown;
+  nativeExplorerActions: Map<unknown, HTMLElement>;
+  app?: unknown;
+}
+
+function fakePlugin() {
+  return { createQuickUm: vi.fn(), createNewNote: vi.fn(), nativeExplorerActions: new Map<unknown, HTMLElement>() };
 }
 
 const ensureFileExplorerButton = (
@@ -78,14 +84,13 @@ describe("NotesPlugin.ensureFileExplorerButton", () => {
     row.className = "nav-file-title";
     row.dataset.path = "book.um";
     container.parentElement!.append(row);
-    ensureFileExplorerButton.call({ createQuickUm: vi.fn(), createNewNote: vi.fn() });
+    ensureFileExplorerButton.call(fakePlugin());
     expect(row.children).toHaveLength(0);
   });
 
   it("inserts a single notebook action after the native New note action", () => {
     const container = buildExplorer();
-    const createQuickUm = vi.fn();
-    const callbacks = { createQuickUm, createNewNote: vi.fn() };
+    const callbacks = fakePlugin();
     ensureFileExplorerButton.call(callbacks);
     ensureFileExplorerButton.call(callbacks);
     expect(labelsOf(container)).toEqual(["New note", "New notebook"]);
@@ -93,16 +98,48 @@ describe("NotesPlugin.ensureFileExplorerButton", () => {
     expect(button.getAttribute("type")).toBe("button");
     expect(container.querySelector(".inscriptum-nav-new-note")).toBeNull();
     button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    expect(createQuickUm).toHaveBeenCalledTimes(1);
+    expect(callbacks.createQuickUm).toHaveBeenCalledTimes(1);
     expect(callbacks.createNewNote).not.toHaveBeenCalled();
   });
 
   it("restores the notebook action after Obsidian rearranges the toolbar", () => {
     const container = buildExplorer();
-    const callbacks = { createQuickUm: vi.fn(), createNewNote: vi.fn() };
+    const callbacks = fakePlugin();
     ensureFileExplorerButton.call(callbacks);
     container.insertBefore(container.lastElementChild!, container.firstChild);
     ensureFileExplorerButton.call(callbacks);
     expect(labelsOf(container)).toEqual(["New note", "New notebook"]);
+  });
+
+  it("registers a single native view action, executes it, and replaces stale views", () => {
+    document.body.innerHTML = "";
+    document.body.classList.add("has-native-chrome");
+    const createView = () => ({
+      addAction: vi.fn((_icon: string, title: string, callback: () => void) => {
+        const button = document.createElement("button");
+        button.setAttribute("aria-label", title);
+        button.addEventListener("click", callback);
+        document.body.appendChild(button);
+        return button;
+      }),
+    });
+    const first = createView();
+    const second = createView();
+    let views = [first];
+    const callbacks = { ...fakePlugin(), app: { workspace: { getLeavesOfType: () => views.map(view => ({ view })) } } };
+    try {
+      ensureFileExplorerButton.call(callbacks);
+      ensureFileExplorerButton.call(callbacks);
+      expect(first.addAction).toHaveBeenCalledTimes(1);
+      document.querySelector<HTMLButtonElement>('[aria-label="New notebook"]')!.click();
+      expect(callbacks.createQuickUm).toHaveBeenCalledTimes(1);
+      views = [second];
+      ensureFileExplorerButton.call(callbacks);
+      expect(document.querySelectorAll('[aria-label="New notebook"]')).toHaveLength(1);
+      expect(second.addAction).toHaveBeenCalledTimes(1);
+    } finally {
+      document.body.classList.remove("has-native-chrome");
+      document.body.innerHTML = "";
+    }
   });
 });

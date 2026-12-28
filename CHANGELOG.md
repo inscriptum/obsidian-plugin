@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Fixed
+
+- Restore New notebook in the Files menu on Android with Obsidian's native interface.
+
 ## [0.24.0] - 2026-12-23
 
 ### Fixed
