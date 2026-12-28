@@ -7,6 +7,7 @@ import {
   type ItemView,
   Notice,
   normalizePath,
+  Platform,
   Plugin,
   PluginSettingTab,
   setIcon,
@@ -432,10 +433,10 @@ export default class NotesPlugin extends Plugin {
   }
 
   private ensureFileExplorerButton(): void {
-    // Native mobile chrome moves view actions into the Files overflow menu.
-    // Its explorer may live in a separate WebView, so querying this document
-    // for the old navigation toolbar cannot find or register the action.
-    if (document.body.classList.contains("has-native-chrome")) {
+    // Mobile Files menus are built from view actions in both interface modes.
+    // The explorer may live in a separate WebView, so querying this document
+    // for the old navigation toolbar cannot reliably register the action.
+    if (Platform.isMobile || document.body.classList.contains("has-native-chrome")) {
       // A live switch from the legacy interface can leave its DOM button
       // behind, where it floats independently of the native Files menu.
       document.querySelectorAll(".inscriptum-nav-new-um").forEach((button) => button.remove());
@@ -461,8 +462,7 @@ export default class NotesPlugin extends Plugin {
           );
           this.nativeExplorerActions.set(view, button);
         }
-        // The native overflow menu reverses the hidden toolbar's DOM order.
-        // Place our registered action next to New note when that toolbar exists.
+        // Keep the registered action next to New note in the overflow menu.
         const first = view.containerEl.querySelector<HTMLElement>(
           ".nav-buttons-container .nav-action-button",
         );

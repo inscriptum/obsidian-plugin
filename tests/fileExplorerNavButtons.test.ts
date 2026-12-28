@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, vi } from "vitest";
 import NotesPlugin from "../src/main";
+import { Platform } from "obsidian";
 
 /**
  * Structural test for NotesPlugin.ensureFileExplorerButton — pure DOM
@@ -196,6 +197,30 @@ describe("NotesPlugin.ensureFileExplorerButton", () => {
       expect(view.addAction).toHaveBeenCalledTimes(1);
     } finally {
       document.body.classList.remove("has-native-chrome");
+    }
+  });
+
+  it("registers an explorer menu action on mobile without native chrome", () => {
+    const container = buildExplorer();
+    const hidden = document.createElement("div");
+    hidden.style.display = "none";
+    hidden.appendChild(container.firstElementChild!);
+    container.appendChild(hidden);
+    const view = { containerEl: container.parentElement!, addAction: vi.fn(() => {
+      const button = document.createElement("button");
+      button.setAttribute("aria-label", "New notebook");
+      container.appendChild(button);
+      return button;
+    }) };
+    const callbacks = { ...fakePlugin(), app: { workspace: { getLeavesOfType: () => [{ view }] } } };
+    Platform.isMobile = true;
+    try {
+      ensureFileExplorerButton.call(callbacks);
+      expect(labelsOf(hidden)).toEqual(["New notebook", "New note"]);
+      expect(container.querySelector(".inscriptum-nav-new-um")).toBeNull();
+    } finally {
+      Platform.isMobile = false;
+      document.body.innerHTML = "";
     }
   });
 });
