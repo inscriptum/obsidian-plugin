@@ -1,7 +1,7 @@
 import type { Node as ProseMirrorNode } from "prosemirror-model";
 import { EditorState, TextSelection } from "prosemirror-state";
 import { CellSelection } from "prosemirror-tables";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { buildSchema } from "../../../../../tests/helpers/buildSchema";
 
@@ -12,7 +12,9 @@ import {
 } from "./cellDragFreeze";
 import { createTable } from "./createTable";
 import { handleCellSelection } from "./handleCellSelection";
-import { handleTouchStart } from "./handleTouchStart";
+import { handlePointerDown, handleTouchStart } from "./handleTouchStart";
+
+afterEach(() => vi.restoreAllMocks());
 
 const schema = buildSchema();
 
@@ -85,7 +87,9 @@ describe("handleCellSelection filterTransaction during a cross-cell drag", () =>
     beginCrossCellDrag();
 
     const [p1, , , p4] = cellPositions(state.doc);
-    const rectangle = state.tr.setSelection(CellSelection.create(state.doc, p1, p4));
+    const rectangle = state.tr.setSelection(
+      CellSelection.create(state.doc, p1, p4),
+    );
     expect(filter(rectangle, state)).toBe(true);
   });
 
@@ -180,4 +184,63 @@ describe("handleTouchStart table-wide prevention (mobile residual gap)", () => {
     const dom = buildDom();
     expect(touch(dom.outside).prevented).toBe(false);
   });
+});
+
+it("scrolls both axes when the touched cell is replaced before movement", () => {
+  const scroller = document.createElement("div");
+  Object.defineProperties(scroller, {
+    scrollHeight: { value: 500 },
+    clientHeight: { value: 100 },
+  });
+  scroller.scrollTop = 100;
+  const wrapper = document.createElement("div");
+  Object.defineProperties(wrapper, {
+    scrollWidth: { value: 500 },
+    clientWidth: { value: 100 },
+  });
+  wrapper.scrollLeft = 100;
+  const originalGetComputedStyle = window.getComputedStyle.bind(window);
+  const styles = vi.spyOn(window, "getComputedStyle").mockImplementation((element) => {
+    if (element === scroller) return { overflowY: "auto" } as CSSStyleDeclaration;
+    if (element === wrapper) return { overflowX: "auto" } as CSSStyleDeclaration;
+    return originalGetComputedStyle(element);
+  });
+  const viewDom = document.createElement("div");
+  const cell = document.createElement("td");
+  const row = document.createElement("tr");
+  const table = document.createElement("table");
+  row.append(cell);
+  table.append(row);
+  wrapper.append(table);
+  viewDom.append(wrapper);
+  scroller.append(viewDom);
+  document.body.append(scroller);
+  const view = {
+    dom: viewDom,
+    posAtDOM: () => {
+      throw new Error("not needed for scrolling");
+    },
+  } as never;
+  handlePointerDown(view, {
+    pointerType: "touch",
+    isPrimary: true,
+    target: cell,
+    clientX: 100,
+    clientY: 100,
+    pointerId: 1,
+  } as unknown as PointerEvent);
+  cell.remove();
+  // jsdom's MouseEvent lacks pointerId; provide the primary pointer identity.
+  const pointerMove = (x: number, y: number) => {
+    const event = new MouseEvent("pointermove", { clientX: x, clientY: y });
+    Object.defineProperty(event, "pointerId", { value: 1 });
+    viewDom.dispatchEvent(event);
+  };
+  pointerMove(80, 80);
+  pointerMove(60, 60);
+  expect(scroller.scrollTop).toBe(120);
+  expect(wrapper.scrollLeft).toBe(120);
+  viewDom.dispatchEvent(new Event("pointerup"));
+  scroller.remove();
+  styles.mockRestore();
 });

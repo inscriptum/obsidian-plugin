@@ -41,14 +41,31 @@ export interface FoldStorageApp {
   saveLocalStorage?: (key: string, value: unknown) => void;
 }
 
+/** Copy page folds to a renamed container. Keep the source if storage fails. */
+export function moveUmPageFolds(app: FoldStorageApp, oldPath: string, newPath: string, ids: string[]): void {
+  if (oldPath === newPath) return;
+  for (const id of ids) for (const kind of ["heading", "task"] as const) {
+    const source = foldStorageKey(kind, `${oldPath}/${id}`);
+    const target = foldStorageKey(kind, `${newPath}/${id}`);
+    try {
+      if (typeof app.loadLocalStorage === "function" && typeof app.saveLocalStorage === "function") {
+        const value = app.loadLocalStorage(source);
+        if (value != null) app.saveLocalStorage(target, value);
+      } else {
+        const value = window.localStorage.getItem(source);
+        if (value != null) window.localStorage.setItem(target, value);
+      }
+    } catch { /* The editor remains usable without storage. */ }
+  }
+}
+
 export interface FoldPersistence {
   /** Persist the editor's current fold positions for both kinds (no-op
    *  when nothing changed since the last write). Call from the editor's
    *  onTransaction; fold toggles carry no doc change, so this never marks
    *  the document dirty. */
   sync(editor: Editor): void;
-  /** Restore folds saved for the scope into a freshly created editor.
-   *  Desktop only — the caller gates that (folding is disabled on mobile). */
+  /** Restore folds saved for the scope into a freshly created editor. */
   restore(editor: Editor): void;
 }
 
@@ -67,10 +84,8 @@ export function createFoldPersistence(
   };
 
   function load(key: string): unknown {
-    if (typeof app.loadLocalStorage === "function") {
-      return app.loadLocalStorage(key);
-    }
     try {
+      if (typeof app.loadLocalStorage === "function") return app.loadLocalStorage(key);
       const raw = window.localStorage.getItem(key);
       return raw ? JSON.parse(raw) : null;
     } catch {
@@ -79,11 +94,11 @@ export function createFoldPersistence(
   }
 
   function save(key: string, data: unknown): void {
-    if (typeof app.saveLocalStorage === "function") {
-      app.saveLocalStorage(key, data);
-      return;
-    }
     try {
+      if (typeof app.saveLocalStorage === "function") {
+        app.saveLocalStorage(key, data);
+        return;
+      }
       if (data == null) {
         window.localStorage.removeItem(key);
       } else {
@@ -95,7 +110,10 @@ export function createFoldPersistence(
     }
   }
 
+  let restoring = false;
+
   function sync(editor: Editor): void {
+    if (restoring) return;
     syncTarget(editor, "heading", "headingFolding");
     syncTarget(editor, "task", "taskItemFolding");
   }
@@ -133,6 +151,8 @@ export function createFoldPersistence(
   }
 
   function restore(editor: Editor): void {
+    restoring = true;
+    try {
     restoreTarget(
       editor,
       "heading",
@@ -147,6 +167,9 @@ export function createFoldPersistence(
       "taskItem",
       (view, positions) => restoreFoldedTasks(view, positions),
     );
+    } finally {
+      restoring = false;
+    }
   }
 
   function restoreTarget(

@@ -346,6 +346,15 @@ describe("heading folding plugin", () => {
     expect(storage.positions).toEqual([headings[0]]);
   });
 
+  it("enables heading folds for UM pages on mobile", () => {
+    const el = document.body.appendChild(createDiv());
+    const editor = new Editor({ element: el, content: testContent(), extensions: getExtensions({}, { isMobileView: true, mobileFolding: true }), editable: true });
+    try {
+      expect(headingFoldingKey.getState(editor.state)).toBeDefined();
+      expect(el.querySelector('[data-testid="heading-fold-chevron"]')).not.toBeNull();
+    } finally { editor.destroy(); el.remove(); }
+  });
+
   it("is disabled when the extension is configured off (mobile)", () => {
     const el = createDiv();
     document.body.appendChild(el);

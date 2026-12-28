@@ -100,3 +100,15 @@
 .note .is-folded > .texto-heading-fold-chevron-host {
   color: var(--text-accent, #b3a3f7);
 }
+
+/* Touch screens have no hover to reveal the UM page fold controls. */
+@media (hover: none) {
+  /* Reserve a gutter so both chevrons remain inside the phone viewport. */
+  .notepad-note-host .note .ProseMirror {
+    padding-left: 16px;
+  }
+  .notepad-note-host .note .texto-heading-fold-chevron-host,
+  .notepad-note-host .texto-extension-task-item-host .texto-task-fold-chevron {
+    opacity: 1;
+  }
+}

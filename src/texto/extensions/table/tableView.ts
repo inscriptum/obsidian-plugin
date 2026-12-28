@@ -114,7 +114,8 @@ export class TableView implements NodeView {
   ignoreMutation(mutation: ViewMutationRecord) {
     return (
       mutation.type === "attributes" &&
-      (mutation.target === this.table ||
+      ((mutation.target === this.dom && mutation.attributeName === "class") ||
+        mutation.target === this.table ||
         this.colgroup.contains(mutation.target))
     );
   }
