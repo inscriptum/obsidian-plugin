@@ -8,8 +8,9 @@ type Navbar = {
 };
 type NativeSource = { pick: (id: string) => unknown };
 type NativeChrome = {
-  getAndroidToolbar?: (...args: never[]) => { fab?: { options?: Array<{ id: string; title: string; symbol: string }> } };
+  getAndroidToolbar?: (...args: never[]) => { fab?: { options?: Array<{ id: string; title: string; symbol?: string; image?: string }> } };
   sources?: Map<string, NativeSource>;
+  getNativeButton?: (id: string, button: { title: string; icon: string }) => { image?: string };
   requestPost?: () => void;
 };
 
@@ -68,7 +69,20 @@ export function installMobileCreateMenu(
     };
     for (const action of actions) {
       if (action.available() && !options.some((option) => option.id === action.id)) {
-        options.push({ id: action.id, title: action.title, symbol: action.symbol });
+        // Obsidian rasterizes custom icons asynchronously and requests another
+        // toolbar update when ready. Use its system symbol until then.
+        const probeId = `${action.id}:icon`;
+        const previous = chrome?.sources?.get(probeId);
+        let image: string | undefined;
+        try {
+          image = chrome?.getNativeButton?.(probeId, { title: action.title, icon: action.icon })?.image;
+        } catch {
+          // Unsupported internal API: keep the fallback symbol.
+        } finally {
+          if (previous) chrome?.sources?.set(probeId, previous);
+          else chrome?.sources?.delete(probeId);
+        }
+        options.push({ id: action.id, title: action.title, ...(image ? { image } : { symbol: action.symbol }) });
       }
     }
     return toolbar;

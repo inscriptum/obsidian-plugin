@@ -224,7 +224,7 @@ export default class NotesPlugin extends Plugin {
       const menu = installMobileCreateMenu(mobile.mobileNavbar, mobile.nativeChrome, [
         {
           id: "inscriptum:new-notebook", title: textForLocale("New notebook", "Новый блокнот"),
-          icon: "book-open", symbol: "menu_book", available: () => true,
+          icon: NEW_UM_ICON_NAME, symbol: "menu_book", available: () => true,
           run: () => { void this.createQuickUm(); },
         },
         {

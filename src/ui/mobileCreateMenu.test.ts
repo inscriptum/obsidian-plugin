@@ -18,7 +18,7 @@ describe("Android create menu integration", () => {
     const navbar = { createNewMenu: originalMenu };
     const sources = new Map<string, { pick: (id: string) => unknown }>();
     const originalToolbar = () => { sources.set("navbar:new", { pick: picked }); return { fab: { options: [{ id: "host", title: "Note", symbol: "edit_square" }] } }; };
-    const chrome = { sources, getAndroidToolbar: originalToolbar, requestPost: vi.fn() };
+    const chrome = { sources, getAndroidToolbar: originalToolbar, requestPost: vi.fn(), getNativeButton: vi.fn(() => ({ image: "png-data" })) };
     const integration = installMobileCreateMenu(navbar, chrome, [
       { id: "notebook", title: "Notebook", icon: "book-open", symbol: "menu_book", available: () => true, run: notebook },
       { id: "page", title: "Page", icon: "file-plus", symbol: "note_add", available: () => opened, run: page },
@@ -31,6 +31,8 @@ describe("Android create menu integration", () => {
     opened = true;
     const toolbar = chrome.getAndroidToolbar();
     expect(toolbar.fab.options.map((option) => option.id)).toEqual(["host", "notebook", "page"]);
+    expect(toolbar.fab.options[1]).toMatchObject({ image: "png-data" });
+    expect(sources.has("notebook:icon")).toBe(false);
     sources.get("navbar:new")!.pick("page");
     sources.get("navbar:new")!.pick("host");
     expect(page).toHaveBeenCalledOnce();
