@@ -533,6 +533,15 @@ describe("regressions: caret never left inside a hidden region", () => {
 });
 
 describe("mobile: folding disabled", () => {
+  it("enables task folds for UM pages on mobile", () => {
+    const el = document.body.appendChild(createDiv());
+    const editor = new Editor({ element: el, content: testContent(), extensions: getExtensions({}, { isMobileView: true, mobileFolding: true }), editable: true });
+    try {
+      expect(taskFoldingKey.getState(editor.state)).toBeDefined();
+      expect(el.querySelector('[data-testid="task-fold-chevron"]')).not.toBeNull();
+    } finally { editor.destroy(); el.remove(); }
+  });
+
   it("renders no chevron and no folding plugin state", () => {
     const el = document.body.appendChild(createDiv());
     const editor = new Editor({

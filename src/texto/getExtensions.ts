@@ -67,6 +67,8 @@ export interface ExtensionHooks {
 export interface GetExtensionsOptions {
   /** Mobile version of Obsidian (touch gestures, table resize handles). */
   isMobileView?: boolean;
+  /** Enable in-document folds for UM pages on touch devices. */
+  mobileFolding?: boolean;
   /** Editor profile (spec 8.6): which top node the schema gets. "note" is
    *  the historical composition — the plain .note document with a
    *  mandatory title; "title"/"plain" are the notepad page families. The
@@ -143,13 +145,13 @@ export function getExtensions(
       nested: true,
       // Chevron only where the folding plugin is active — on mobile the
       // plugin is off and the chevron would be a dead control.
-      taskFolding: options.isMobileView !== true,
+      taskFolding: options.isMobileView !== true || options.mobileFolding === true,
       checkboxIconLinks: [...DEFAULT_CHECKBOX_ICONS],
       dependentSubtasks: options.dependentSubtasks === true,
     }),
     // Collapse subtasks of a task item (desktop-only, like heading folding).
     TaskItemFolding.configure({
-      enabled: options.isMobileView !== true,
+      enabled: options.isMobileView !== true || options.mobileFolding === true,
     }),
     BubbleMenu.configure({ element: null }),
     Paragraph,
@@ -159,7 +161,7 @@ export function getExtensions(
     // decoration-based hiding; no document mutation). NoteView passes
     // isMobileView so mobile keeps the previous behavior.
     HeadingFolding.configure({
-      enabled: options.isMobileView !== true,
+      enabled: options.isMobileView !== true || options.mobileFolding === true,
     }),
     // Desktop-only: drag & drop reordering of top-level blocks (floating
     // drag handle; canonical PM move-drag + dropcursor insertion indicator).

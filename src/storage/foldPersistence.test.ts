@@ -3,7 +3,7 @@ import { Editor } from "../texto/core/Editor";
 import type { JSONContent } from "../texto/core/@types";
 import { getExtensions } from "../texto/getExtensions";
 import { getFoldedHeadingPositions } from "../texto/extensions/heading/folding";
-import { createFoldPersistence, foldStorageKey } from "./foldPersistence";
+import { createFoldPersistence, foldStorageKey, moveUmPageFolds } from "./foldPersistence";
 
 function testContent(): JSONContent {
   return {
@@ -120,6 +120,28 @@ describe("createFoldPersistence", () => {
     expect(second.editor.commands.unfoldHeading(first.headingA)).toBe(true);
     persistence.sync(second.editor);
     expect(app.saved.has(key)).toBe(false);
+  });
+
+  it("does not clear task folds when heading restore dispatches transactions", () => {
+    const app = mockApp();
+    const scope = "book.um/page";
+    const content = testContent();
+    content.content!.push({ type: "taskList", content: [{ type: "taskItem", attrs: { checked: false }, content: [
+      { type: "paragraph", content: [{ type: "text", text: "Parent" }] },
+      { type: "taskList", content: [{ type: "taskItem", attrs: { checked: false }, content: [{ type: "paragraph", content: [{ type: "text", text: "Child" }] }] }] },
+    ] }] });
+    const fixture = buildEditor(content);
+    let taskPos = -1;
+    fixture.editor.state.doc.descendants((node, pos) => { if (node.type.name === "taskItem" && taskPos < 0) taskPos = pos; });
+    app.saved.set(foldStorageKey("heading", scope), { folds: [fixture.headingA] });
+    app.saved.set(foldStorageKey("task", scope), { folds: [taskPos] });
+    const persistence = createFoldPersistence(app, () => scope);
+    fixture.editor.on("transaction", () => persistence.sync(fixture.editor));
+    persistence.restore(fixture.editor);
+    expect((fixture.editor.storage.taskItemFolding as { positions: number[] }).positions).toEqual([taskPos]);
+    expect(app.saved.get(foldStorageKey("task", scope))).toEqual({ folds: [taskPos] });
+    moveUmPageFolds(app, "book.um", "renamed.um", ["page"]);
+    expect(app.saved.get(foldStorageKey("task", "renamed.um/page"))).toEqual({ folds: [taskPos] });
   });
 
   it("skips sync when nothing changed since the last write", () => {

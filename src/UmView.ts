@@ -1,3 +1,5 @@
+import { moveUmPageFolds } from "./storage/foldPersistence";
+import { moveUmExpanded, readUmExpanded, writeUmExpanded } from "./storage/umViewState";
 import { notebookIcon } from "./um-editor/notebookIcon";
 import { animateFold, fadeFoldContent, FOLD_MORPH_MS } from "./um-editor/foldMotion";
 import { textForLocale } from "./ui/locale";
@@ -204,6 +206,7 @@ interface SectionHandle {
   content: HTMLElement;
   noteEl: NoteElement | null;
   editor: Editor | null;
+  editorBaseline: string | null;
   editorRef: { current: Editor | null };
   bubbleEls: HTMLElement[];
   /** The table controls bar docked into the toolbar while the focus is in
@@ -256,6 +259,15 @@ export class UmView extends FileView {
 
   private um: UmDocument | null = null;
   private sections = new Map<string, SectionHandle>();
+  private expandedPages = new Set<string>();
+
+  private setPageExpanded(id: string, expanded: boolean): void {
+    if (this.um?.note(id)?.order === 0) return;
+    if (this.expandedPages.has(id) === expanded) return;
+    if (expanded) this.expandedPages.add(id);
+    else this.expandedPages.delete(id);
+    if (this.scrollPath) writeUmExpanded(this.app, this.scrollPath, this.expandedPages);
+  }
   /** Expansion state lives on the note descriptors in the manifest
    *  (`expanded`, persisted with the container); a note without the flag is
    *  collapsed — the spec's initial default (section 14). */
@@ -774,6 +786,8 @@ export class UmView extends FileView {
             : null;
         if (oldCurrentPath && newCurrentPath && oldCurrentPath !== newCurrentPath) {
           moveUmScrollState(this.app, oldCurrentPath, newCurrentPath);
+          moveUmExpanded(this.app, oldCurrentPath, newCurrentPath);
+          moveUmPageFolds(this.app, oldCurrentPath, newCurrentPath, this.um?.notes().map((note) => note.id) ?? []);
           this.scrollPath = newCurrentPath;
           if (this.savedCursor) writeUmCursor(this.app, this.scrollPath, this.savedCursor);
           if (!this.scrollRestorePending) writeUmScroll(this.app, this.scrollPath, this.scrollerEl?.scrollTop ?? this.lastScrollTop);
@@ -810,9 +824,10 @@ export class UmView extends FileView {
       return;
     }
     this.um = um;
+    this.expandedPages = readUmExpanded(this.app, file.path) ??
+      new Set(um.notes().filter((note) => um.isExpanded(note.id)).map((note) => note.id));
     um.savedFingerprint = await umFingerprint(this.app.vault, file);
-    // Expansion state comes from the manifest (`expanded` per note); notes
-    // without the flag start collapsed (spec section 14).
+    // Legacy manifest flags are a fallback until this device records a choice.
     this.render();
     void this.restoreScroll(file.path, scrollTop, generation);
   }
@@ -961,13 +976,12 @@ export class UmView extends FileView {
     // dead-end guard is just its first use.
     this.sectionsEl.appendChild(this.buildAddNoteRow());
 
-    // Re-expand notes marked expanded in the manifest (state survives
-    // reloads and moves with the file). The title page is the exception
+    // Re-expand pages from device-local state. The title page is the exception
     // (spec 9.1): it is always expanded, whatever the manifest says — and
     // pages this editor cannot open never mount an editor at all.
     for (const descriptor of this.um.notes()) {
       if (!this.um.isNoteOpenable(descriptor.id)) continue;
-      if (descriptor.order === 0 || this.um.isExpanded(descriptor.id)) {
+      if (descriptor.order === 0 || this.expandedPages.has(descriptor.id)) {
         // Restoring persisted state on load: no morph — the sections are
         // not painted yet, and the view's scroll restore must see the
         // final layout, not a morph in flight.
@@ -1083,6 +1097,7 @@ export class UmView extends FileView {
       mobileDock: null,
       mobileBars: null,
       folds: null,
+      editorBaseline: null,
       morphAnim: null,
       morphFade: null,
     };
@@ -1190,7 +1205,7 @@ export class UmView extends FileView {
 
   /** Re-render the collapsed title text after inline editing. */
   private renderSectionTitleOnly(handle: SectionHandle): void {
-    if (this.um?.isExpanded(handle.id)) return;
+    if (this.expandedPages.has(handle.id)) return;
     const descriptor = this.um?.note(handle.id);
     this.renderCollapsedTitle(handle, descriptor?.title ?? "");
   }
@@ -1389,7 +1404,7 @@ export class UmView extends FileView {
     // the fold toggle (spec 9.1).
     const descriptor = this.um?.note(id);
     if (!descriptor || descriptor.order === 0) return;
-    const isFolded = !this.um?.isExpanded(id);
+    const isFolded = !this.expandedPages.has(id);
     if (!isFolded && opts?.expand === true) return; // already expanded
     // Mid-morph pages ignore the toggle: the collapse's dissolve phase and
     // the expand's build phase each own the section exclusively.
@@ -1417,16 +1432,14 @@ export class UmView extends FileView {
       this.pendingExpansions.has(id) ||
       this.pendingCollapses.has(id)
     ) {
-      um.setExpanded(id, true);
-      this.scheduleSave();
+      this.setPageExpanded(id, true);
       if (opts?.focus) handle.editor?.view.focus();
       return;
     }
 
     this.pendingExpansions.add(id);
     try {
-      um.setExpanded(id, true);
-      this.scheduleSave();
+      this.setPageExpanded(id, true);
       // Pin the row height BEFORE the class flip so the swap below doesn't
       // jump; the editor builds behind the pin, then the frame unfolds.
       const morphH = opts?.morph === false ? 0 : this.pinFoldMorph(handle);
@@ -1472,12 +1485,12 @@ export class UmView extends FileView {
         // The editor container never rendered — fold the section back
         // instead of showing a dead body.
         handle.root.removeClass("is-expanded");
-        um.setExpanded(id, false);
-        this.scheduleSave();
+        this.setPageExpanded(id, false);
         this.renderSectionTitleOnly(handle);
         return;
       }
       handle.editor = editor;
+      handle.editorBaseline = JSON.stringify(sanitizePropertyValues(editor.getJSON()));
       if (opts?.focus) this.restoreCursor(handle, editor);
       // The row has dissolved — swap it out unseen, then unfold the page.
       handle.content
@@ -1513,7 +1526,7 @@ export class UmView extends FileView {
     opts?: { morph?: boolean },
   ): Promise<void> {
     const handle = this.sections.get(id);
-    if (!handle || this.um?.isExpanded(id) !== true) return;
+    if (!handle || this.expandedPages.has(id) !== true) return;
     // A collapse is two phases now (dissolve, then fold) — a second toggle
     // while the page is dissolving must not tear it down twice.
     if (this.pendingCollapses.has(id) || this.pendingExpansions.has(id)) return;
@@ -1546,7 +1559,8 @@ export class UmView extends FileView {
       // editors — run the block-id net on THIS page before its content is
       // flushed, or a defect present at collapse time would reach the disk
       // unrepaired (the collapse is a user toggle, the scan is cheap).
-      if (handle.editor != null && !handle.editor.isDestroyed) {
+      if (handle.editor != null && !handle.editor.isDestroyed &&
+          JSON.stringify(sanitizePropertyValues(handle.editor.getJSON())) !== handle.editorBaseline) {
         const fix = ensureUniqueBlockIds(handle.editor);
         if (fix.fixed) {
           const detail =
@@ -1566,8 +1580,7 @@ export class UmView extends FileView {
         this.focusedEditorValue = null;
       }
 
-      this.um.setExpanded(id, false);
-      this.scheduleSave();
+      this.setPageExpanded(id, false);
       handle.root.removeClass("is-expanded");
       for (const el of handle.bubbleEls) el.remove();
       handle.bubbleEls = [];
@@ -1603,6 +1616,9 @@ export class UmView extends FileView {
     // The editors' draft slots (the trailing empty value of every List
     // property row) are editor-side UI — they never reach the storage.
     const json = sanitizePropertyValues(handle.editor.getJSON());
+    const serialized = JSON.stringify(json);
+    if (serialized === handle.editorBaseline) return;
+    handle.editorBaseline = serialized;
     const current = this.um.noteContent(handle.id);
     if (current != null && JSON.stringify(current) === JSON.stringify(json)) {
       return;
@@ -1740,6 +1756,7 @@ export class UmView extends FileView {
         this.buildExtensionHooks(um, editorRef, ctx),
         {
           isMobileView: isMobile,
+          mobileFolding: true,
           profile,
           dependentSubtasks: UmView.readDependentSubtasks?.() === true,
         },
@@ -1793,7 +1810,7 @@ export class UmView extends FileView {
     if (Platform.isPhone) {
       // Phone: the menu dock renders inside the bottom toolbar
       // (ToolbarElement menuDock prop) — no floating tippy popups, no
-      // desktop fold restore (folding is desktop-only).
+      // desktop bubble menus.
       this.createMobileMenuDock(editor, handle);
     } else if (isMobile) {
       this.createMobileBubbleBars(editor, handle);
@@ -1803,11 +1820,9 @@ export class UmView extends FileView {
       // first left tableBar undefined, and with a single expanded page
       // nothing ever re-binds it — the table menu never appeared.
       this.createBubbleMenus(editor, handle);
-      // Restore heading/task folds saved for this page (desktop only —
-      // folding is disabled on mobile; mirrors NoteView's device-local
-      // fold persistence).
-      this.sectionFolds(handle).restore(editor);
     }
+    // UM page folds are device-local on both desktop and mobile.
+    this.sectionFolds(handle).restore(editor);
     // The toolbar is always visible (desktop) or keyboard-driven (phones):
     // bind it to the most recently expanded page right away (focus re-binds
     // it later). The handle is passed explicitly: handle.editor is only
@@ -3444,8 +3459,8 @@ export class UmView extends FileView {
     }
     if (descriptor.order !== 0) {
       addRow(
-        um.isExpanded(id) ? "chevron-down" : "chevron-up",
-        um.isExpanded(id) ? "Collapse page" : "Expand page",
+        this.expandedPages.has(id) ? "chevron-down" : "chevron-up",
+        this.expandedPages.has(id) ? "Collapse page" : "Expand page",
         () => this.toggleSection(id),
       );
     }
@@ -3873,7 +3888,7 @@ export class UmView extends FileView {
     const lastId = notes[notes.length - 1]?.id;
     const added = um.addNote(lastId, "");
     // Open the new page for editing right away and remember it expanded.
-    um.setExpanded(added.id, true);
+    this.setPageExpanded(added.id, true);
     this.insertAddedNote(added.id);
     void this.flushSave("add-note");
   }
@@ -3883,7 +3898,7 @@ export class UmView extends FileView {
     const um = this.um;
     if (!um || !um.note(id)) return;
     const added = um.addNote(id, "");
-    um.setExpanded(added.id, true);
+    this.setPageExpanded(added.id, true);
     this.insertAddedNote(added.id);
     void this.flushSave("add-note");
   }
@@ -4040,7 +4055,9 @@ export class UmView extends FileView {
       this.saveTimer = null;
     }
 
-    this.fixBlockIdConflicts(trigger);
+    if (force || this.dirty || um.dirtyNotes.size > 0 || um.structureChanged) {
+      this.fixBlockIdConflicts(trigger);
+    }
     for (const handle of this.sections.values()) {
       this.flushSectionToUm(handle);
     }
