@@ -1,4 +1,5 @@
 import { textForLocale } from "./ui/locale";
+import { installMobileCreateMenu } from "./ui/mobileCreateMenu";
 import { moveSpellcheckOverride } from "./storage/spellcheck";
 import "./styles/editor.css";
 import {
@@ -212,6 +213,30 @@ export default class NotesPlugin extends Plugin {
         return true;
       },
     });
+
+    if (Platform.isAndroidApp) {
+      // These mobile menu APIs are internal; the adapter checks their shape so
+      // unsupported Obsidian versions retain their original create menu.
+      const mobile = this.app as unknown as {
+        mobileNavbar?: Parameters<typeof installMobileCreateMenu>[0];
+        nativeChrome?: Parameters<typeof installMobileCreateMenu>[1];
+      };
+      const menu = installMobileCreateMenu(mobile.mobileNavbar, mobile.nativeChrome, [
+        {
+          id: "inscriptum:new-notebook", title: textForLocale("New notebook", "Новый блокнот"),
+          icon: "book-open", symbol: "menu_book", available: () => true,
+          run: () => { void this.createQuickUm(); },
+        },
+        {
+          id: "inscriptum:new-page", title: textForLocale("New page", "Новая страница"),
+          icon: "file-plus", symbol: "note_add",
+          available: () => !!this.app.workspace.getActiveViewOfType(UmView),
+          run: () => this.app.workspace.getActiveViewOfType(UmView)?.addNote(),
+        },
+      ], textForLocale("New tab", "Новая вкладка"));
+      this.registerEvent(this.app.workspace.on("active-leaf-change", menu.refresh));
+      this.register(menu.dispose);
+    }
 
     this.addCommand({
       id: "notepad-search",
