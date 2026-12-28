@@ -223,4 +223,21 @@ describe("NotesPlugin.ensureFileExplorerButton", () => {
       document.body.innerHTML = "";
     }
   });
+  it("keeps the legacy mobile button when the explorer has no addAction", () => {
+    const container = buildExplorer();
+    const view = { containerEl: container.parentElement! };
+    const callbacks = { ...fakePlugin(), app: { workspace: { getLeavesOfType: () => [{ view }] } } };
+    Platform.isMobile = true;
+    try {
+      ensureFileExplorerButton.call(callbacks);
+      ensureFileExplorerButton.call(callbacks);
+      expect(labelsOf(container)).toEqual(["New note", "New notebook"]);
+      container.querySelector<HTMLElement>(".inscriptum-nav-new-um")!.click();
+      expect(callbacks.createQuickUm).toHaveBeenCalledOnce();
+    } finally {
+      Platform.isMobile = false;
+      document.body.innerHTML = "";
+    }
+  });
+
 });

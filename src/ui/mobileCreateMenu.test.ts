@@ -45,7 +45,10 @@ describe("Android create menu integration", () => {
   });
   it("opens the host menu from the legacy plus and restores the click on disposal", () => {
     const containerEl = document.createElement("div");
-    containerEl.innerHTML = '<div class="mobile-navbar-action-new-tab"><span></span></div>';
+    const newTab = document.createElement("div");
+    newTab.className = "mobile-navbar-action-new-tab";
+    newTab.append(document.createElement("span"));
+    containerEl.append(newTab);
     document.body.append(containerEl);
     const shown = vi.fn();
     const hostClick = vi.fn();
