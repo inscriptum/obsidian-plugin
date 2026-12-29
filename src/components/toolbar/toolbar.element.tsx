@@ -262,14 +262,7 @@ export const ToolbarElement = litView.element({
       props = yield (
         <>
           {dockActive ? (
-            <div class="mobile-menu-dock">
-              {saveState ? (
-                <div class="mobile-save-status" role="status" aria-live="polite">
-                  {saveStateLabel(saveState)}
-                </div>
-              ) : null}
-              {props.menuDock}
-            </div>
+            <div class="mobile-menu-dock">{props.menuDock}</div>
           ) : (
           <div
             class={`note-toolbar${isMobileSwap && mode !== "none" ? " is-hidden" : ""}`}

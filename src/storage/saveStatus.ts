@@ -7,14 +7,13 @@ export function saveStateLabel(state: SaveState): string {
   return "Saving…";
 }
 
-type Attempt = { id: number; revision: number };
+type Attempt = { changed: boolean; olderThanOutcome: boolean };
+type Outcome = "saved" | "pending" | "blocked" | "error";
 
 export class SaveStatus {
   private value: SaveState = "saved";
-  private revision = 0;
-  private nextId = 0;
-  private active = new Set<number>();
-  private lastOutcome: { id: number; state: "saved" | "pending" | "blocked" | "error" } | null = null;
+  private active = new Set<Attempt>();
+  private lastOutcome: Outcome | null = null;
   private listeners = new Set<(state: SaveState) => void>();
 
   get state(): SaveState { return this.value; }
@@ -31,39 +30,38 @@ export class SaveStatus {
   }
 
   dirty(): void {
-    this.revision++;
+    for (const attempt of this.active) attempt.changed = true;
     this.set(this.active.size ? "saving" : "pending");
   }
 
   begin(): Attempt {
-    const attempt = { id: ++this.nextId, revision: this.revision };
-    this.active.add(attempt.id);
+    const attempt: Attempt = { changed: false, olderThanOutcome: false };
+    this.active.add(attempt);
     this.set("saving");
     return attempt;
   }
 
-  private finish(attempt: Attempt, state: "saved" | "pending" | "blocked" | "error"): void {
-    if (!this.active.delete(attempt.id)) return;
-    if (state === "error" || state === "blocked") {
-      // A late failure must not be hidden by a newer attempt that already finished.
-      this.lastOutcome = { id: attempt.id, state };
-    } else if (this.lastOutcome && attempt.id < this.lastOutcome.id) {
-      // An older write finished last and may have replaced a newer snapshot.
-      if (this.lastOutcome.state === "saved") {
-        this.lastOutcome = { id: this.lastOutcome.id, state: "blocked" };
+  private finish(attempt: Attempt, state: Outcome): void {
+    if (!this.active.has(attempt)) return;
+    if (state === "error" || state === "blocked" || !attempt.olderThanOutcome) {
+      // Set iteration preserves start order. Mark active attempts relative to
+      // this outcome, so no ever-growing revision or attempt counter is needed.
+      let before = true;
+      for (const active of this.active) {
+        if (active === attempt) before = false;
+        else active.olderThanOutcome = before;
       }
-    } else {
-      this.lastOutcome = { id: attempt.id, state };
+      this.lastOutcome = state;
+    } else if (this.lastOutcome === "saved") {
+      // An older write finished last and may have replaced a newer snapshot.
+      this.lastOutcome = "blocked";
     }
-    if (this.active.size) {
-      this.set("saving");
-    } else {
-      this.set(this.lastOutcome.state);
-    }
+    this.active.delete(attempt);
+    this.set(this.active.size ? "saving" : this.lastOutcome ?? "pending");
   }
 
   complete(attempt: Attempt, stillDirty: boolean): void {
-    this.finish(attempt, stillDirty || attempt.revision !== this.revision ? "pending" : "saved");
+    this.finish(attempt, stillDirty || attempt.changed ? "pending" : "saved");
   }
 
   fail(attempt: Attempt, reason: "blocked" | "error"): void {
@@ -76,7 +74,6 @@ export class SaveStatus {
 
   /** Invalidate outstanding callbacks when the view switches documents. */
   reset(): void {
-    this.revision++;
     this.active.clear();
     this.lastOutcome = null;
     this.set("saved");

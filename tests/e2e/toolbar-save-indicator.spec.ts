@@ -28,33 +28,23 @@ test("cursor moves and folding do not show the saving indicator", async ({ page 
   await task.click();
 });
 
-test("mobile dock follows pending, failed, and successful writes", async ({ page }) => {
+test("mobile dock does not show a save status while the document is saving", async ({ page }) => {
   await openHarness(page);
   await mountToolbar(page, noteDoc(p("mobile save state")), { mobile: true });
-  const status = page.locator(".mobile-save-status");
-  await expect(status).toHaveText("Saved");
+  const status = page.locator(".mobile-save-status, .note-toolbar__meta");
+  await expect(status).toHaveCount(0);
   await page.evaluate(() => {
     const toolbar = document.querySelector(".note-toolbar-host") as HTMLElement & {
-      props: { saveStatus: { dirty(): void; begin(): unknown; fail(attempt: unknown, reason: string): void } };
+      props: { saveStatus: { dirty(): void; begin(): unknown } };
     };
-    const state = toolbar.props.saveStatus;
-    state.dirty();
-    (window as unknown as { testSaveAttempt: unknown }).testSaveAttempt = state.begin();
+    toolbar.props.saveStatus.dirty();
+    toolbar.props.saveStatus.begin();
   });
-  await expect(status).toHaveText("Saving…");
-  await page.waitForTimeout(700);
-  await expect(status).toHaveText("Saving…");
-  await page.evaluate(() => {
-    const toolbar = document.querySelector(".note-toolbar-host") as HTMLElement & {
-      props: { saveStatus: { fail(attempt: unknown, reason: string): void } };
-    };
-    toolbar.props.saveStatus.fail((window as unknown as { testSaveAttempt: unknown }).testSaveAttempt, "error");
-  });
-  await expect(status).toHaveText("Save failed");
+  await expect(status).toHaveCount(0);
 });
 
 for (const phone of [false, true]) {
-  test(`notebook save status survives collapsing the last page (${phone ? "mobile" : "desktop"})`, async ({ page }) => {
+  test(`notebook toolbar reflects the platform after collapsing the last page (${phone ? "mobile" : "desktop"})`, async ({ page }) => {
     await openHarness(page);
     await page.evaluate((isPhone) => window.__e2eUm.mount(
       [{ id: "page-a", paragraphs: 1 }],
@@ -64,7 +54,8 @@ for (const phone of [false, true]) {
     await page.evaluate(() => window.__e2eUm.collapse("title-page"));
     await expect.poll(() => page.evaluate(() => window.__e2eUm.editors().length)).toBe(1);
     await page.evaluate(() => window.__e2eUm.editors()[0].commands.focus());
-    await expect(page.locator(phone ? ".mobile-save-status" : ".note-toolbar__meta")).toContainText("Saved");
+    if (phone) await expect(page.locator(".mobile-save-status")).toHaveCount(0);
+    else await expect(page.locator(".note-toolbar__meta")).toContainText("Saved");
     await page.evaluate(() => {
       const status = window.__e2eUm.saveStatus()!;
       status.dirty();
@@ -72,17 +63,22 @@ for (const phone of [false, true]) {
     });
     await page.evaluate(() => window.__e2eUm.collapse("page-a"));
     const idle = page.locator(".notepad-idle-save-status");
-    await expect(idle).toBeVisible();
-    await expect(idle).toHaveText("Saving…");
+    if (phone) await expect(idle).toHaveCount(0);
+    else {
+      await expect(idle).toBeVisible();
+      await expect(idle).toHaveText("Saving…");
+    }
     await page.evaluate(() => {
       const status = window.__e2eUm.saveStatus()!;
       status.fail((window as unknown as { saveAttempt: ReturnType<typeof status.begin> }).saveAttempt, "error");
     });
-    await expect(idle).toHaveText("Save failed");
+    if (phone) await expect(idle).toHaveCount(0);
+    else await expect(idle).toHaveText("Save failed");
     await page.evaluate(() => window.__e2eUm.expand("page-a"));
     await expect.poll(() => page.evaluate(() => window.__e2eUm.editors().length)).toBe(1);
     await page.evaluate(() => window.__e2eUm.editors()[0].commands.focus());
-    await expect(page.locator(phone ? ".mobile-save-status" : ".note-toolbar__meta")).toContainText("Save failed");
+    if (phone) await expect(page.locator(".mobile-save-status")).toHaveCount(0);
+    else await expect(page.locator(".note-toolbar__meta")).toContainText("Save failed");
     await expect(idle).toHaveCount(0);
   });
 }

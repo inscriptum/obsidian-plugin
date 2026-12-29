@@ -2044,6 +2044,7 @@ export class UmView extends FileView {
     this.destroyToolbar();
     if (!this.toolbarHost) return;
     const idle = this.toolbarHost.createDiv("note-toolbar note-toolbar--idle");
+    if (Platform.isMobile) return;
     const status = idle.createDiv("notepad-idle-save-status");
     status.setAttribute("role", "status");
     status.setAttribute("aria-live", "polite");

@@ -57,4 +57,34 @@ describe("SaveStatus", () => {
     status.fail(old, "error");
     expect(status.state).toBe("saved");
   });
+  it("tracks edits per active attempt and ignores callbacks from before a reset", () => {
+    const status = new SaveStatus();
+    const first = status.begin();
+    for (let i = 0; i < 100_000; i++) status.dirty();
+    const second = status.begin();
+    status.complete(first, false);
+    expect(status.state).toBe("saving");
+    status.complete(second, false);
+    expect(status.state).toBe("saved");
+    const stale = status.begin();
+    status.reset();
+    const current = status.begin();
+    status.complete(stale, false);
+    expect(status.state).toBe("saving");
+    status.complete(current, false);
+    expect(status.state).toBe("saved");
+  });
+
+  it("preserves attempt ordering across three overlapping writes", () => {
+    const status = new SaveStatus();
+    const first = status.begin();
+    const second = status.begin();
+    const third = status.begin();
+    status.complete(second, false);
+    status.fail(first, "error");
+    expect(status.state).toBe("saving");
+    status.complete(third, false);
+    expect(status.state).toBe("saved");
+  });
+
 });
