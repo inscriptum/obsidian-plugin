@@ -1,5 +1,12 @@
 /** Save state owned by a file view, shared with its current toolbar. */
 export type SaveState = "saved" | "pending" | "saving" | "blocked" | "error";
+export function saveStateLabel(state: SaveState): string {
+  if (state === "saved") return "Saved";
+  if (state === "error") return "Save failed";
+  if (state === "blocked") return "Not saved";
+  return "Saving…";
+}
+
 type Attempt = { id: number; revision: number };
 
 export class SaveStatus {

@@ -38,7 +38,7 @@ test("block styles preserve a multi-paragraph selection for subsequent formattin
   await page.evaluate(({ start, end }) => window.__e2e.editor!.commands.setTextSelection({ from: start, to: end }), { start: from.from, end: to.to });
   await page.getByRole("button", { name: "Styles and color" }).click();
   await page.getByRole("button", { name: "Heading 1", exact: true }).click();
-  await expect(page.getByRole("status")).toHaveCount(0);
+  await expect(page.locator(".menu-dock").getByRole("status")).toHaveCount(0);
   await page.locator('.menu-dock__swatch[title="Purple"]').click();
   await expect(page.locator('.ProseMirror h1 span[style*="color"]')).toHaveCount(2);
 });
@@ -88,7 +88,7 @@ test("editing the held range invalidates HEX until a new selection", async ({ pa
     const editor = window.__e2e.editor!;
     editor.view.dispatch(editor.state.tr.insertText("X", editor.state.selection.from + 2));
   });
-  await expect(page.getByRole("status")).toContainText("Select text again");
+  await expect(page.locator(".menu-dock").getByRole("status")).toContainText("Select text again");
   await input.press("Enter");
   await expect(page.locator('.texto-editor [style*="color"]')).toHaveCount(0);
 });

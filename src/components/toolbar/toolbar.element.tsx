@@ -7,7 +7,7 @@ import { computeDockMode } from "./dockMode";
 import { toolbarIconNodes } from "./icon.svgnode";
 import { applyLinkUrl, removeLinkMark } from "./linkActions";
 import type { ToolbarIconName } from "../icons/iconSprite";
-import type { SaveStatus, SaveState } from "../../storage/saveStatus";
+import { saveStateLabel, type SaveStatus, type SaveState } from "../../storage/saveStatus";
 import { isMobileKeyboardOpen } from "../../tools/isMobileKeyboardOpen";
 
 interface ToolbarButton {
@@ -265,7 +265,7 @@ export const ToolbarElement = litView.element({
             <div class="mobile-menu-dock">
               {saveState ? (
                 <div class="mobile-save-status" role="status" aria-live="polite">
-                  {saveState === "saved" ? "Saved" : saveState === "error" ? "Save failed" : saveState === "blocked" ? "Not saved" : "Saving…"}
+                  {saveStateLabel(saveState)}
                 </div>
               ) : null}
               {props.menuDock}
@@ -338,7 +338,7 @@ export const ToolbarElement = litView.element({
               ) : null}
               {saveState ? [
                 <span class={`note-toolbar__dot${saveState === "saved" ? "" : " is-pending"}`}></span>,
-                <span>{saveState === "saved" ? "Saved" : saveState === "error" ? "Save failed" : saveState === "blocked" ? "Not saved" : "Saving…"}</span>,
+                <span>{saveStateLabel(saveState)}</span>,
                 <span>·</span>,
               ] : null}
               <span>{wordCount} w.</span>

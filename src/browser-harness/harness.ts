@@ -520,6 +520,9 @@ interface UmViewInternals {
   sectionsEl: HTMLElement | null;
   sections: Map<string, { editor: Editor | null }>;
   expandedPages: Set<string>;
+  saveStatus: SaveStatus;
+  collapseSection(id: string, opts?: { morph?: boolean }): Promise<void>;
+  expandSection(id: string, opts?: { focus?: boolean; autofocus?: boolean; morph?: boolean }): Promise<void>;
   render(): void;
 }
 
@@ -686,6 +689,15 @@ function mountUm(
 let mountedUm: UmViewInternals | null = null;
 g.__e2eUm = {
   mount: mountUm,
+  async collapse(id: string): Promise<void> {
+    await mountedUm?.collapseSection(id, { morph: false });
+  },
+  async expand(id: string): Promise<void> {
+    await mountedUm?.expandSection(id, { focus: false, autofocus: false, morph: false });
+  },
+  saveStatus(): SaveStatus | undefined {
+    return mountedUm?.saveStatus;
+  },
   /** Live editors of all mounted sections (sections-map order). */
   editors(): Editor[] {
     const out: Editor[] = [];

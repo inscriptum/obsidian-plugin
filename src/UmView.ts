@@ -1,4 +1,4 @@
-import { SaveStatus } from "./storage/saveStatus";
+import { SaveStatus, saveStateLabel } from "./storage/saveStatus";
 import { moveUmPageFolds } from "./storage/foldPersistence";
 import { moveUmExpanded, readUmExpanded, updateUmExpanded } from "./storage/umViewState";
 import { notebookIcon } from "./um-editor/notebookIcon";
@@ -351,6 +351,7 @@ export class UmView extends FileView {
   }
   private sectionsEl: HTMLElement | null = null;
   private toolbarHost: HTMLElement | null = null;
+  private idleSaveStatusCleanup: (() => void) | null = null;
   private toolbarEl: ToolbarElement | null = null;
 
   /** The page editor the user last focused — hotkey routing and the
@@ -899,6 +900,7 @@ export class UmView extends FileView {
     this.exitMoveMode();
     this.threadsCache = null;
     this.destroyAllSections();
+    this.destroyToolbar();
     this.contentEl.empty();
     this.um?.destroy();
     this.um = null;
@@ -2018,6 +2020,8 @@ export class UmView extends FileView {
   }
 
   private destroyToolbar(): void {
+    this.idleSaveStatusCleanup?.();
+    this.idleSaveStatusCleanup = null;
     this.toolbarEl?.remove();
     this.toolbarEl = null;
     this.toolbarHost?.querySelector(".note-toolbar--idle")?.remove();
@@ -2025,7 +2029,7 @@ export class UmView extends FileView {
 
   /** When the section owning the toolbar collapses, hand the toolbar to
    *  another expanded section; with none left, keep the bar visible as an
-   *  empty idle strip so the row never disappears. */
+   *  idle strip with the document save status. */
   private rebindOrIdleToolbar(): void {
     for (const handle of this.sections.values()) {
       if (handle.editor != null && !handle.editor.isDestroyed) {
@@ -2039,9 +2043,14 @@ export class UmView extends FileView {
   private showIdleToolbar(): void {
     this.destroyToolbar();
     if (!this.toolbarHost) return;
-    if (this.toolbarHost.querySelector(".note-toolbar--idle") == null) {
-      this.toolbarHost.createDiv("note-toolbar note-toolbar--idle");
-    }
+    const idle = this.toolbarHost.createDiv("note-toolbar note-toolbar--idle");
+    const status = idle.createDiv("notepad-idle-save-status");
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
+    status.textContent = saveStateLabel(this.saveStatus.state);
+    this.idleSaveStatusCleanup = this.saveStatus.subscribe((state) => {
+      status.textContent = saveStateLabel(state);
+    });
   }
 
   // ── Pages navigation sidebar (blog-style drawer) ──

@@ -1,3 +1,4 @@
+import type { SaveStatus } from "../../src/storage/saveStatus";
 // Types for the window.__e2e API installed by the browser harness
 // (src/browser-harness/harness.ts). Values cross page.evaluate as plain
 // JSON, so the doc shape is intentionally loose here.
@@ -37,6 +38,9 @@ declare global {
         }[],
         opts?: { titleExpanded?: boolean; titleDoc?: unknown[]; phone?: boolean },
       ): string;
+      collapse(id: string): Promise<void>;
+      expand(id: string): Promise<void>;
+      saveStatus(): SaveStatus | undefined;
       /** Live editors of all mounted sections. */
       editors(): Editor[];
     };
