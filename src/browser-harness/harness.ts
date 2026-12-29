@@ -1,3 +1,4 @@
+import { SaveStatus } from "../storage/saveStatus";
 // Browser harness entry for the drag & drop tests (built with vite,
 // see scripts/build-harness.mjs). Provides the Obsidian globals and the
 // `obsidian` module shim (Platform only) that src/texto needs at runtime.
@@ -435,6 +436,7 @@ const e2eApi: E2EApi = {
     lastMountedToolbar?.remove();
     lastMountedToolbar = null;
     const toolbar = new ToolbarElement();
+    toolbar.props.saveStatus = new SaveStatus();
     toolbar.addClass("note-toolbar-host");
     toolbar.props.editor = editor;
     if (mobile && opts?.tablet) {

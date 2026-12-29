@@ -1,3 +1,4 @@
+import { SaveStatus } from "../storage/saveStatus";
 import { describe, expect, it, vi } from "vitest";
 import { UmView } from "../UmView";
 
@@ -58,6 +59,7 @@ function build(harness?: Partial<Harness>): Harness {
   };
   const view = Object.create(UmView.prototype) as AnyView;
   Object.assign(view, {
+    saveStatus: new SaveStatus(),
     um,
     file: { path: "local/x.um", name: "x.um", stat: { size: 10 } },
     app: { vault: { adapter: { stat, writeBinary, rename } } },

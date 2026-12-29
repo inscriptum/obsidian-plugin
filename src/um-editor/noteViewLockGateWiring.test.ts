@@ -1,3 +1,4 @@
+import { SaveStatus } from "../storage/saveStatus";
 import { createRequire } from "node:module";
 import os from "node:os";
 import { describe, expect, it, vi } from "vitest";
@@ -109,6 +110,7 @@ function build(sidecars: Record<string, string> = {}) {
     } | null;
   };
   Object.assign(view, {
+    saveStatus: new SaveStatus(),
     editor: {
       getJSON: vi.fn(() => ({ type: "doc" })),
       isDestroyed: false,

@@ -1,3 +1,4 @@
+import { SaveStatus } from "./storage/saveStatus";
 import { moveUmPageFolds } from "./storage/foldPersistence";
 import { moveUmExpanded, readUmExpanded, updateUmExpanded } from "./storage/umViewState";
 import { notebookIcon } from "./um-editor/notebookIcon";
@@ -443,6 +444,7 @@ export class UmView extends FileView {
   private scrollShadowCleanup: (() => void) | null = null;
 
   private dirty = false;
+  private readonly saveStatus = new SaveStatus();
   private saveTimer: number | null = null;
   private externalChangeTimer: number | null = null;
   private conflictModalOpen = false;
@@ -801,6 +803,7 @@ export class UmView extends FileView {
   }
 
   async onLoadFile(file: TFile): Promise<void> {
+    this.saveStatus.reset();
     const generation = ++this.scrollRestoreGeneration;
     this.scrollPath = file.path;
     this.savedCursor = readUmCursor(this.app, file.path);
@@ -1990,6 +1993,7 @@ export class UmView extends FileView {
     toolbarEl.addClass("notepad-toolbar");
     toolbarEl.setAttribute("data-ignore-swipe", "true");
     toolbarEl.props.editor = editor;
+    toolbarEl.props.saveStatus = this.saveStatus;
     // The section owning this editor provides the mobile menu dock / the
     // desktop table controls docked into the toolbar. Mobile: the dock
     // replaces the toolbar row (ToolbarElement menuDock prop). Desktop: only
@@ -4017,6 +4021,7 @@ export class UmView extends FileView {
   private saveChain: Promise<void> = Promise.resolve();
 
   private scheduleSave(): void {
+    this.saveStatus.dirty();
     if (this.saveTimer != null) window.clearTimeout(this.saveTimer);
     this.saveTimer = window.setTimeout(() => {
       this.saveTimer = null;
@@ -4032,6 +4037,13 @@ export class UmView extends FileView {
     force = false,
     bypassExternalCheck = false,
   ): Promise<void> {
+    if (
+      this.um &&
+      (this.dirty || this.um.structureChanged || this.um.dirtyNotes.size > 0) &&
+      this.saveStatus.state === "saved"
+    ) {
+      this.saveStatus.dirty();
+    }
     const run = this.saveChain.then(() =>
       this.writePendingChanges(trigger, force, bypassExternalCheck),
     );
@@ -4064,6 +4076,8 @@ export class UmView extends FileView {
     this.syncNavTitles();
     if (!force && um.dirtyNotes.size === 0 && !um.structureChanged) {
       this.dirty = false;
+      const cleanAttempt = this.saveStatus.begin();
+      this.saveStatus.complete(cleanAttempt, false);
       // Clean document: a lease must not outlive the dirty state (the
       // sync-finished-after-save race is closed here too). Awaited so a
       // teardown flush and its callers see the sidecar actually gone.
@@ -4071,118 +4085,133 @@ export class UmView extends FileView {
       return;
     }
 
-    // Lock-protocol gate (issues/um-lock-lease, spec §9.2): an autosave
-    // must not overwrite a live foreign commit lock (defer, retried on the
-    // regular schedule) or another editor's dirty lease (that IS the
-    // conflict — the same FileChangedModal resolves it). A stale sidecar
-    // is broken here per the recovery rules. This gate is never bypassed,
-    // not even by the keep-local external-check bypass: "keep my changes"
-    // is a choice against the disk version, not against a live foreign
-    // editor holding unsaved state.
-    const teardownFlush = trigger === "unload-file" || trigger === "close";
-    // The lock protocol runs where a second local writer can exist — the
-    // desktop CLI. On mobile (no node host) there is no CLI, and sidecars
-    // synced from a desktop are foreign noise that would only delay the
-    // autosave: skip the gate entirely (issues/lock-protocol-mobile-scope).
-    // Cross-device conflicts stay on the external-change-watch path below.
-    if (detectNodeLockHost() != null) {
-      let lockGate = await resolveUmLockGate(
-        this.app.vault,
-        file.path,
-        detectNodeLockHost(),
-        this.lease.currentOpId(),
-      );
-      if (teardownFlush && lockGate.action !== "proceed") {
-        // Closing view: no scheduled retry and no dialog can survive the
-        // teardown — wait out a millisecond-scale commit lock briefly;
-        // anything longer (a fresh cross-host sidecar, an unreadable one,
-        // a live foreign lease) gets the recovery rescue below. Every
-        // blocked close-time result rescues — dropping the dirty pages
-        // silently is not an option (spec §9.1, PR #26 review).
-        lockGate = await this.settleGateForTeardown(file, lockGate);
-      }
-      if (teardownFlush && lockGate.action !== "proceed") {
-        await this.rescueUnsavedToTemp(file, um.serialize());
-        await logDiagEvent(
-          this.app.vault,
-          `um-unsaved rescued to temp path=${file.path} trigger=${trigger}`,
-        );
-        return;
-      }
-      if (lockGate.action === "defer") {
-        if (this.file === file) this.scheduleSave();
-        await logDiagEvent(
-          this.app.vault,
-          `um-save deferred path=${file.path} reason=${lockGate.reason} trigger=${trigger}`,
-        );
-        return;
-      }
-      if (lockGate.action === "conflict") {
-        if (this.file === file) this.openConflictModal();
-        await logDiagEvent(
-          this.app.vault,
-          `um-save blocked by foreign lease path=${file.path} trigger=${trigger}`,
-        );
-        return;
-      }
-    }
-
-    // Pre-write gate (issues/um-external-change-watch): a flush trigger can
-    // fire after an external change the watcher never processed (lost
-    // "modify" event, event during a debounce window). Writing now would
-    // silently overwrite that version — the 2026-11-05 issues.um incident.
-    // Re-check the disk right before every real write and route an
-    // unobserved external change into the conflict dialog instead.
-    const decision = resolveExternalWrite({
-      diskFingerprint: await umFingerprint(this.app.vault, file),
-      savedFingerprint: um.savedFingerprint,
-      conflictModalOpen: this.conflictModalOpen,
-      bypassExternalCheck,
-    });
-    if (decision.action === "block") return;
-    if (decision.action === "modal") {
-      // The view may have switched files while the save chain awaited —
-      // the dialog belongs to the file this flush was captured for. And a
-      // teardown flush (unload-file/close) must not raise UI: the dialog's
-      // resolution would race the view's death. Skipping the write keeps
-      // the disk version intact (safe direction) — same as pressing Esc.
-      const teardown = trigger === "unload-file" || trigger === "close";
-      if (!teardown && this.file === file) this.openConflictModal();
-      return;
-    }
-
-    // Clear the flags before the write, not after: writeUmFile serializes
-    // synchronously, so the snapshot covers exactly this dirty state, while
-    // an edit landing during the disk wait (e.g. flushed by a collapse)
-    // keeps its flag and is written by the next save.
-    const dirtySnapshot = new Set(um.dirtyNotes);
-    const structureSnapshot = um.structureChanged;
-    um.dirtyNotes.clear();
-    um.structureChanged = false;
-    this.dirty = false;
-
+    const saveAttempt = this.saveStatus.begin();
     try {
-      await writeUmFile(file, this.app.vault, um, trigger);
-    } catch (err) {
-      // Nothing reached the disk — restore the flags so the next flush
-      // retries the same content.
-      for (const id of dirtySnapshot) um.dirtyNotes.add(id);
-      um.structureChanged = structureSnapshot || um.structureChanged;
-      this.dirty = true;
-      new Notice(`Failed to save notebook: ${String(err)}`);
-      return;
+      // Lock-protocol gate (issues/um-lock-lease, spec §9.2): an autosave
+      // must not overwrite a live foreign commit lock (defer, retried on the
+      // regular schedule) or another editor's dirty lease (that IS the
+      // conflict — the same FileChangedModal resolves it). A stale sidecar
+      // is broken here per the recovery rules. This gate is never bypassed,
+      // not even by the keep-local external-check bypass: "keep my changes"
+      // is a choice against the disk version, not against a live foreign
+      // editor holding unsaved state.
+      const teardownFlush = trigger === "unload-file" || trigger === "close";
+      // The lock protocol runs where a second local writer can exist — the
+      // desktop CLI. On mobile (no node host) there is no CLI, and sidecars
+      // synced from a desktop are foreign noise that would only delay the
+      // autosave: skip the gate entirely (issues/lock-protocol-mobile-scope).
+      // Cross-device conflicts stay on the external-change-watch path below.
+      if (detectNodeLockHost() != null) {
+        let lockGate = await resolveUmLockGate(
+          this.app.vault,
+          file.path,
+          detectNodeLockHost(),
+          this.lease.currentOpId(),
+        );
+        if (teardownFlush && lockGate.action !== "proceed") {
+          // Closing view: no scheduled retry and no dialog can survive the
+          // teardown — wait out a millisecond-scale commit lock briefly;
+          // anything longer (a fresh cross-host sidecar, an unreadable one,
+          // a live foreign lease) gets the recovery rescue below. Every
+          // blocked close-time result rescues — dropping the dirty pages
+          // silently is not an option (spec §9.1, PR #26 review).
+          lockGate = await this.settleGateForTeardown(file, lockGate);
+        }
+        if (teardownFlush && lockGate.action !== "proceed") {
+          this.saveStatus.fail(saveAttempt, "blocked");
+          await this.rescueUnsavedToTemp(file, um.serialize());
+          await logDiagEvent(
+            this.app.vault,
+            `um-unsaved rescued to temp path=${file.path} trigger=${trigger}`,
+          );
+          return;
+        }
+        if (lockGate.action === "defer") {
+          this.saveStatus.defer(saveAttempt);
+          if (this.file === file) this.scheduleSave();
+          await logDiagEvent(
+            this.app.vault,
+            `um-save deferred path=${file.path} reason=${lockGate.reason} trigger=${trigger}`,
+          );
+          return;
+        }
+        if (lockGate.action === "conflict") {
+          this.saveStatus.fail(saveAttempt, "blocked");
+          if (this.file === file) this.openConflictModal();
+          await logDiagEvent(
+            this.app.vault,
+            `um-save blocked by foreign lease path=${file.path} trigger=${trigger}`,
+          );
+          return;
+        }
+      }
+
+      // Pre-write gate (issues/um-external-change-watch): a flush trigger can
+      // fire after an external change the watcher never processed (lost
+      // "modify" event, event during a debounce window). Writing now would
+      // silently overwrite that version — the 2026-11-05 issues.um incident.
+      // Re-check the disk right before every real write and route an
+      // unobserved external change into the conflict dialog instead.
+      const decision = resolveExternalWrite({
+        diskFingerprint: await umFingerprint(this.app.vault, file),
+        savedFingerprint: um.savedFingerprint,
+        conflictModalOpen: this.conflictModalOpen,
+        bypassExternalCheck,
+      });
+      if (decision.action === "block") {
+        this.saveStatus.fail(saveAttempt, "blocked");
+        return;
+      }
+      if (decision.action === "modal") {
+        this.saveStatus.fail(saveAttempt, "blocked");
+        // The view may have switched files while the save chain awaited —
+        // the dialog belongs to the file this flush was captured for. And a
+        // teardown flush (unload-file/close) must not raise UI: the dialog's
+        // resolution would race the view's death. Skipping the write keeps
+        // the disk version intact (safe direction) — same as pressing Esc.
+        const teardown = trigger === "unload-file" || trigger === "close";
+        if (!teardown && this.file === file) this.openConflictModal();
+        return;
+      }
+
+      // Clear the flags before the write, not after: writeUmFile serializes
+      // synchronously, so the snapshot covers exactly this dirty state, while
+      // an edit landing during the disk wait (e.g. flushed by a collapse)
+      // keeps its flag and is written by the next save.
+      const dirtySnapshot = new Set(um.dirtyNotes);
+      const structureSnapshot = um.structureChanged;
+      um.dirtyNotes.clear();
+      um.structureChanged = false;
+      this.dirty = false;
+
+      try {
+        await writeUmFile(file, this.app.vault, um, trigger);
+      } catch (err) {
+        // Nothing reached the disk — restore the flags so the next flush
+        // retries the same content.
+        for (const id of dirtySnapshot) um.dirtyNotes.add(id);
+        um.structureChanged = structureSnapshot || um.structureChanged;
+        this.dirty = true;
+        this.saveStatus.fail(saveAttempt, "error");
+        new Notice(`Failed to save notebook: ${String(err)}`);
+        return;
+      }
+      // The flush succeeded: release the lease only when the document came
+      // out clean — an edit landing during the disk wait re-marked dirty
+      // (its scheduleSave found the lease held and no-op'ed), and releasing
+      // would leave those newer edits unprotected until the next keystroke
+      // (PR #26 review).
+      const stillDirty =
+        um.dirtyNotes.size > 0 || um.structureChanged || this.dirty;
+      this.saveStatus.complete(saveAttempt, stillDirty);
+      if (!stillDirty) await this.lease.release();
+      // The flushed pages may have changed anchor presence (text deleted or
+      // undone) or the page set (deletion) — the open panel must follow.
+      this.refreshCommentsModels();
+    } finally {
+      // Unexpected failures must never leave a false successful state.
+      this.saveStatus.fail(saveAttempt, "error");
     }
-    // The flush succeeded: release the lease only when the document came
-    // out clean — an edit landing during the disk wait re-marked dirty
-    // (its scheduleSave found the lease held and no-op'ed), and releasing
-    // would leave those newer edits unprotected until the next keystroke
-    // (PR #26 review).
-    const stillDirty =
-      um.dirtyNotes.size > 0 || um.structureChanged || this.dirty;
-    if (!stillDirty) await this.lease.release();
-    // The flushed pages may have changed anchor presence (text deleted or
-    // undone) or the page set (deletion) — the open panel must follow.
-    this.refreshCommentsModels();
   }
 
   /** A blocked flush on a closing view can neither schedule a retry nor
@@ -4312,6 +4341,7 @@ export class UmView extends FileView {
       this.commentsComposer = null;
       this.threadsCache = null;
       this.dirty = false;
+      this.saveStatus.reset();
       this.render();
       await this.restoreUmUiState(ui);
       // The panel (if open) must drop the pre-reload cards — the fresh

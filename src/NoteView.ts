@@ -1,3 +1,4 @@
+import { SaveStatus } from "./storage/saveStatus";
 import { addSpellcheckMenu, applySpellcheck, readSpellcheckOverride } from "./storage/spellcheck";
 import {
   FileView,
@@ -170,6 +171,7 @@ export class NoteView extends FileView {
   // ── External file change watching ──
   /** Whether the editor holds changes not yet written to disk. */
   private dirty = false;
+  private readonly saveStatus = new SaveStatus();
   /** Raw file contents the editor currently reflects — either our own last
    *  write or the last externally loaded version. Used to tell our own
    *  autosave writes (which also fire vault "modify") apart from external
@@ -495,6 +497,7 @@ export class NoteView extends FileView {
   }
 
   async onLoadFile(file: TFile): Promise<void> {
+    this.saveStatus.reset();
     this.mobileScrollCleanup?.();
     this.mobileScrollCleanup = null;
     this.destroyEditor();
@@ -515,6 +518,7 @@ export class NoteView extends FileView {
     const noteEl = new NoteElement();
     noteEl.addClass("texto-editor-host");
     const toolbarEl = new ToolbarElement();
+    toolbarEl.props.saveStatus = this.saveStatus;
     toolbarEl.addClass("note-toolbar-host");
     // Obsidian's mobile drawer-swipe handler walks up from the touch target
     // and skips the gesture when an ancestor carries data-ignore-swipe (the
@@ -1146,6 +1150,7 @@ export class NoteView extends FileView {
   }
 
   private scheduleSave(): void {
+    this.saveStatus.dirty();
     if (saveTimer) {
       window.clearTimeout(saveTimer);
     }
@@ -1189,11 +1194,15 @@ export class NoteView extends FileView {
       return;
     }
     const editor = this.editor;
+    const saveAttempt = this.saveStatus.begin();
     try {
       this.fixDuplicateBlockIds("save");
       const json = editor.getJSON();
       const raw = JSON.stringify(json, null, 2);
-      if (await this.blockEmptyOverwrite(json, trigger)) return;
+      if (await this.blockEmptyOverwrite(json, trigger)) {
+        this.saveStatus.fail(saveAttempt, "blocked");
+        return;
+      }
       // Lock-protocol gate (issues/um-lock-lease, spec §9.2): a save must
       // not overwrite a live foreign commit lock (defer, retried on the
       // regular schedule) or another editor's dirty lease (that IS the
@@ -1224,11 +1233,13 @@ export class NoteView extends FileView {
           lockGate = await this.settleGateForTeardown(file, lockGate);
         }
         if (teardownFlush && lockGate.action !== "proceed") {
+          this.saveStatus.fail(saveAttempt, "blocked");
           await this.rescueUnsavedToTemp(file, raw);
           this.logDiag(`unsaved content rescued to temp path=${file.path} trigger=${trigger}`);
           return;
         }
         if (lockGate.action === "defer") {
+          this.saveStatus.defer(saveAttempt);
           if (this.file === file) this.scheduleSave();
           this.logDiag(
             `save deferred path=${file.path} reason=${lockGate.reason} trigger=${trigger}`,
@@ -1236,6 +1247,7 @@ export class NoteView extends FileView {
           return;
         }
         if (lockGate.action === "conflict") {
+          this.saveStatus.fail(saveAttempt, "blocked");
           if (this.file === file) {
             this.openConflictModalWith(async () => this.app.vault.read(file));
           }
@@ -1252,7 +1264,10 @@ export class NoteView extends FileView {
       // now would throw and show a false "Failed to save note" for a
       // write that landed fine (PR #26 round 3). Skip the post-save work
       // — the close path owns the final lease release.
-      if (this.editor !== editor || editor.isDestroyed) return;
+      if (this.editor !== editor || editor.isDestroyed) {
+        this.saveStatus.complete(saveAttempt, false);
+        return;
+      }
       // An edit landing during the disk wait means newer, unsaved content
       // — the lease must stay (its scheduleSave no-oped while the lease
       // was held). The dirty flag cannot tell: the triggering edit set it
@@ -1261,10 +1276,14 @@ export class NoteView extends FileView {
       const rawNow = JSON.stringify(editor.getJSON(), null, 2);
       const editedDuringWrite = rawNow !== raw;
       this.dirty = editedDuringWrite;
+      this.saveStatus.complete(saveAttempt, editedDuringWrite);
       if (!editedDuringWrite) await this.lease.release();
       await this.renameToTitleIfNeeded(json);
     } catch (err) {
+      this.saveStatus.fail(saveAttempt, "error");
       new Notice(`Failed to save document: ${String(err)}`);
+    } finally {
+      this.saveStatus.fail(saveAttempt, "error");
     }
   }
 
@@ -1381,6 +1400,8 @@ export class NoteView extends FileView {
   private async overwriteFileFromEditor(): Promise<void> {
     if (!this.editor || !this.file || this.editor.isDestroyed) return;
     const file = this.file;
+    const editor = this.editor;
+    const saveAttempt = this.saveStatus.begin();
     try {
       // The lock gate is never bypassed, not even by an explicit keep-local
       // choice: "keep my changes" is a decision against the DISK version,
@@ -1395,11 +1416,13 @@ export class NoteView extends FileView {
           this.lease.currentOpId(),
         );
         if (lockGate.action === "defer") {
+          this.saveStatus.defer(saveAttempt);
           this.scheduleSave();
           this.logDiag(`keep-local deferred path=${file.path} reason=${lockGate.reason}`);
           return;
         }
         if (lockGate.action === "conflict") {
+          this.saveStatus.fail(saveAttempt, "blocked");
           this.openConflictModalWith(async () => this.app.vault.read(file));
           this.logDiag(`keep-local blocked by foreign lease path=${file.path}`);
           return;
@@ -1408,13 +1431,24 @@ export class NoteView extends FileView {
       this.fixDuplicateBlockIds("conflict-keep-local");
       const json = this.editor.getJSON();
       const raw = JSON.stringify(json, null, 2);
-      if (await this.blockEmptyOverwrite(json, "conflict-keep-local")) return;
+      if (await this.blockEmptyOverwrite(json, "conflict-keep-local")) {
+        this.saveStatus.fail(saveAttempt, "blocked");
+        return;
+      }
       await writeNote(file, this.app.vault, json, "conflict-keep-local");
+      if (this.file !== file || this.editor !== editor || editor.isDestroyed) {
+        this.saveStatus.complete(saveAttempt, false);
+        return;
+      }
       this.syncedRaw = raw;
-      this.dirty = false;
-      await this.lease.release();
+      this.dirty = JSON.stringify(editor.getJSON(), null, 2) !== raw;
+      this.saveStatus.complete(saveAttempt, this.dirty);
+      if (!this.dirty) await this.lease.release();
     } catch (err) {
+      this.saveStatus.fail(saveAttempt, "error");
       new Notice(`Failed to overwrite document: ${String(err)}`);
+    } finally {
+      this.saveStatus.fail(saveAttempt, "error");
     }
   }
 
@@ -1484,6 +1518,7 @@ export class NoteView extends FileView {
       // holder for a document with no unsaved changes (PR #26 review).
       await this.lease.release();
       this.dirty = false;
+      this.saveStatus.reset();
     } catch (err) {
       console.error("Failed to apply external note content:", err);
     }

@@ -295,6 +295,14 @@ body:has(.mobile-navbar.mod-raised) .notepad-view-container.is-mobile.is-phone:n
   background: transparent;
 }
 
+.mobile-save-status {
+  padding: 2px 12px;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 16px;
+  text-align: right;
+}
+
 .menu-dock {
   display: flex;
   flex-direction: column;
