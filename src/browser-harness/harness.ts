@@ -522,6 +522,7 @@ interface UmViewInternals {
   expandedPages: Set<string>;
   saveStatus: SaveStatus;
   collapseSection(id: string, opts?: { morph?: boolean }): Promise<void>;
+  restoreUmUiState(state: { scrollTop: number | null; expanded: string[] }): Promise<void>;
   expandSection(id: string, opts?: { focus?: boolean; autofocus?: boolean; morph?: boolean }): Promise<void>;
   render(): void;
 }
@@ -691,6 +692,9 @@ g.__e2eUm = {
   mount: mountUm,
   async collapse(id: string): Promise<void> {
     await mountedUm?.collapseSection(id, { morph: false });
+  },
+  async restore(expanded: string[]): Promise<void> {
+    await mountedUm?.restoreUmUiState({ scrollTop: null, expanded });
   },
   async expand(id: string): Promise<void> {
     await mountedUm?.expandSection(id, { focus: false, autofocus: false, morph: false });

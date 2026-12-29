@@ -39,6 +39,7 @@ declare global {
         opts?: { titleExpanded?: boolean; titleDoc?: unknown[]; phone?: boolean },
       ): string;
       collapse(id: string): Promise<void>;
+      restore(expanded: string[]): Promise<void>;
       expand(id: string): Promise<void>;
       saveStatus(): SaveStatus | undefined;
       /** Live editors of all mounted sections. */

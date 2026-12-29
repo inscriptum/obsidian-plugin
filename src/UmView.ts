@@ -1528,7 +1528,8 @@ export class UmView extends FileView {
     opts?: { morph?: boolean },
   ): Promise<void> {
     const handle = this.sections.get(id);
-    if (!handle || this.expandedPages.has(id) !== true) return;
+    // The cover is always expanded, including during programmatic restores.
+    if (!handle || this.um?.note(id)?.order === 0 || this.expandedPages.has(id) !== true) return;
     // A collapse is two phases now (dissolve, then fold) — a second toggle
     // while the page is dissolving must not tear it down twice.
     if (this.pendingCollapses.has(id) || this.pendingExpansions.has(id)) return;

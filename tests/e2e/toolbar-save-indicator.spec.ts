@@ -44,7 +44,7 @@ test("mobile dock does not show a save status while the document is saving", asy
 });
 
 for (const phone of [false, true]) {
-  test(`notebook toolbar reflects the platform after collapsing the last page (${phone ? "mobile" : "desktop"})`, async ({ page }) => {
+  test(`cover remains expanded when pages are collapsed or restored (${phone ? "mobile" : "desktop"})`, async ({ page }) => {
     await openHarness(page);
     await page.evaluate((isPhone) => window.__e2eUm.mount(
       [{ id: "page-a", paragraphs: 1 }],
@@ -52,33 +52,25 @@ for (const phone of [false, true]) {
     ), phone);
     await expect.poll(() => page.evaluate(() => window.__e2eUm.editors().length)).toBe(2);
     await page.evaluate(() => window.__e2eUm.collapse("title-page"));
-    await expect.poll(() => page.evaluate(() => window.__e2eUm.editors().length)).toBe(1);
-    await page.evaluate(() => window.__e2eUm.editors()[0].commands.focus());
-    if (phone) await expect(page.locator(".mobile-save-status")).toHaveCount(0);
-    else await expect(page.locator(".note-toolbar__meta")).toContainText("Saved");
+    await expect.poll(() => page.evaluate(() => window.__e2eUm.editors().length)).toBe(2);
+    await page.evaluate(() => window.__e2eUm.restore(["page-a"]));
+    await expect.poll(() => page.evaluate(() => window.__e2eUm.editors().length)).toBe(2);
+    await page.evaluate(() => window.__e2eUm.editors()[1].commands.focus());
     await page.evaluate(() => {
       const status = window.__e2eUm.saveStatus()!;
       status.dirty();
       (window as unknown as { saveAttempt: ReturnType<typeof status.begin> }).saveAttempt = status.begin();
     });
     await page.evaluate(() => window.__e2eUm.collapse("page-a"));
-    const idle = page.locator(".notepad-idle-save-status");
-    if (phone) await expect(idle).toHaveCount(0);
-    else {
-      await expect(idle).toBeVisible();
-      await expect(idle).toHaveText("Saving…");
-    }
+    await expect.poll(() => page.evaluate(() => window.__e2eUm.editors().length)).toBe(1);
+    await expect(page.locator(".notepad-section.is-title .ProseMirror")).toBeVisible();
+    if (phone) await expect(page.locator(".mobile-save-status, .notepad-idle-save-status")).toHaveCount(0);
+    else await expect(page.locator(".note-toolbar__meta")).toContainText("Saving…");
     await page.evaluate(() => {
       const status = window.__e2eUm.saveStatus()!;
       status.fail((window as unknown as { saveAttempt: ReturnType<typeof status.begin> }).saveAttempt, "error");
     });
-    if (phone) await expect(idle).toHaveCount(0);
-    else await expect(idle).toHaveText("Save failed");
-    await page.evaluate(() => window.__e2eUm.expand("page-a"));
-    await expect.poll(() => page.evaluate(() => window.__e2eUm.editors().length)).toBe(1);
-    await page.evaluate(() => window.__e2eUm.editors()[0].commands.focus());
-    if (phone) await expect(page.locator(".mobile-save-status")).toHaveCount(0);
+    if (phone) await expect(page.locator(".mobile-save-status, .notepad-idle-save-status")).toHaveCount(0);
     else await expect(page.locator(".note-toolbar__meta")).toContainText("Save failed");
-    await expect(idle).toHaveCount(0);
   });
 }
