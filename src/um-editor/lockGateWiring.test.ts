@@ -1,3 +1,4 @@
+import { SaveStatus } from "../storage/saveStatus";
 import { createRequire } from "node:module";
 import os from "node:os";
 import { describe, expect, it, vi } from "vitest";
@@ -124,6 +125,7 @@ function build(sidecars: Record<string, string> = {}): Harness {
   };
   const view = Object.create(UmView.prototype) as AnyView;
   Object.assign(view, {
+    saveStatus: new SaveStatus(),
     um,
     file: { path: "local/x.um", name: "x.um", stat: { size: 10 } },
     app: {

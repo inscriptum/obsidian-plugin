@@ -1,3 +1,4 @@
+import { SaveStatus } from "../storage/saveStatus";
 // Browser harness entry for the drag & drop tests (built with vite,
 // see scripts/build-harness.mjs). Provides the Obsidian globals and the
 // `obsidian` module shim (Platform only) that src/texto needs at runtime.
@@ -435,6 +436,7 @@ const e2eApi: E2EApi = {
     lastMountedToolbar?.remove();
     lastMountedToolbar = null;
     const toolbar = new ToolbarElement();
+    toolbar.props.saveStatus = new SaveStatus();
     toolbar.addClass("note-toolbar-host");
     toolbar.props.editor = editor;
     if (mobile && opts?.tablet) {
@@ -518,6 +520,10 @@ interface UmViewInternals {
   sectionsEl: HTMLElement | null;
   sections: Map<string, { editor: Editor | null }>;
   expandedPages: Set<string>;
+  saveStatus: SaveStatus;
+  collapseSection(id: string, opts?: { morph?: boolean }): Promise<void>;
+  restoreUmUiState(state: { scrollTop: number | null; expanded: string[] }): Promise<void>;
+  expandSection(id: string, opts?: { focus?: boolean; autofocus?: boolean; morph?: boolean }): Promise<void>;
   render(): void;
 }
 
@@ -684,6 +690,18 @@ function mountUm(
 let mountedUm: UmViewInternals | null = null;
 g.__e2eUm = {
   mount: mountUm,
+  async collapse(id: string): Promise<void> {
+    await mountedUm?.collapseSection(id, { morph: false });
+  },
+  async restore(expanded: string[]): Promise<void> {
+    await mountedUm?.restoreUmUiState({ scrollTop: null, expanded });
+  },
+  async expand(id: string): Promise<void> {
+    await mountedUm?.expandSection(id, { focus: false, autofocus: false, morph: false });
+  },
+  saveStatus(): SaveStatus | undefined {
+    return mountedUm?.saveStatus;
+  },
   /** Live editors of all mounted sections (sections-map order). */
   editors(): Editor[] {
     const out: Editor[] = [];

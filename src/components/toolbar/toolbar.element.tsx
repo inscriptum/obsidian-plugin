@@ -7,6 +7,7 @@ import { computeDockMode } from "./dockMode";
 import { toolbarIconNodes } from "./icon.svgnode";
 import { applyLinkUrl, removeLinkMark } from "./linkActions";
 import type { ToolbarIconName } from "../icons/iconSprite";
+import { saveStateLabel, type SaveStatus, type SaveState } from "../../storage/saveStatus";
 import { isMobileKeyboardOpen } from "../../tools/isMobileKeyboardOpen";
 
 interface ToolbarButton {
@@ -130,6 +131,7 @@ function countWords(text: string): number {
 export const ToolbarElement = litView.element({
   props: {
     editor: p.req<Editor>(),
+    saveStatus: p.opt<SaveStatus>(),
     /** Mobile only: the (former) text bubble menu bar, shown on text selection. */
     selectionBar: p.opt<HTMLElement>(),
     /** Mobile only: the (former) table bubble menu bar, shown in a table. */
@@ -147,8 +149,7 @@ export const ToolbarElement = litView.element({
 })(function* (props) {
   let state = getToolbarState(props.editor);
   let wordCount = countWords(props.editor.getText());
-  let saved = true;
-  let saveTimer: number | null = null;
+  let saveState: SaveState | undefined = props.saveStatus?.state;
   let mode: "none" | "text" | "table" | "media" = "none";
 
   // Do not let a toolbar tap steal focus from ProseMirror. On mobile that can
@@ -163,18 +164,10 @@ export const ToolbarElement = litView.element({
   root.addEventListener("pointerdown", preventButtonFocus, true);
   root.addEventListener("mousedown", preventButtonFocus, true);
 
-  // Simulate autosave cycle (AUTOSAVE_DELAY = 500ms in NoteView):
-  // on change — "Saving…", after 600ms — "Saved".
-  const markDirty = () => {
-    if (saveTimer) {
-      window.clearTimeout(saveTimer);
-    }
-    saved = false;
-    saveTimer = window.setTimeout(() => {
-      saved = true;
-      void this.next();
-    }, 600);
-  };
+  const unsubscribeSaveStatus = props.saveStatus?.subscribe((state) => {
+    saveState = state;
+    void this.next();
+  });
 
   const computeMode = (): "none" | "text" | "table" | "media" =>
     computeDockMode(props.editor);
@@ -183,9 +176,10 @@ export const ToolbarElement = litView.element({
     state = getToolbarState(props.editor);
     wordCount = countWords(props.editor.getText());
     mode = computeMode();
-    markDirty();
     void this.next();
   };
+
+  const onDocumentUpdate = () => refreshState();
 
   /* ── Link layer (toolbar Link button) ──
      A small URL row docked into the toolbar: on desktop it pops under the bar,
@@ -249,7 +243,7 @@ export const ToolbarElement = litView.element({
   document.addEventListener("pointerdown", onDocPointerDown, true);
 
   props.editor.on("selectionUpdate", refreshState);
-  props.editor.on("update", refreshState);
+  props.editor.on("update", onDocumentUpdate);
 
   mode = computeMode();
 
@@ -335,11 +329,11 @@ export const ToolbarElement = litView.element({
                   {BUILD_TAG}
                 </span>
               ) : null}
-              <span
-                class={`note-toolbar__dot${saved ? "" : " is-pending"}`}
-              ></span>
-              <span>{saved ? "Saved" : "Saving…"}</span>
-              <span>·</span>
+              {saveState ? [
+                <span class={`note-toolbar__dot${saveState === "saved" ? "" : " is-pending"}`}></span>,
+                <span>{saveStateLabel(saveState)}</span>,
+                <span>·</span>,
+              ] : null}
               <span>{wordCount} w.</span>
             </div>
             {isMobileKeyboardOpen() ? (
@@ -420,14 +414,12 @@ export const ToolbarElement = litView.element({
       );
     }
   } finally {
+    unsubscribeSaveStatus?.();
     props.editor.off("selectionUpdate", refreshState);
-    props.editor.off("update", refreshState);
+    props.editor.off("update", onDocumentUpdate);
     root.removeEventListener("pointerdown", preventButtonFocus, true);
     root.removeEventListener("mousedown", preventButtonFocus, true);
     document.removeEventListener("pointerdown", onDocPointerDown, true);
-    if (saveTimer) {
-      window.clearTimeout(saveTimer);
-    }
   }
 })(elTag("note-toolbar"));
 
